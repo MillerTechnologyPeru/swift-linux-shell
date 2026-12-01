@@ -29,6 +29,14 @@ mkdir -p "$TOPLEVELS"
 "$SCANNER" client-header "$ROOT/Protocols/ThirdParty/wlr-foreign-toplevel-management-unstable-v1.xml" "$TOPLEVELS/wlr-foreign-toplevel-management-unstable-v1-client-protocol.h"
 "$SCANNER" private-code "$ROOT/Protocols/ThirdParty/wlr-foreign-toplevel-management-unstable-v1.xml" "$TOPLEVELS/wlr-foreign-toplevel-management-unstable-v1-protocol.c"
 
+# The dock's own client of the dock protocol, in its C target. The dock
+# links Cacao, whose Wayland code defines the appmenu interfaces as
+# CShellProtocols does, so it can't link CShellProtocols.
+DOCK="$ROOT/Sources/CDockClient/protocol"
+mkdir -p "$DOCK"
+"$SCANNER" client-header "$ROOT/Protocols/cacao-dock-unstable-v1.xml" "$DOCK/cacao-dock-unstable-v1-client-protocol.h"
+"$SCANNER" private-code "$ROOT/Protocols/cacao-dock-unstable-v1.xml" "$DOCK/cacao-dock-unstable-v1-protocol.c"
+
 # Interface code, and both headers.
 for xml in "$ROOT/Protocols/ThirdParty/appmenu.xml" "$ROOT/Protocols/cacao-dock-unstable-v1.xml"; do
     name=$(basename "$xml" .xml)
