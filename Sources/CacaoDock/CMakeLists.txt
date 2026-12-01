@@ -9,9 +9,11 @@ target_link_libraries(CacaoDock PRIVATE
   Cacao
   CacaoSDL)
 
-# The compositor's window list, polled from the app's loop.
+# The compositor's window list, polled from the app's loop, and minimize
+# targets and Exposé over the dock protocol.
 if(CMAKE_SYSTEM_NAME STREQUAL Linux)
   target_link_libraries(CacaoDock PRIVATE
     CToplevelList
+    CDockClient
     CacaoHost)
 endif()
