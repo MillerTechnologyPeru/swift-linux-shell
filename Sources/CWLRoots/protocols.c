@@ -4,7 +4,8 @@
 //
 //  The standard protocols wlroots implements that apps expect a desktop to
 //  offer, and that need little or no policy: decorations, scaling, the
-//  primary selection, screenshots, and virtual pointers for testing.
+//  primary selection, cursor shapes, screenshots, and virtual pointers for
+//  testing.
 //
 
 #include "CWLRoots.h"
@@ -12,6 +13,7 @@
 #if defined(__linux__)
 
 #include <stdlib.h>
+#include <wlr/types/wlr_cursor_shape_v1.h>
 #include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_export_dmabuf_v1.h>
 #include <wlr/types/wlr_fractional_scale_v1.h>
@@ -118,6 +120,22 @@ static void seat_request_set_primary_selection(struct wl_listener *listener, voi
     wlr_seat_set_primary_selection(server->seat, event->source, event->serial);
 }
 
+// MARK: Cursor shapes
+
+static void seat_request_set_cursor_shape(struct wl_listener *listener, void *data) {
+    // An app names a cursor instead of drawing one, so it comes from the
+    // desktop's cursor theme at the desktop's size. As with a cursor the app
+    // draws, only the app under the pointer chooses it.
+    CWLServer *server = wl_container_of(listener, server, request_set_cursor_shape);
+    struct wlr_cursor_shape_manager_v1_request_set_shape_event *event = data;
+    if (event->device_type != WLR_CURSOR_SHAPE_MANAGER_V1_DEVICE_TYPE_POINTER ||
+        server->cursor_mode != CWL_CURSOR_PASSTHROUGH ||
+        server->seat->pointer_state.focused_client != event->seat_client) {
+        return;
+    }
+    wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, wlr_cursor_shape_v1_name(event->shape));
+}
+
 // MARK: Virtual pointers
 
 static void handle_new_virtual_pointer(struct wl_listener *listener, void *data) {
@@ -146,6 +164,13 @@ bool cwl_protocols_init(CWLServer *server) {
     server->request_set_primary_selection.notify = seat_request_set_primary_selection;
     wl_signal_add(&server->seat->events.request_set_primary_selection, &server->request_set_primary_selection);
 
+    struct wlr_cursor_shape_manager_v1 *cursor_shapes = wlr_cursor_shape_manager_v1_create(display, 1);
+    if (!cursor_shapes) {
+        return false;
+    }
+    server->request_set_cursor_shape.notify = seat_request_set_cursor_shape;
+    wl_signal_add(&cursor_shapes->events.request_set_shape, &server->request_set_cursor_shape);
+
     struct wlr_xdg_decoration_manager_v1 *decorations = wlr_xdg_decoration_manager_v1_create(display);
     if (!decorations) {
         return false;
@@ -165,6 +190,7 @@ bool cwl_protocols_init(CWLServer *server) {
 
 void cwl_protocols_finish(CWLServer *server) {
     wl_list_remove(&server->request_set_primary_selection.link);
+    wl_list_remove(&server->request_set_cursor_shape.link);
     wl_list_remove(&server->new_decoration.link);
     wl_list_remove(&server->new_virtual_pointer.link);
 }
