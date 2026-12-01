@@ -1,0 +1,4 @@
+module CDockClient {
+    header "CDockClient.h"
+    export *
+}
