@@ -191,6 +191,14 @@ final class AppMenus: ObservableObject {
         root.children.filter { $0.isVisible && $0.type == .standard }
     }
 
+    /// The focused app as the default app menu's About describes it, from
+    /// its desktop entry when it has one.
+    var appDescription: AppDescription? {
+        guard let appID, let appName else { return nil }
+        let entry = installed.first { $0.matches(appID: appID) }
+        return AppDescription(appID: appID, name: appName, summary: entry?.comment ?? entry?.genericName)
+    }
+
     /// An app's name: its desktop entry's, else the last part of its app_id.
     private func name(of appID: String) -> String {
         installed.first { $0.matches(appID: appID) }?.name
