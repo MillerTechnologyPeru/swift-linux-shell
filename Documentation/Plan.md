@@ -57,7 +57,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 
 | Component | Where it lives | State on 2026-12-01 |
 | --- | --- | --- |
-| Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, cursor-shape, blur or rounded corners. |
+| Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, blur or rounded corners. |
 | Menu bar | Shell repo | App menus, status items, notifications and the system menu work. Volume, network and battery are not built. |
 | Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon. No icons from a theme, no pinning and no trash. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
@@ -76,11 +76,11 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 
 State on 2026-12-01:
 
-- **Written.** xdg-shell, layer-shell with exclusive zones, xdg-decoration with title bars drawn in Swift, the appmenu protocol, the window list (wlr-foreign-toplevel-management), xdg-activation, primary selection and fractional scale. It also runs the seat session and VT switching, takes the Mac's shortcuts, and has Spaces, Exposé and the minimize animation.
+- **Written.** xdg-shell, layer-shell with exclusive zones, xdg-decoration with title bars drawn in Swift, the appmenu protocol, the window list (wlr-foreign-toplevel-management), xdg-activation, primary selection, fractional scale and cursor-shape. It also runs the seat session and VT switching, takes the Mac's shortcuts, and has Spaces, Exposé and the minimize animation.
 - **Session interface.** The focused window, Log Out and Force Quit are served on the session bus as `org.pureswift.Cacao.WindowServer1`, which the menu bar reads.
 - **Effects.** The shim draws window shadows itself, and the effects setting turns them off. Rounded corners and blur are not built, and SceneFX has not been tried.
 - **Dock protocol.** The compositor's end is written. Window previews always fail.
-- **Left.** text-input, cursor-shape, window previews, placing windows on more than the first screen, a keyboard layout from settings, and XWayland. The compositor has no tests.
+- **Left.** text-input, window previews, placing windows on more than the first screen, a keyboard layout from settings, and XWayland. The compositor has no tests.
 
 ### Menu bar
 
@@ -92,9 +92,9 @@ State on 2026-12-01:
 
 State on 2026-12-01:
 
-- **Written.** The layer surface, the focused app's menus from dbusmenu, the default app menu, the StatusNotifierItem host with the items' menus, the clock, and notification banners from the bar's own `org.freedesktop.Notifications` server. A system menu at the left has About This Computer, Force Quit, Sleep, Restart, Shut Down and Log Out.
+- **Written.** The layer surface, the focused app's menus from dbusmenu, the default app menu with About and Quit, the StatusNotifierItem host with the items' menus, the clock, and notification banners from the bar's own `org.freedesktop.Notifications` server. A system menu at the left has About This Computer, Force Quit, Sleep, Restart, Shut Down and Log Out.
 - **Focus.** Under CacaoWindowServer it comes from the compositor's session interface. Under sway it comes from the window list, and the menu is found by `app_id`.
-- **Left.** The default app menu has Quit and no About. Status items show their names until Cacao has icon themes. The volume and network symbols are pictures with no function, and there is no battery view.
+- **Left.** Status items show their names until Cacao has icon themes. The volume and network symbols are pictures with no function, and there is no battery view.
 
 ### Dock
 
@@ -313,7 +313,7 @@ Until distro integration, the exit tests run in a Debian 13 VM. Each phase's sta
     - State: written. Left: icon themes in Cacao, which the dock's and the status items' icons wait for, then pinned launchers and the trash.
 4. **Global menus.** Menu export in Cacao, menu export in Perry, the menu bar's reader, and an interim way to find the focused app's menu by `app_id`.
     - Exit: a Cacao app and a loaded Mac app both show and operate their menus in the bar, and Perry hides its in-window bar.
-    - State: written. Left: About in the default app menu.
+    - State: written.
 5. **Settings and portal.** Settings service, the portal Settings backend, its answers for GNOME setting reads, and live switching in Cacao and Perry.
     - Exit: flipping dark mode switches a Cacao app, a Mac app built with a 10.14 or later SDK, and a Flatpak GNOME app, with none of them restarted.
     - State: written, with a Settings app in swift-linux-core-apps.
@@ -322,7 +322,7 @@ Until distro integration, the exit tests run in a Debian 13 VM. Each phase's sta
     - State: written. Left: the split view and thumbnails.
 7. **Compositor.** Replaces sway: xdg-shell, layer-shell, server-side title bars, appmenu, the window list and the dock protocol.
     - Exit: the full session runs with no sway, Mac windows get system title bars, and the menu bar follows focus through the appmenu protocol.
-    - State: written. Left: window previews, text-input and cursor-shape.
+    - State: written. Left: window previews and text-input.
 8. **Polish.** Shadows and blur, the minimize animation, Exposé and Spaces, notifications, dock badges and Perry status items.
     - Exit: effects can be turned off from settings, and the session stays usable with them off.
     - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. Left: blur, rounded corners, the effects switch in the Settings app, and what remains of Perry's dock, status items and notifications.
