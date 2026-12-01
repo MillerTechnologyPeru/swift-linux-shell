@@ -16,6 +16,7 @@ import PackageDescription
 /// - `CWLRoots`: the C shim over wlroots, with the protocol handlers.
 /// - `CShellProtocols`: code generated from protocol XML.
 /// - `CToplevelList`: the dock's client of the compositor's window list.
+/// - `CDockClient`: the dock's client of the private dock protocol.
 ///
 /// The compositor and its C targets build on Linux only. One wlroots
 /// release is pinned: 0.18.
@@ -54,6 +55,10 @@ let package = Package(
         .package(
             url: "https://github.com/PureSwift/Silica.git",
             from: "3.1.0"
+        ),
+        .package(
+            url: "https://github.com/PureSwift/SDL.git",
+            from: "3.3.0"
         )
     ],
     targets: [
@@ -109,6 +114,17 @@ let package = Package(
                     name: "CToplevelList",
                     condition: .when(platforms: [.linux])
                 ),
+                // Minimize targets and Exposé, on the Wayland connection
+                // and surface SDL made for the dock's window.
+                .target(
+                    name: "CDockClient",
+                    condition: .when(platforms: [.linux])
+                ),
+                .product(
+                    name: "SDL3Swift",
+                    package: "SDL",
+                    condition: .when(platforms: [.linux])
+                ),
                 .product(
                     name: "CacaoHost",
                     package: "Cacao",
@@ -116,6 +132,15 @@ let package = Package(
                 )
             ],
             exclude: ["CMakeLists.txt"]
+        ),
+        // The dock's client of the private dock protocol. Elsewhere than
+        // Linux it compiles to stubs.
+        .target(
+            name: "CDockClient",
+            exclude: ["protocol", "CMakeLists.txt"],
+            linkerSettings: [
+                .linkedLibrary("wayland-client", .when(platforms: [.linux]))
+            ]
         ),
         // The dock's client of wlr-foreign-toplevel-management. Elsewhere
         // than Linux it compiles to stubs.
