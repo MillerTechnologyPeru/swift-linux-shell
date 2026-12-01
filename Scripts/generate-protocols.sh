@@ -5,8 +5,8 @@
 # wayland-scanner. Run this on Linux after changing any XML in Protocols/,
 # or when moving to a new wlroots or wayland-protocols release.
 #
-# For the protocols wlroots implements (xdg-shell, layer-shell), only the
-# server header is generated: wlroots' own headers include it, and libwlroots
+# For the protocols wlroots implements (xdg-shell, layer-shell,
+# cursor-shape), only the server header is generated: wlroots' own headers include it, and libwlroots
 # already defines the interfaces. For the others, the interface code is
 # generated too, with client and server headers.
 
@@ -20,6 +20,7 @@ SCANNER=$(pkg-config --variable=wayland_scanner wayland-scanner)
 # Server headers only.
 "$SCANNER" server-header "$WAYLAND_PROTOCOLS/stable/xdg-shell/xdg-shell.xml" "$OUT/include/xdg-shell-protocol.h"
 "$SCANNER" server-header "$ROOT/Protocols/ThirdParty/wlr-layer-shell-unstable-v1.xml" "$OUT/include/wlr-layer-shell-unstable-v1-protocol.h"
+"$SCANNER" server-header "$WAYLAND_PROTOCOLS/staging/cursor-shape/cursor-shape-v1.xml" "$OUT/include/cursor-shape-v1-protocol.h"
 
 # The dock's own client of the window list, in its C target. libwlroots
 # defines these interfaces too, so they stay out of CShellProtocols, which
