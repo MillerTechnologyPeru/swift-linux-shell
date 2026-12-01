@@ -1,12 +1,14 @@
 # Desktop environment plan
 
-2026-11-23 · Alsey Coleman Miller
+2026-11-23, status updated 2026-12-01 · Alsey Coleman Miller
 
 ## Summary
 
 The desktop is five Swift processes on Wayland: a compositor, a menu bar, a dock, a file manager that also owns the desktop, and a settings service. Everything the user sees is drawn with Cacao's SwiftUI. Native Linux Swift apps are the first audience. Perry is the second: loaded Mac apps get their menus in the global menu bar, an icon in the dock, and controls that match the system look.
 
 The shape follows elementary's Pantheon (window manager, panel, dock, files, a shared look), rebuilt without GTK and with a global menu bar added.
+
+As of 2026-12-01, most of phases 1 to 8 is written and runs in a Debian 13 VM. The distro packages none of it yet, and that work is now last. Each component and phase below carries its state.
 
 Decisions already made:
 
@@ -16,6 +18,7 @@ Decisions already made:
 - **Shell first, compositor second.** The dock, menu bar and file manager are built under sway, then the stand-in is replaced by the new compositor.
 - **Borrowed open artwork.** Icons come from elementary's icon theme, with GNOME's as the fallback. Nothing comes from Apple.
 - **One compositor, three modes.** Desktop, tablet and phone are modes of the same compositor and shell, chosen per screen. Desktop is finished before tablet or phone work starts.
+- **Distro integration last.** The desktop is developed and tested in a Debian 13 VM until its own work is done. Packaging it for the distro follows.
 
 ## Architecture
 
@@ -50,17 +53,18 @@ Apps publish menus, badges and status items on the session bus and read settings
 
 Five pieces are new, and two existing repos change.
 
-The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/MillerTechnologyPeru/swift-linux-shell), created on 2026-11-23 under the MIT license. It holds only a README so far.
+The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/MillerTechnologyPeru/swift-linux-shell), created on 2026-11-23 under the MIT license. It holds the compositor, the menu bar, the dock and the settings service.
 
-| Component | Where it lives | State today |
+| Component | Where it lives | State on 2026-12-01 |
 | --- | --- | --- |
-| Compositor | New shell repo | Not started; sway stands in |
-| Menu bar | New shell repo | Not started |
-| Dock | New shell repo | Not started |
-| Settings service and portal backend | New shell repo | Not started |
-| File manager and desktop | Its own app repo | Not started |
-| Style package and host changes | Cacao | SwiftUI coverage exists; shell surfaces and chrome do not |
-| Mac app integration | Perry | Menus drawn in-window; no dock or status items |
+| Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, cursor-shape, blur or rounded corners. |
+| Menu bar | Shell repo | App menus, status items, notifications and the system menu work. Volume, network and battery are not built. |
+| Dock | Shell repo | Launchers, running apps and badges work. No icons from a theme, no pinning, no trash, and it does not use the dock protocol. |
+| Settings service and portal backend | Shell repo | Done for appearance and effects. |
+| File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
+| Style package and host changes | Cacao | Done, except icon themes. |
+| Mac app integration | Perry | Global menus and live appearance are done. Dock, status items and notifications are partial. Controls do not read the tokens. |
+| Distro packages and session | The distro | Not started. |
 
 ### Compositor
 
@@ -70,6 +74,14 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 - Carries one private protocol for the dock: minimize target, window previews and the Exposé trigger.
 - Shadows, rounded corners and blur behind the dock and menu bar sit behind a switch. SceneFX is the candidate, since it replaces the scene API in place.
 
+State on 2026-12-01:
+
+- **Written.** xdg-shell, layer-shell with exclusive zones, xdg-decoration with title bars drawn in Swift, the appmenu protocol, the window list (wlr-foreign-toplevel-management), xdg-activation, primary selection and fractional scale. It also runs the seat session and VT switching, takes the Mac's shortcuts, and has Spaces, Exposé and the minimize animation.
+- **Session interface.** The focused window, Log Out and Force Quit are served on the session bus as `org.pureswift.Cacao.WindowServer1`, which the menu bar reads.
+- **Effects.** The shim draws window shadows itself, and the effects setting turns them off. Rounded corners and blur are not built, and SceneFX has not been tried.
+- **Dock protocol.** The compositor's end is written. Window previews always fail.
+- **Left.** text-input, cursor-shape, window previews, placing windows on more than the first screen, a keyboard layout from settings, and XWayland. The compositor has no tests.
+
 ### Menu bar
 
 - A layer-shell surface on the top edge with an exclusive zone, drawn in SwiftUI.
@@ -78,6 +90,12 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 - Right side: status items through a StatusNotifierItem host, plus built-in clock, volume, network and battery views.
 - Keyboard shortcuts stay inside each app. The bar only displays and activates items.
 
+State on 2026-12-01:
+
+- **Written.** The layer surface, the focused app's menus from dbusmenu, the default app menu, the StatusNotifierItem host with the items' menus, the clock, and notification banners from the bar's own `org.freedesktop.Notifications` server. A system menu at the left has About This Computer, Force Quit, Sleep, Restart, Shut Down and Log Out.
+- **Focus.** Under CacaoWindowServer it comes from the compositor's session interface. Under sway it comes from the window list, and the menu is found by `app_id`.
+- **Left.** The default app menu has Quit and no About. Status items show their names until Cacao has icon themes. The volume and network symbols are pictures with no function, and there is no battery view.
+
 ### Dock
 
 - A layer-shell surface on the bottom edge.
@@ -85,12 +103,23 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 - Badges, progress and per-app dock menus use `com.canonical.Unity.LauncherEntry`, the existing D-Bus interface for launcher badges, so no new one is needed.
 - Holds minimized windows and the trash.
 
+State on 2026-12-01:
+
+- **Written.** The layer surface, launchers from desktop entries, running apps from the window list, focusing and minimizing an app's window with a click, and badges, progress and urgency from launcher entries.
+- **Left.** Every app has the same placeholder symbol until Cacao has icon themes. The launchers are the first twelve installed apps, with no pinning. The trash is a picture. Per-app dock menus are not read.
+- **Dock protocol.** The dock does not bind it yet, so it sets no minimize targets, starts no Exposé and asks for no previews.
+
 ### File manager and desktop
 
 - The window is a `NavigationSplitView` with a sectioned sidebar, an icon grid, a toolbar and search. Cacao's coverage doc lists all of these as supported.
 - The same process owns the desktop: a layer-shell background surface with the wallpaper and icons.
 - It backs the portal file chooser, so every app shows the same open and save dialog.
 - Trash, mounts through UDisks2, and thumbnails.
+
+State on 2026-12-01: Files lives in swift-linux-core-apps with the other built-in apps.
+
+- **Written.** The browser with a sectioned sidebar, an icon grid, a toolbar and search. `files --desktop` draws the wallpaper and the Desktop folder's icons on a background layer surface. The portal file chooser, the trash, and mounts through UDisks2.
+- **Left.** The window is a `NavigationStack`, not a `NavigationSplitView`. Thumbnails are a symbol for each kind of file. Files' own document lists the rest: drag and drop, a file clipboard, tabs and Open With.
 
 ### Settings service and portal backend
 
@@ -100,11 +129,19 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 - It is the only settings provider on the system. Two providers that disagree is a known failure on other desktops.
 - Later additions: the file chooser portal (delegating to the file manager), notifications, screenshot and screencast, and inhibit.
 
+State on 2026-12-01:
+
+- **Written.** The store, kept in `$XDG_CONFIG_HOME/cacao/settings.json`. The portal Settings backend, version 2, with `SettingChanged`. Answers for `org.gnome.desktop.interface` and `org.gnome.desktop.wm.preferences`. The shell's own `Set` method, and an effects setting that is off by default on PowerPC. It also holds a form factor for each screen, which nothing reads yet.
+- **Elsewhere.** The file chooser portal is Files' own backend, and notifications are the menu bar's. The Settings app in swift-linux-core-apps changes appearance through this service.
+- **Left.** The Settings app has no switch for effects. Screenshot, screencast and inhibit fall back to the wlroots portal.
+
 ### Style package (Cacao)
 
 - SwiftUI styles for buttons, segmented controls, search fields, sidebar lists, toolbars, menus and window chrome with left-side window buttons.
 - Colors, gradients, radii, fonts and metrics live in a small module with no SwiftUI dependency, so Perry's AppKit can read the same values.
 - Light and dark variants, tinted by the accent color.
+
+State on 2026-12-01: done. The styles are in the `Cacao` module and are the default look of every Cacao app, and `.interfaceLook(.stock)` selects the stock styles. The tokens are the `CacaoTokens` module. Double-clicking a title bar does not maximize yet.
 
 ### Cacao host changes
 
@@ -116,9 +153,11 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 - **PureSwift/DBus as the shared D-Bus library**, used by Cacao, Perry and every shell process.
 - **Icon themes.** Look icons up by name in a freedesktop icon theme, with the Phosphor symbols behind `Image(systemName:)` as the fallback. The distro build renders the theme's SVGs to PNG at the sizes in use, so no SVG renderer is needed on the device.
 
+State on 2026-12-01: every item is done except icon themes, which are not started. Layer surfaces are the `windowLayer` scene modifier. A window's menu is tied to it with the appmenu protocol, and under a compositor without that protocol the bar finds the menu by a bus name made from the `app_id`.
+
 ### Shell repo layout
 
-`swift-linux-shell` is one Swift package with four executables, one shared library and two C targets. Scaffolding it is the first task of phase 1.
+`swift-linux-shell` is one Swift package with four executables, one shared library and three C targets.
 
 | Target | Kind | Contents |
 | --- | --- | --- |
@@ -129,17 +168,18 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | `CacaoShellKit` | Library | Code the four share: form factor, desktop entries, D-Bus interface definitions and the Swift side of the dock protocol |
 | `CWLRoots` | C target | wlroots headers and the listener glue |
 | `CShellProtocols` | C target | Code generated from protocol XML: layer-shell, appmenu and the private dock protocol |
+| `CToplevelList` | C target | The dock's and the menu bar's client of the compositor's window list |
 
 Other paths in the repo:
 
 - `Documentation/Plan.md` holds this plan, exported as Markdown.
-- `Protocols/` holds the XML for the private dock protocol.
-- `Data/` holds the portal registration file, D-Bus service files, the session entry and the sway config for the stand-in session.
+- `Protocols/` holds the XML for the private dock protocol, and the third-party XML the generated code comes from.
+- `Data/` holds the portal registration file, D-Bus service files, the session script and its entries, and the sway config for the fallback session.
 - A CMake build sits beside SwiftPM, as in Cacao, so Buildroot can package it.
 
 Rules for the repo:
 
-- **Dependencies.** Cacao, PureSwift/DBus and the system's wlroots and Wayland libraries.
+- **Dependencies.** Cacao, PureSwift/DBus, Silica for the title bars, and the system's wlroots and Wayland libraries.
 - **Names.** No target reuses a Cacao module name. `CacaoCompositor`, `CacaoHost`, `CacaoWayland`, `CacaoRender` and `CacaoSDL` are taken.
 - **Shared menu code lives in Cacao.** The dbusmenu exporter and reader go in a Cacao target with no SwiftUI dependency, because Cacao apps, Perry and the menu bar all use them.
 - **Layer-shell client support lives in Cacao** too, in `CacaoHost` and `CacaoWayland`, so any Cacao app can use it.
@@ -149,9 +189,9 @@ Rules for the repo:
 
 Perry needs five additions to feel native on this desktop, and none of them change how it loads or runs apps. Everything stays optional, so Perry keeps working on GNOME and other desktops as it does now.
 
-What Perry does today, read from the repo on 2026-11-23:
+What Perry did when the plan was written, read from the repo on 2026-11-23:
 
-| Area | Current behavior | File |
+| Area | Behavior on 2026-11-23 | File |
 | --- | --- | --- |
 | Main menu | Drawn inside each titled window. About, Preferences and Quit are folded into Help, Edit and File, and the Window menu is dropped. | `PerryAppKit/MenuBar.swift` |
 | Shortcuts | Command key equivalents are mapped to Control. | `PerryAppKit/MenuBar.swift` |
@@ -160,6 +200,18 @@ What Perry does today, read from the repo on 2026-11-23:
 | File panels | SDL file dialogs, which go through the portal. | `PerryAppKit/FilePanels.swift` |
 | Dock | `dockTile` returns nil and `requestUserAttention:` does nothing. | `PerryAppKit/NSApplication.swift` |
 | Drawing | Already goes through Cacao's display list and compositor. | `Package.swift` |
+
+State of the five additions on 2026-12-01:
+
+| Addition | State | Left |
+| --- | --- | --- |
+| Global menus | Done | The in-window bar, kept for other desktops, still writes shortcuts as Ctrl+ text |
+| Dock | Partial: `app_id`, a numeric badge and the urgent flag | The dock menu, badges that aren't numbers, and a desktop entry with an icon from the `.icns` |
+| Status items | Partial: items and their menus | Icons, and `popUpStatusItemMenu:` |
+| Look and feel | Partial: live appearance and accent color | Controls reading the tokens, and unified toolbars |
+| Notifications | Partial: `UNUserNotificationCenter` | `NSUserNotificationCenter` |
+
+Perry uses PureSwift/DBus, and takes the dbusmenu exporter and the portal appearance observer from Cacao.
 
 ### 1. Global menus
 
@@ -225,6 +277,8 @@ Tablet and phone are modes of the same compositor and shell, not separate codeba
 
 ### iOS and iPadOS apps on Perry
 
+None of this has started, and the table still describes Perry on 2026-12-01.
+
 What Perry does today, read from the repo on 2026-11-23:
 
 | Area | Current behavior | File |
@@ -243,50 +297,68 @@ Changes:
 
 ## Phases
 
-Each phase ends with a test that can be run by hand. Perry work starts in phase 4 and runs alongside from there. The stand-in compositor stays the default session until phase 7 passes.
+Each phase ends with a test that can be run by hand. Perry work starts in phase 4 and runs alongside from there. CacaoWindowServer has been the default session since 2026-11-25, and sway is kept as a fallback session.
+
+Until distro integration, the exit tests run in a Debian 13 VM. Each phase's state is as of 2026-12-01, and says what is written, not whether its exit test has passed.
 
 1. **Foundations.** The shell repo scaffold, PureSwift/DBus wired into Cacao and Perry, layer-shell surfaces in `CacaoHost`, `app_id`, and the style token module.
     - Exit: a Cacao window anchors to the top edge under sway and reserves its space, a Swift test calls a method on the session bus, and the shell repo builds its four executables in CI.
+    - State: written. CI builds the package on macOS and Linux, and the CMake build on Linux.
 2. **Look.** Style package and borderless window chrome.
     - Exit: `CacaoDemo` runs with the new styles and a custom title bar that drags and resizes, in light and dark.
+    - State: written. Left: double-clicking a title bar to maximize.
 3. **Shell under sway.** Dock with launchers and a window list, menu bar with clock and status area, and the desktop surface with wallpaper.
-    - Exit: the distro boots to the three surfaces, and apps launch and switch from the dock.
+    - Exit: the session starts with the three surfaces, and apps launch and switch from the dock.
+    - State: written. Left: icon themes in Cacao, which the dock's and the status items' icons wait for, then pinned launchers and the trash.
 4. **Global menus.** Menu export in Cacao, menu export in Perry, the menu bar's reader, and an interim way to find the focused app's menu by `app_id`.
     - Exit: a Cacao app and a loaded Mac app both show and operate their menus in the bar, and Perry hides its in-window bar.
+    - State: written. Left: About in the default app menu.
 5. **Settings and portal.** Settings service, the portal Settings backend, its answers for GNOME setting reads, and live switching in Cacao and Perry.
     - Exit: flipping dark mode switches a Cacao app, a Mac app built with a 10.14 or later SDK, and a Flatpak GNOME app, with none of them restarted.
+    - State: written, with a Settings app in swift-linux-core-apps.
 6. **File manager.** Browsing, desktop icons, trash, mounts, and the portal file chooser.
     - Exit: Open in a Cacao app, a Mac app and a GNOME app all show the same dialog.
+    - State: written. Left: the split view and thumbnails.
 7. **Compositor.** Replaces sway: xdg-shell, layer-shell, server-side title bars, appmenu, the window list and the dock protocol.
     - Exit: the full session runs with no sway, Mac windows get system title bars, and the menu bar follows focus through the appmenu protocol.
-8. **Polish.** Shadows and blur, the minimize animation, Exposé and Spaces, notifications, dock badges, Perry status items, and a pass on the iBook G4 with effects off.
-    - Exit: the session is usable on the iBook G4, and effects can be turned off from settings.
+    - State: written, except the dock's end of the dock protocol. Left: that, window previews, text-input and cursor-shape.
+8. **Polish.** Shadows and blur, the minimize animation, Exposé and Spaces, notifications, dock badges and Perry status items.
+    - Exit: effects can be turned off from settings, and the session stays usable with them off.
+    - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. Left: blur, rounded corners, the effects switch in the Settings app, and what remains of Perry's dock, status items and notifications.
 9. **Desktop completion.** Login and lock screen, a polkit agent, and network, Bluetooth and power controls in the menu bar and settings.
     - Exit: the desktop session needs none of the distro's stand-in tools, and every exit test from phases 1 to 8 still passes.
-10. **Tablet mode.** Form factor in the settings service, per-screen window policy, full-screen and split windows, a status bar that reveals app menus, a swipe-up dock, the app grid, and the on-screen keyboard.
+    - State: not started. The system menu already has Sleep, Restart, Shut Down and Log Out.
+10. **Distro integration.** Packages for the shell, PureSwift/DBus and the built-in apps, a current Cacao package, a session bus and xdg-desktop-portal in the image, the session entry, the elementary icon package with its PNGs rendered at build time, and a pass on the iBook G4 with effects off.
+    - Exit: the image boots to the Cacao session, every exit test from phases 1 to 9 passes on it, and the session is usable on the iBook G4.
+    - State: not started. The distro has packages for Cacao and Perry only, and boots to sway.
+11. **Tablet mode.** Form factor in the settings service, per-screen window policy, full-screen and split windows, a status bar that reveals app menus, a swipe-up dock, the app grid, and the on-screen keyboard.
     - Exit: on a touch Chromebook, switching to tablet mode rearranges running apps without restarting them, and an iPad app on Perry shows its menus on a swipe from the top edge.
-11. **Phone mode.** Single-app policy, gesture navigation, the app switcher and rotation.
+    - State: not started.
+12. **Phone mode.** Single-app policy, gesture navigation, the app switcher and rotation.
     - Exit: on a phone-size screen, a Cacao app and an iPhone app on Perry both run full screen, and the home gesture and app switcher work.
+    - State: not started.
 
-Desktop is finished before anything else starts. No tablet or phone work begins until phase 9 passes. The only allowance made earlier is structural: window policy is its own module inside the compositor, so the later modes add a module instead of rewriting it.
+Desktop is finished before anything else starts. No tablet or phone work begins until phase 10 passes. The only allowance made earlier is structural: window policy is its own module inside the compositor, so the later modes add a module instead of rewriting it. The settings service also holds each screen's form factor already.
 
 ## Risks
 
 | Risk | Why it matters | Containment |
 | --- | --- | --- |
-| Compositor on wlroots from Swift | wlroots changes its API between releases, and its listener pattern is awkward to call from Swift. | Keep the glue in a small C shim, pin one wlroots release, and keep sway as the default session until phase 7 passes. |
+| Compositor on wlroots from Swift | wlroots changes its API between releases, and its listener pattern is awkward to call from Swift. | Keep the glue in a small C shim, pin one wlroots release, 0.18, and keep sway as a fallback session. |
 | Layer-shell through SDL3 | SDL does not deliver size changes for roleless surfaces. | `CacaoWayland` owns the layer-surface configure events and resizes the SDL window itself. |
 | Global menu coverage | Only Cacao, Perry and KDE or Qt apps export menus. GNOME apps have none to export. | The default app menu covers everything else, so the bar is never empty. |
-| Performance on the iBook G4 | Blur and shadows are costly on a Radeon 9550, and the SwiftUI graph adds per-update work. | Effects default to off on PowerPC. Measure the dock on the G4 at the end of phase 3, before building more on it. |
+| Performance on the iBook G4 | Blur and shadows are costly on a Radeon 9550, and the SwiftUI graph adds per-update work. | Effects default to off on PowerPC. The dock is measured on the G4 in phase 10, since nothing runs on PowerPC before the distro packages the desktop. |
 | Scope creep | A desktop also needs a lock screen, login, a polkit agent, and network, Bluetooth and power controls. | They are phase 9, after the core desktop works. The distro keeps its current tools until then. |
+| Distro integration last | Until phase 10 the desktop runs only in an arm64 VM with a virtual GPU. Problems that need the real image, real graphics drivers or PowerPC stay hidden until then. | The CMake build that Buildroot will use is built in CI on every change, and effects are already off by default on PowerPC. |
+| Dependencies followed by branch | The shell follows Cacao's `develop` branch and the `master` branches of DBus and Silica, so a change in any of them can break its build. Silica's new drawing API did on 2026-11-25. | Move to release tags, as Cacao and Perry already have for DBus, and keep `Package.resolved` in the repo. |
 | Protocol churn for menus | KDE has a draft to replace its appmenu protocol with a standard XDG one. | Isolate the window-to-menu link in one module on each side, so swapping it is a small change. |
 | Look too close to Apple's | Shipping Apple's icons, wallpaper or names would be a problem. | Original or openly licensed artwork and original names throughout. |
-| Touch input and on-screen keyboard | Gestures, the input-method protocols and a keyboard are each sizeable, and nothing in phases 1 to 9 exercises them. | Tablet mode comes after desktop and works with a hardware keyboard first. The on-screen keyboard is its own milestone. |
+| Touch input and on-screen keyboard | Gestures, the input-method protocols and a keyboard are each sizeable, and nothing in phases 1 to 10 exercises them. | Tablet mode comes after desktop and works with a hardware keyboard first. The on-screen keyboard is its own milestone. |
 | Phone hardware | Mainline Linux supports few phones, and each needs board work in the distro. | Phone mode is developed and tested on a phone-size screen before any device is chosen. |
 
 ## Decisions
 
-Twelve choices were settled on 2026-11-23, and phase 1 is no longer blocked. One remains open.
+Twelve choices were settled on 2026-11-23, and one more on 2026-12-01. One remains open.
 
 ### Settled
 
@@ -294,7 +366,7 @@ Twelve choices were settled on 2026-11-23, and phase 1 is no longer blocked. One
 | --- | --- | --- |
 | Repo layout | One shell repo, swift-linux-shell, for the compositor, menu bar, dock and settings service. The file manager has its own. | The private dock protocol lives beside both of its ends. |
 | D-Bus library | PureSwift/DBus | It is pure Swift and already has an object server, exported objects, signals and name ownership. Phase 1 wires it in instead of writing a client. |
-| Stand-in compositor | sway | Already in the distro. Its config floats every window, so behavior stays close to the final desktop. |
+| Stand-in compositor | sway | Already in the distro. Its config floats every window, so behavior stays close to the final desktop. It is a fallback session now that CacaoWindowServer runs the default one. |
 | Command key for Mac apps | Super, the Windows logo key | Mac shortcuts match their menu glyphs. Perry keeps Control on other desktops. |
 | GNOME apps | Flatpak only | GTK, dconf and the GNOME schemas stay off the base image. The settings service answers GNOME setting reads through the portal and keeps no GSettings store. |
 | Names | Every component's codename starts with Cacao | CacaoWindowServer for the compositor, then CacaoDock, CacaoMenuBar, CacaoFiles and CacaoSettings. The compositor is not CacaoCompositor because the Cacao package already has a library by that name. |
@@ -302,13 +374,14 @@ Twelve choices were settled on 2026-11-23, and phase 1 is no longer blocked. One
 | Tablet windowing | Full-screen apps with split screen | No floating windows and no window buttons in tablet mode. |
 | Status bar and insets | A self-contained status bar, and no screen cutouts | The bar is its own surface and reserves its space, so insets are plain top and bottom values. An in-app status bar, with Wi-Fi and battery drawn over the app's own content, comes after the MVP. |
 | Artwork | elementary's icon theme first, GNOME's Adwaita as the fallback | The elementary icons are GPL-3.0, so they ship as their own package with their license and are loaded by name at runtime. Their distributor logo is replaced, and the elementary name is not used. Cacao gains icon theme lookup. |
-| Order of modes | Desktop is fully complete before tablet or phone work starts | A new phase 9 finishes the desktop: login, lock screen, polkit agent, and network, Bluetooth and power controls. Tablet moves to phase 10 and phone to phase 11. |
+| Order of modes | Desktop is fully complete before tablet or phone work starts | A new phase 9 finishes the desktop: login, lock screen, polkit agent, and network, Bluetooth and power controls. Tablet and phone follow distro integration, as phases 11 and 12. |
+| Distro integration | Last of the desktop work, as phase 10, settled on 2026-12-01 | The desktop is developed and tested in a Debian 13 VM until then. The pass on the iBook G4 moves from phase 8 to phase 10, and tablet mode's test on a Chromebook waits for it. |
 
 ### Still open
 
 | Decision | Options | Recommendation |
 | --- | --- | --- |
-| Third-party look | Only built-in apps use the style, or every Cacao app does by default | Default for every Cacao app, with the stock styles still selectable. |
+| Third-party look | Only built-in apps use the style, or every Cacao app does by default | Default for every Cacao app, with the stock styles still selectable. Cacao works this way today, so settling it the other way means a change there. |
 
 ## References
 
@@ -318,4 +391,4 @@ Twelve choices were settled on 2026-11-23, and phase 1 is no longer blocked. One
 - [SceneFX](https://github.com/wlrfx/scenefx)
 - [SDL3 on Wayland, including roleless surfaces](https://wiki.libsdl.org/SDL3/README-wayland)
 - [elementary OS](https://elementary.io)
-- [PureSwift/Cacao](https://github.com/PureSwift/Cacao) and [MillerTechnologyPeru/Perry](https://github.com/MillerTechnologyPeru/Perry), both read on 2026-11-23
+- [PureSwift/Cacao](https://github.com/PureSwift/Cacao) and [MillerTechnologyPeru/Perry](https://github.com/MillerTechnologyPeru/Perry), both read on 2026-11-23 and again on 2026-12-01
