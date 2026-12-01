@@ -1,0 +1,59 @@
+//
+//  KeptLaunchers.swift
+//  CacaoDock
+//
+
+import CacaoSDL
+import CacaoShellKit
+import Foundation
+
+/// The apps kept in the dock, as the user left them: the saved launchers,
+/// or the defaults until an app is kept or removed.
+@MainActor
+final class KeptLaunchers: ObservableObject {
+
+    static let shared = KeptLaunchers()
+
+    /// The launchers' desktop entries, in the dock's order.
+    @Published private(set) var entries: [DesktopEntry]
+
+    /// How many icons the dock has room for, besides the trash: the
+    /// launchers it opened with and a few running apps without one. A layer
+    /// surface keeps the size it opened with, so an app kept later takes
+    /// one of the running apps' places until the dock next opens.
+    let capacity: Int
+
+    private var launchers: DockLaunchers
+
+    private init() {
+        let launchers = DockLaunchers.load() ?? .defaults(among: Launchers.installed, limit: Launchers.limit)
+        let entries = launchers.entries(among: Launchers.installed)
+        self.launchers = launchers
+        self.entries = entries
+        capacity = entries.count + DockView.otherAppSlots
+    }
+
+    func contains(_ entry: DesktopEntry) -> Bool {
+        launchers.contains(entry.id)
+    }
+
+    /// Keeps an app in the dock, after the others.
+    func keep(_ entry: DesktopEntry) {
+        launchers.add(entry.id)
+        changed()
+    }
+
+    func remove(_ entry: DesktopEntry) {
+        launchers.remove(entry.id)
+        changed()
+    }
+
+    private func changed() {
+        entries = launchers.entries(among: Launchers.installed)
+        do {
+            try launchers.save()
+        } catch {
+            print("[CacaoDock] Could not save the dock's launchers: \(error)")
+        }
+    }
+}
