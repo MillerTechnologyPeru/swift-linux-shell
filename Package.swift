@@ -49,11 +49,11 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/PureSwift/DBus.git",
-            branch: "master"
+            from: "0.3.1"
         ),
         .package(
             url: "https://github.com/PureSwift/Silica.git",
-            branch: "master"
+            from: "3.1.0"
         )
     ],
     targets: [
