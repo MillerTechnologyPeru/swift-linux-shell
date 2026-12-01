@@ -8,7 +8,8 @@
 //  and windows stay above it. Running apps come from the compositor's
 //  window list: a dot marks a launcher whose app is open, clicking it
 //  focuses the app's window, and apps without a launcher get icons of their
-//  own after the launchers.
+//  own after the launchers. Under CacaoWindowServer, an app's windows
+//  minimize to its icon, and the icon's menu shows them in Exposé.
 //
 
 import CacaoSDL
@@ -137,10 +138,17 @@ struct DockView: View {
                 Button {
                     Launchers.toggle(app.windows)
                 } label: {
-                    LauncherIcon(systemName: "macwindow", title: app.name, isRunning: true, state: badges.state(forAppID: app.id))
+                    LauncherIcon(
+                        systemName: "macwindow",
+                        title: app.name,
+                        isRunning: true,
+                        state: badges.state(forAppID: app.id),
+                        linkID: Self.linkID(forAppID: app.id)
+                    )
                 }
                 .buttonStyle(.plain)
                 .help(app.windows.last?.title ?? app.name)
+                .exposeMenu(for: app.windows)
             }
             Divider()
                 .frame(width: Self.dividerWidth, height: 48)
@@ -148,6 +156,34 @@ struct DockView: View {
         }
         .padding(Self.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: running.windows, initial: true) {
+            DockLink.shared.setApps(openApps)
+        }
+    }
+
+    /// An icon's ID for the dock's link to the compositor.
+    static func linkID(for entry: DesktopEntry) -> String {
+        "launcher:" + entry.id
+    }
+
+    static func linkID(forAppID appID: String) -> String {
+        "app:" + appID
+    }
+
+    /// The `app_id`s of each icon's open windows, by the icon's ID: whose
+    /// windows minimize to which icon.
+    var openApps: [String: Set<String>] {
+        var apps = [String: Set<String>]()
+        for entry in launchers {
+            let appIDs = Set(running.windows(of: entry).compactMap(\.appID))
+            if !appIDs.isEmpty {
+                apps[Self.linkID(for: entry)] = appIDs
+            }
+        }
+        for app in otherApps {
+            apps[Self.linkID(forAppID: app.id)] = [app.id]
+        }
+        return apps
     }
 
     /// Running apps that match no launcher, one per app_id, in the order
@@ -191,10 +227,37 @@ struct LauncherButton: View {
             }
         } label: {
             // Icon themes come with Cacao's icon theme lookup.
-            LauncherIcon(systemName: "square.grid.2x2", title: entry.name, isRunning: !windows.isEmpty, state: state)
+            LauncherIcon(
+                systemName: "square.grid.2x2",
+                title: entry.name,
+                isRunning: !windows.isEmpty,
+                state: state,
+                linkID: DockView.linkID(for: entry)
+            )
         }
         .buttonStyle(.plain)
         .help(entry.comment ?? entry.name)
+        .exposeMenu(for: windows)
+    }
+}
+
+extension View {
+
+    /// An open app's menu on its icon: its windows in Exposé. Without
+    /// open windows, or a compositor that takes the request, there's no
+    /// menu.
+    @MainActor
+    @ViewBuilder
+    func exposeMenu(for windows: [RunningWindow]) -> some View {
+        if let appID = windows.last?.appID, DockLink.shared.isAvailable {
+            contextMenu {
+                Button("Show All Windows") {
+                    DockLink.shared.showExpose(.appWindows, appID: appID)
+                }
+            }
+        } else {
+            self
+        }
     }
 }
 
@@ -212,11 +275,23 @@ struct LauncherIcon: View {
     /// The app's badge, progress and urgency.
     var state: LauncherEntryState? = nil
 
+    /// The icon's ID for the dock's link to the compositor, when an app's
+    /// windows minimize to it.
+    var linkID: String? = nil
+
     var body: some View {
         VStack(spacing: 2) {
             Image(systemName: systemName)
                 .font(.system(size: 32))
                 .frame(width: 48, height: 48)
+                // Where the app's windows minimize to.
+                .onGeometryChange(for: CGRect.self) { geometry in
+                    geometry.frame(in: .global)
+                } action: { frame in
+                    if let linkID {
+                        DockLink.shared.setFrame(frame, forIcon: linkID)
+                    }
+                }
                 // An app that wants attention.
                 .background {
                     if state?.isUrgent == true {
