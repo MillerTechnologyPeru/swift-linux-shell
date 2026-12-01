@@ -15,8 +15,8 @@
 # package through CMAKE_PREFIX_PATH. CACAO_SHELL_SKIP_CACAO=1 builds only
 # the D-Bus libraries, for builds without the menu bar and dock.
 #
-# The revisions are those SwiftPM resolves: the branches Package.swift
-# names, and swift-system's release.
+# The revisions are those SwiftPM resolves: the releases and the branch
+# Package.swift names, and swift-system's release.
 
 set -eu
 
@@ -96,7 +96,7 @@ swift_library Socket "$work/Socket/Sources/Socket" \
 
 # MARK: DBus
 
-clone PureSwift/DBus master
+clone PureSwift/DBus 0.3.1
 swift_library DBus "$work/DBus/Sources/DBus" \
   -swift-version 6 \
   -lSocket -lSystemPackage
