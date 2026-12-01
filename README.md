@@ -16,6 +16,7 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CWLRoots` | C target | The thin C shim over wlroots |
 | `CShellProtocols` | C target | Code generated from protocol XML by `Scripts/generate-protocols.sh` |
 | `CToplevelList` | C target | The dock's client of the compositor's window list (wlr-foreign-toplevel-management) |
+| `CDockClient` | C target | The dock's client of the private dock protocol: minimize targets and Exposé |
 
 - `Protocols/` holds the private dock protocol, and the third-party protocol XML the generated code comes from.
 - `Data/` holds the portal registration, the D-Bus service files, the session script and its entries, and the sway config for the fallback session.
