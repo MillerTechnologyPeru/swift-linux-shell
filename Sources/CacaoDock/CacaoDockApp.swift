@@ -9,7 +9,8 @@
 //  window list: a dot marks a launcher whose app is open, clicking it
 //  focuses the app's window, and apps without a launcher get icons of their
 //  own after the launchers. Under CacaoWindowServer, an app's windows
-//  minimize to its icon, and the icon's menu shows them in Exposé.
+//  minimize to its icon, and the icon's menu shows them in Exposé. The
+//  menu also keeps an app in the dock or removes it.
 //
 
 import CacaoSDL
@@ -19,9 +20,6 @@ import Foundation
 @main
 struct CacaoDockApp: App {
 
-    /// Read once, since the dock's width depends on how many there are.
-    let launchers = Launchers.load()
-
     init() {
         // The Wayland app_id.
         SDLHost.appIdentifier = "org.pureswift.Cacao.Dock"
@@ -29,13 +27,13 @@ struct CacaoDockApp: App {
 
     var body: some Scene {
         WindowGroup("Dock") {
-            DockView(launchers: launchers)
+            DockView()
         }
         // Anchored to the bottom edge alone, so centered along it. A layer
         // surface keeps the size it opened with, so it has room for a few
         // running apps without launchers, and the trash.
         .defaultSize(
-            width: DockView.width(iconCount: launchers.count + DockView.otherAppSlots + 1),
+            width: DockView.width(iconCount: KeptLaunchers.shared.capacity + 1),
             height: DockView.height
         )
         .windowLayer(
@@ -51,19 +49,12 @@ struct CacaoDockApp: App {
 /// The apps the dock shows.
 enum Launchers {
 
-    /// How many launchers fit until pinning is configurable.
+    /// How many launchers a dock nobody has changed starts with.
     static let limit = 12
 
-    /// Every installed app, for naming running apps without a launcher.
+    /// Every installed app, for the launchers, and for naming running apps
+    /// without one.
     static let installed = DesktopEntry.installed()
-
-    static func load() -> [DesktopEntry] {
-        Array(
-            installed
-                .filter { !$0.noDisplay && $0.commandLine != nil }
-                .prefix(limit)
-        )
-    }
 
     /// Starts an app from its desktop entry.
     static func launch(_ entry: DesktopEntry) {
@@ -99,6 +90,10 @@ struct OtherApp: Identifiable {
 
     let name: String
 
+    /// Its desktop entry, when it has one: what keeping it in the dock
+    /// keeps.
+    let entry: DesktopEntry?
+
     let windows: [RunningWindow]
 }
 
@@ -123,9 +118,12 @@ struct DockView: View {
         return padding * 2 + icons * LauncherIcon.width + dividerWidth + gaps * spacing
     }
 
-    let launchers: [DesktopEntry]
+    @ObservedObject var kept = KeptLaunchers.shared
 
     @ObservedObject var running = RunningWindows.shared
+
+    /// The apps kept in the dock.
+    var launchers: [DesktopEntry] { kept.entries }
 
     @ObservedObject var badges = LauncherBadges.shared
 
@@ -148,7 +146,7 @@ struct DockView: View {
                 }
                 .buttonStyle(.plain)
                 .help(app.windows.last?.title ?? app.name)
-                .exposeMenu(for: app.windows)
+                .iconMenu(windows: app.windows, entry: app.entry)
             }
             Divider()
                 .frame(width: Self.dividerWidth, height: 48)
@@ -195,16 +193,18 @@ struct DockView: View {
                   !launchers.contains(where: { $0.matches(appID: appID) })
             else { continue }
             if let index = apps.firstIndex(where: { $0.id == appID }) {
-                apps[index] = OtherApp(id: appID, name: apps[index].name, windows: apps[index].windows + [window])
+                let app = apps[index]
+                apps[index] = OtherApp(id: appID, name: app.name, entry: app.entry, windows: app.windows + [window])
             } else {
                 // With no desktop entry, the app_id's last part: CacaoDemo for
                 // org.pureswift.CacaoDemo.
-                let name = Launchers.installed.first { $0.matches(appID: appID) }?.name
-                    ?? appID.split(separator: ".").last.map(String.init) ?? appID
-                apps.append(OtherApp(id: appID, name: name, windows: [window]))
+                let entry = Launchers.installed.first { $0.matches(appID: appID) }
+                let name = entry?.name ?? appID.split(separator: ".").last.map(String.init) ?? appID
+                apps.append(OtherApp(id: appID, name: name, entry: entry, windows: [window]))
             }
         }
-        return Array(apps.prefix(Self.otherAppSlots))
+        // The room the launchers leave.
+        return Array(apps.prefix(max(kept.capacity - launchers.count, 0)))
     }
 }
 
@@ -237,22 +237,37 @@ struct LauncherButton: View {
         }
         .buttonStyle(.plain)
         .help(entry.comment ?? entry.name)
-        .exposeMenu(for: windows)
+        .iconMenu(windows: windows, entry: entry)
     }
 }
 
 extension View {
 
-    /// An open app's menu on its icon: its windows in Exposé. Without
-    /// open windows, or a compositor that takes the request, there's no
-    /// menu.
+    /// An icon's menu: an open app's windows in Exposé, under a
+    /// compositor that takes the request, and keeping the app in the dock
+    /// or removing it, for an app with a desktop entry. With neither,
+    /// there's no menu.
     @MainActor
     @ViewBuilder
-    func exposeMenu(for windows: [RunningWindow]) -> some View {
-        if let appID = windows.last?.appID, DockLink.shared.isAvailable {
+    func iconMenu(windows: [RunningWindow], entry: DesktopEntry?) -> some View {
+        let exposeAppID = DockLink.shared.isAvailable ? windows.last?.appID : nil
+        if exposeAppID != nil || entry != nil {
             contextMenu {
-                Button("Show All Windows") {
-                    DockLink.shared.showExpose(.appWindows, appID: appID)
+                if let exposeAppID {
+                    Button("Show All Windows") {
+                        DockLink.shared.showExpose(.appWindows, appID: exposeAppID)
+                    }
+                }
+                if let entry {
+                    if KeptLaunchers.shared.contains(entry) {
+                        Button("Remove from Dock") {
+                            KeptLaunchers.shared.remove(entry)
+                        }
+                    } else {
+                        Button("Keep in Dock") {
+                            KeptLaunchers.shared.keep(entry)
+                        }
+                    }
                 }
             }
         } else {
