@@ -72,6 +72,15 @@ struct CacaoMenuBarApp: App {
         }
         .defaultSize(width: 320, height: 240)
         .windowLayer(.overlay, edges: [], keyboardInteractivity: .onDemand, namespace: "cacao-dialog")
+
+        // About an app that serves no menu of its own, from the default
+        // app menu.
+        Window("About", id: AboutApp.windowID) {
+            AboutAppView()
+        }
+        // Room for a summary of three lines.
+        .defaultSize(width: 320, height: 300)
+        .windowLayer(.overlay, edges: [], keyboardInteractivity: .onDemand, namespace: "cacao-dialog")
     }
 }
 
@@ -227,13 +236,22 @@ struct MenuItemLabel: View {
 }
 
 /// The app menu for an app that serves no menu of its own, as the plan
-/// has it: built from its desktop entry's name.
+/// has it: About and Quit, built from its desktop entry.
 struct DefaultAppMenu: View {
 
     let appName: String
 
+    @Environment(\.openWindow) private var openWindow
+
     var body: some View {
         Menu {
+            Button("About \(appName)") {
+                if let app = AppMenus.shared.appDescription {
+                    AboutApp.shared.show(app)
+                    openWindow(id: AboutApp.windowID)
+                }
+            }
+            Divider()
             Button("Quit \(appName)") {
                 FocusedApp.shared.closeFocusedApp()
             }
