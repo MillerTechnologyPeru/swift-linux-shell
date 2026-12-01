@@ -59,7 +59,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | --- | --- | --- |
 | Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, blur or rounded corners. |
 | Menu bar | Shell repo | App menus, status items, notifications and the system menu work. Volume, network and battery are not built. |
-| Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon. No icons from a theme, no pinning and no trash. |
+| Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme and no trash. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
 | Style package and host changes | Cacao | Done, except icon themes. |
@@ -106,7 +106,8 @@ State on 2026-12-01:
 State on 2026-12-01:
 
 - **Written.** The layer surface, launchers from desktop entries, running apps from the window list, focusing and minimizing an app's window with a click, and badges, progress and urgency from launcher entries.
-- **Left.** Every app has the same placeholder symbol until Cacao has icon themes. The launchers are the first twelve installed apps, with no pinning. The trash is a picture. Per-app dock menus are not read.
+- **Launchers.** An icon's menu keeps an app in the dock or removes it, saved in `$XDG_CONFIG_HOME/cacao/dock.json`. Until then the launchers are the first twelve installed apps. The dock keeps the width it opened with.
+- **Left.** Every app has the same placeholder symbol until Cacao has icon themes. Launchers can't be reordered. The trash is a picture, and opening it needs a way to ask Files for the trash. Per-app dock menus are not read.
 - **Dock protocol.** The dock sets each open app's minimize target to its icon, and an icon's menu shows the app's windows in Exposé. It asks for no previews.
 
 ### File manager and desktop
@@ -310,7 +311,7 @@ Until distro integration, the exit tests run in a Debian 13 VM. Each phase's sta
     - State: written. Left: double-clicking a title bar to maximize.
 3. **Shell under sway.** Dock with launchers and a window list, menu bar with clock and status area, and the desktop surface with wallpaper.
     - Exit: the session starts with the three surfaces, and apps launch and switch from the dock.
-    - State: written. Left: icon themes in Cacao, which the dock's and the status items' icons wait for, then pinned launchers and the trash.
+    - State: written. Left: icon themes in Cacao, which the dock's and the status items' icons wait for, then the trash.
 4. **Global menus.** Menu export in Cacao, menu export in Perry, the menu bar's reader, and an interim way to find the focused app's menu by `app_id`.
     - Exit: a Cacao app and a loaded Mac app both show and operate their menus in the bar, and Perry hides its in-window bar.
     - State: written.
