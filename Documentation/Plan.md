@@ -59,7 +59,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | --- | --- | --- |
 | Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, cursor-shape, blur or rounded corners. |
 | Menu bar | Shell repo | App menus, status items, notifications and the system menu work. Volume, network and battery are not built. |
-| Dock | Shell repo | Launchers, running apps and badges work. No icons from a theme, no pinning, no trash, and it does not use the dock protocol. |
+| Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon. No icons from a theme, no pinning and no trash. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
 | Style package and host changes | Cacao | Done, except icon themes. |
@@ -107,7 +107,7 @@ State on 2026-12-01:
 
 - **Written.** The layer surface, launchers from desktop entries, running apps from the window list, focusing and minimizing an app's window with a click, and badges, progress and urgency from launcher entries.
 - **Left.** Every app has the same placeholder symbol until Cacao has icon themes. The launchers are the first twelve installed apps, with no pinning. The trash is a picture. Per-app dock menus are not read.
-- **Dock protocol.** The dock does not bind it yet, so it sets no minimize targets, starts no Exposé and asks for no previews.
+- **Dock protocol.** The dock sets each open app's minimize target to its icon, and an icon's menu shows the app's windows in Exposé. It asks for no previews.
 
 ### File manager and desktop
 
@@ -157,7 +157,7 @@ State on 2026-12-01: every item is done except icon themes, which are not starte
 
 ### Shell repo layout
 
-`swift-linux-shell` is one Swift package with four executables, one shared library and three C targets.
+`swift-linux-shell` is one Swift package with four executables, one shared library and four C targets.
 
 | Target | Kind | Contents |
 | --- | --- | --- |
@@ -169,6 +169,7 @@ State on 2026-12-01: every item is done except icon themes, which are not starte
 | `CWLRoots` | C target | wlroots headers and the listener glue |
 | `CShellProtocols` | C target | Code generated from protocol XML: layer-shell, appmenu and the private dock protocol |
 | `CToplevelList` | C target | The dock's and the menu bar's client of the compositor's window list |
+| `CDockClient` | C target | The dock's client of the private dock protocol |
 
 Other paths in the repo:
 
@@ -179,7 +180,7 @@ Other paths in the repo:
 
 Rules for the repo:
 
-- **Dependencies.** Cacao, PureSwift/DBus, Silica for the title bars, and the system's wlroots and Wayland libraries.
+- **Dependencies.** Cacao, PureSwift/DBus, Silica for the title bars, PureSwift/SDL for the dock's Wayland surface, and the system's wlroots and Wayland libraries.
 - **Names.** No target reuses a Cacao module name. `CacaoCompositor`, `CacaoHost`, `CacaoWayland`, `CacaoRender` and `CacaoSDL` are taken.
 - **Shared menu code lives in Cacao.** The dbusmenu exporter and reader go in a Cacao target with no SwiftUI dependency, because Cacao apps, Perry and the menu bar all use them.
 - **Layer-shell client support lives in Cacao** too, in `CacaoHost` and `CacaoWayland`, so any Cacao app can use it.
@@ -321,7 +322,7 @@ Until distro integration, the exit tests run in a Debian 13 VM. Each phase's sta
     - State: written. Left: the split view and thumbnails.
 7. **Compositor.** Replaces sway: xdg-shell, layer-shell, server-side title bars, appmenu, the window list and the dock protocol.
     - Exit: the full session runs with no sway, Mac windows get system title bars, and the menu bar follows focus through the appmenu protocol.
-    - State: written, except the dock's end of the dock protocol. Left: that, window previews, text-input and cursor-shape.
+    - State: written. Left: window previews, text-input and cursor-shape.
 8. **Polish.** Shadows and blur, the minimize animation, Exposé and Spaces, notifications, dock badges and Perry status items.
     - Exit: effects can be turned off from settings, and the session stays usable with them off.
     - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. Left: blur, rounded corners, the effects switch in the Settings app, and what remains of Perry's dock, status items and notifications.
@@ -350,7 +351,7 @@ Desktop is finished before anything else starts. No tablet or phone work begins 
 | Performance on the iBook G4 | Blur and shadows are costly on a Radeon 9550, and the SwiftUI graph adds per-update work. | Effects default to off on PowerPC. The dock is measured on the G4 in phase 10, since nothing runs on PowerPC before the distro packages the desktop. |
 | Scope creep | A desktop also needs a lock screen, login, a polkit agent, and network, Bluetooth and power controls. | They are phase 9, after the core desktop works. The distro keeps its current tools until then. |
 | Distro integration last | Until phase 10 the desktop runs only in an arm64 VM with a virtual GPU. Problems that need the real image, real graphics drivers or PowerPC stay hidden until then. | The CMake build that Buildroot will use is built in CI on every change, and effects are already off by default on PowerPC. |
-| Dependencies followed by branch | The shell follows Cacao's `develop` branch and the `master` branches of DBus and Silica, so a change in any of them can break its build. Silica's new drawing API did on 2026-11-25. | Move to release tags, as Cacao and Perry already have for DBus, and keep `Package.resolved` in the repo. |
+| Dependencies followed by branch | The shell follows Cacao's `develop` branch, so a change there can break its build, as Silica's new drawing API did on 2026-11-25 when Silica was followed by branch too. | DBus, Silica and SDL are taken by release, and `Package.resolved` is kept in the repo, so Cacao moves only when the shell updates it. Move Cacao to a release once it has one. |
 | Protocol churn for menus | KDE has a draft to replace its appmenu protocol with a standard XDG one. | Isolate the window-to-menu link in one module on each side, so swapping it is a small change. |
 | Look too close to Apple's | Shipping Apple's icons, wallpaper or names would be a problem. | Original or openly licensed artwork and original names throughout. |
 | Touch input and on-screen keyboard | Gestures, the input-method protocols and a keyboard are each sizeable, and nothing in phases 1 to 10 exercises them. | Tablet mode comes after desktop and works with a hardware keyboard first. The on-screen keyboard is its own milestone. |
