@@ -4,8 +4,8 @@
 //
 //  Code generated from protocol XML by Scripts/generate-protocols.sh: the
 //  KDE appmenu protocol and the private dock protocol, with client and
-//  server headers, plus the server headers wlroots includes for xdg-shell
-//  and layer-shell.
+//  server headers, plus the server headers wlroots includes for xdg-shell,
+//  layer-shell and cursor-shape.
 //
 //  This header is what Swift sees: the client side of the dock protocol,
 //  for the dock. The compositor's C shim includes the server headers in this
