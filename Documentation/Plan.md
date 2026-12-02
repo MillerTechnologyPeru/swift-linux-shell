@@ -58,7 +58,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | Component | Where it lives | State on 2026-12-01 |
 | --- | --- | --- |
 | Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, blur or rounded corners. |
-| Menu bar | Shell repo | App menus, status items, notifications and the system menu work. Volume, network and battery are not built. |
+| Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state. Volume is not built. |
 | Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme and no trash. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
@@ -94,7 +94,8 @@ State on 2026-12-01:
 
 - **Written.** The layer surface, the focused app's menus from dbusmenu, the default app menu with About and Quit, the StatusNotifierItem host with the items' menus, the clock, and notification banners from the bar's own `org.freedesktop.Notifications` server. A system menu at the left has About This Computer, Force Quit, Sleep, Restart, Shut Down and Log Out.
 - **Focus.** Under CacaoWindowServer it comes from the compositor's session interface. Under sway it comes from the window list, and the menu is found by `app_id`.
-- **Left.** Status items show their names until Cacao has icon themes. The volume and network symbols are pictures with no function, and there is no battery view.
+- **Battery and network.** The battery comes from UPower's display device and the network from NetworkManager, both on the system bus. Each is a symbol with a menu that says what it shows: the charge, the power source and the time left, or the connection, the Wi-Fi network's name and its signal. A computer with no battery shows no battery, and without NetworkManager there is no network symbol.
+- **Left.** Status items show their names until Cacao has icon themes. The volume symbol is a picture with no function. The network menu only reports: choosing a Wi-Fi network and turning Wi-Fi off are phase 9.
 
 ### Dock
 
@@ -329,7 +330,7 @@ Until distro integration, the exit tests run in a Debian 13 VM. Each phase's sta
     - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. Left: blur, rounded corners, the effects switch in the Settings app, and what remains of Perry's dock, status items and notifications.
 9. **Desktop completion.** Login and lock screen, a polkit agent, and network, Bluetooth and power controls in the menu bar and settings.
     - Exit: the desktop session needs none of the distro's stand-in tools, and every exit test from phases 1 to 8 still passes.
-    - State: not started. The system menu already has Sleep, Restart, Shut Down and Log Out.
+    - State: not started. The system menu already has Sleep, Restart, Shut Down and Log Out, and the menu bar shows the battery and the network without controlling them.
 10. **Distro integration.** Packages for the shell, PureSwift/DBus and the built-in apps, a current Cacao package, a session bus and xdg-desktop-portal in the image, the session entry, the elementary icon package with its PNGs rendered at build time, and a pass on the iBook G4 with effects off.
     - Exit: the image boots to the Cacao session, every exit test from phases 1 to 9 passes on it, and the session is usable on the iBook G4.
     - State: not started. The distro has packages for Cacao and Perry only, and boots to sway.
