@@ -76,4 +76,21 @@ public enum ShellDBus {
     public static let windowServerName = DBusBusName(rawValue: "org.pureswift.Cacao.WindowServer")!
     public static let windowServerInterface = DBusInterface(rawValue: "org.pureswift.Cacao.WindowServer1")!
     public static let windowServerPath = DBusObjectPath(rawValue: "/org/pureswift/Cacao/WindowServer")!
+
+    // MARK: System services
+
+    /// The battery, from UPower on the system bus. The display device is
+    /// the one UPower makes of every battery, for a desktop to show.
+    public static let upowerName = DBusBusName(rawValue: "org.freedesktop.UPower")!
+    public static let upowerDeviceInterface = DBusInterface(rawValue: "org.freedesktop.UPower.Device")!
+    public static let upowerDisplayDevicePath = DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices/DisplayDevice")!
+
+    /// The network, from NetworkManager on the system bus: the manager,
+    /// the connection the computer reaches the network through, and the
+    /// Wi-Fi access point when that connection is wireless.
+    public static let networkManagerName = DBusBusName(rawValue: "org.freedesktop.NetworkManager")!
+    public static let networkManagerInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager")!
+    public static let networkManagerPath = DBusObjectPath(rawValue: "/org/freedesktop/NetworkManager")!
+    public static let networkActiveConnectionInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Connection.Active")!
+    public static let networkAccessPointInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.AccessPoint")!
 }
