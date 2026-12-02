@@ -275,8 +275,9 @@ struct StatusArea: View {
             }
             // Items with menus look like the rest of the bar's.
             .menuStyle(.borderlessButton)
-            Image(systemName: "wifi")
+            NetworkStatus()
             Image(systemName: "speaker.wave.2")
+            BatteryStatus()
             Clock()
         }
     }
