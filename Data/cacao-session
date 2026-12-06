@@ -10,6 +10,17 @@ export XDG_CURRENT_DESKTOP=Cacao
 export XDG_SESSION_DESKTOP=cacao
 export XDG_SESSION_TYPE=wayland
 
+# The desktop's own cursors, where they're installed, for the window server
+# and for apps that load a cursor theme themselves.
+if [ -z "$XCURSOR_THEME" ]; then
+    for icons in "${XDG_DATA_HOME:-$HOME/.local/share}/icons" "$HOME/.icons" /usr/local/share/icons /usr/share/icons; do
+        if [ -d "$icons/Cacao/cursors" ]; then
+            export XCURSOR_THEME=Cacao
+            break
+        fi
+    done
+fi
+
 case "$1" in
 --sway)
     shift
