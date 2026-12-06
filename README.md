@@ -13,6 +13,8 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CacaoDock` | Executable | The dock, the app grid and launcher entries |
 | `CacaoSettings` | Executable | The settings daemon and portal backend |
 | `CacaoShellKit` | Library | Form factor, desktop entries, D-Bus names and settings, and the Swift side of the dock protocol |
+| `CacaoDrawing` | Library | The desktop's own drawings: SVG paths read into shapes, drawn to pixels, and written as Xcursor files. It needs only Foundation |
+| `CacaoCursorTheme` | Executable | A build tool that makes the Cacao cursor theme from `Data/cursors` |
 | `CWLRoots` | C target | The thin C shim over wlroots |
 | `CShellProtocols` | C target | Code generated from protocol XML by `Scripts/generate-protocols.sh` |
 | `CToplevelList` | C target | The dock's client of the compositor's window list (wlr-foreign-toplevel-management) |
@@ -52,3 +54,5 @@ cmake --install build
 ```
 
 `CACAO_SHELL_BUILD_APPS=OFF` leaves out the menu bar and dock, and `CACAO_SHELL_BUILD_COMPOSITOR=OFF` the compositor.
+
+The build runs `CacaoCursorTheme` to make the Cacao cursor theme, and installs it in `share/icons/Cacao`. A cross build can't run the tool and leaves the theme out; make it on the build machine with `swift run CacaoCursorTheme Data/cursors <folder>/Cacao`.
