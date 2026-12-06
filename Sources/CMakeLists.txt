@@ -1,5 +1,7 @@
 add_subdirectory(CacaoShellKit)
 add_subdirectory(CacaoSettings)
+add_subdirectory(CacaoDrawing)
+add_subdirectory(CacaoCursorTheme)
 
 if(CACAO_SHELL_BUILD_APPS)
   if(CMAKE_SYSTEM_NAME STREQUAL Linux)
