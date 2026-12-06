@@ -610,7 +610,16 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
 
     server->cursor = wlr_cursor_create();
     wlr_cursor_attach_output_layout(server->cursor, server->output_layout);
-    server->cursor_manager = wlr_xcursor_manager_create(NULL, 24);
+    // The session names the cursor theme and its size as it does for apps,
+    // and without them the system's default theme is used.
+    const char *cursor_theme = getenv("XCURSOR_THEME");
+    const char *cursor_size_text = getenv("XCURSOR_SIZE");
+    long cursor_size = cursor_size_text != NULL ? strtol(cursor_size_text, NULL, 10) : 0;
+    if (cursor_size < 8 || cursor_size > 512) {
+        cursor_size = 24;
+    }
+    server->cursor_manager = wlr_xcursor_manager_create(
+        cursor_theme != NULL && cursor_theme[0] != '\0' ? cursor_theme : NULL, (uint32_t)cursor_size);
     server->cursor_motion.notify = cursor_motion;
     wl_signal_add(&server->cursor->events.motion, &server->cursor_motion);
     server->cursor_motion_absolute.notify = cursor_motion_absolute;
