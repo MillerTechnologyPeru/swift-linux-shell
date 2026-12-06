@@ -59,7 +59,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | --- | --- | --- |
 | Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, blur or rounded corners. |
 | Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state. Volume is not built. |
-| Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme and no trash. |
+| Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme, and the trash doesn't open. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
 | Style package and host changes | Cacao | Done, except icon themes. |
@@ -78,6 +78,7 @@ State on 2026-12-01:
 
 - **Written.** xdg-shell, layer-shell with exclusive zones, xdg-decoration with title bars drawn in Swift, the appmenu protocol, the window list (wlr-foreign-toplevel-management), xdg-activation, primary selection, fractional scale and cursor-shape. It also runs the seat session and VT switching, takes the Mac's shortcuts, and has Spaces, Exposé and the minimize animation.
 - **Session interface.** The focused window, Log Out and Force Quit are served on the session bus as `org.pureswift.Cacao.WindowServer1`, which the menu bar reads.
+- **Cursors.** The session has its own cursor theme, Cacao, made at build time from the drawings in `Data/cursors`, which are from Kenney's Cursor Pack (CC0). The compositor reads `XCURSOR_THEME` and `XCURSOR_SIZE`, and `cacao-session` picks Cacao where it's installed. The settings service's cursor theme is not read yet, and a cross build leaves the theme out.
 - **Effects.** The shim draws window shadows itself, and the effects setting turns them off. Rounded corners and blur are not built, and SceneFX has not been tried.
 - **Dock protocol.** The compositor's end is written. Window previews always fail.
 - **Left.** text-input, window previews, placing windows on more than the first screen, a keyboard layout from settings, and XWayland. The compositor has no tests.
@@ -108,7 +109,7 @@ State on 2026-12-01:
 
 - **Written.** The layer surface, launchers from desktop entries, running apps from the window list, focusing and minimizing an app's window with a click, and badges, progress and urgency from launcher entries.
 - **Launchers.** An icon's menu keeps an app in the dock or removes it, saved in `$XDG_CONFIG_HOME/cacao/dock.json`. Until then the launchers are the first twelve installed apps. The dock keeps the width it opened with.
-- **Left.** Every app has the same placeholder symbol until Cacao has icon themes. Launchers can't be reordered. The trash is a picture, and opening it needs a way to ask Files for the trash. Per-app dock menus are not read.
+- **Left.** Every app has the same placeholder symbol until Cacao has icon themes. Launchers can't be reordered. The trash is drawn from the dock's own vector drawing, from Kenney's Game Icons (CC0), and opening it needs a way to ask Files for the trash. Per-app dock menus are not read.
 - **Dock protocol.** The dock sets each open app's minimize target to its icon, and an icon's menu shows the app's windows in Exposé. It asks for no previews.
 
 ### File manager and desktop
