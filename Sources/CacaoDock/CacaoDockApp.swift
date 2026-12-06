@@ -13,6 +13,7 @@
 //  menu also keeps an app in the dock or removes it.
 //
 
+import CacaoDrawing
 import CacaoSDL
 import CacaoShellKit
 import Foundation
@@ -150,7 +151,7 @@ struct DockView: View {
             }
             Divider()
                 .frame(width: Self.dividerWidth, height: 48)
-            LauncherIcon(systemName: "trash", title: "Trash")
+            LauncherIcon(systemName: "trash", title: "Trash", drawing: .trash)
         }
         .padding(Self.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -294,10 +295,19 @@ struct LauncherIcon: View {
     /// windows minimize to it.
     var linkID: String? = nil
 
+    /// One of the desktop's own drawings, shown in place of the symbol.
+    var drawing: VectorDrawing? = nil
+
     var body: some View {
         VStack(spacing: 2) {
-            Image(systemName: systemName)
-                .font(.system(size: 32))
+            Group {
+                if let drawing {
+                    DrawingShape(drawing: drawing)
+                } else {
+                    Image(systemName: systemName)
+                        .font(.system(size: 32))
+                }
+            }
                 .frame(width: 48, height: 48)
                 // Where the app's windows minimize to.
                 .onGeometryChange(for: CGRect.self) { geometry in
