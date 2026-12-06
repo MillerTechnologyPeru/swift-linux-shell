@@ -35,3 +35,23 @@ install(PROGRAMS
 install(FILES
     sway/config
   DESTINATION ${CMAKE_INSTALL_DATADIR}/cacao/sway)
+
+# The cursor theme, drawn from the drawings in cursors by CacaoCursorTheme.
+# The tool is built for the system the shell runs on, so a cross build
+# can't run it and leaves the theme out.
+if(CMAKE_CROSSCOMPILING)
+  message(STATUS "Cross compiling, so the Cacao cursor theme isn't made")
+else()
+  file(GLOB cursor_drawings CONFIGURE_DEPENDS cursors/*.svg)
+  set(cursor_theme ${CMAKE_CURRENT_BINARY_DIR}/icons/Cacao)
+  add_custom_command(
+    OUTPUT ${cursor_theme}/index.theme
+    COMMAND CacaoCursorTheme ${CMAKE_CURRENT_SOURCE_DIR}/cursors ${cursor_theme}
+    DEPENDS CacaoCursorTheme cursors/cursors.conf ${cursor_drawings}
+    COMMENT "Drawing the Cacao cursor theme"
+    VERBATIM)
+  add_custom_target(CacaoCursors ALL
+    DEPENDS ${cursor_theme}/index.theme)
+  install(DIRECTORY ${cursor_theme}
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons)
+endif()
