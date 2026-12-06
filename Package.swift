@@ -11,8 +11,12 @@ import PackageDescription
 ///   modes.
 /// - `CacaoDock`: the dock, the app grid and launcher entries.
 /// - `CacaoSettings`: the settings daemon and portal backend.
+/// - `CacaoCursorTheme`: makes the cursor theme from its drawings, when
+///   the shell is built.
 /// - `CacaoShellKit`: what the four share: form factor, desktop entries,
 ///   D-Bus names and settings, and the Swift side of the dock protocol.
+/// - `CacaoDrawing`: the desktop's own vector drawings: reading them,
+///   drawing them at a size, and cursor files.
 /// - `CWLRoots`: the C shim over wlroots, with the protocol handlers.
 /// - `CShellProtocols`: code generated from protocol XML.
 /// - `CToplevelList`: the dock's client of the compositor's window list.
@@ -41,6 +45,10 @@ let package = Package(
         .executable(
             name: "CacaoSettings",
             targets: ["CacaoSettings"]
+        ),
+        .executable(
+            name: "CacaoCursorTheme",
+            targets: ["CacaoCursorTheme"]
         )
     ] + compositorProducts,
     dependencies: [
@@ -105,6 +113,8 @@ let package = Package(
             name: "CacaoDock",
             dependencies: [
                 "CacaoShellKit",
+                // The trash's icon.
+                "CacaoDrawing",
                 .product(
                     name: "CacaoSDL",
                     package: "Cacao"
@@ -162,6 +172,21 @@ let package = Package(
             ],
             exclude: ["CMakeLists.txt"]
         ),
+        // Run when the shell is built, to make the cursor theme from the
+        // drawings in Data/cursors.
+        .executableTarget(
+            name: "CacaoCursorTheme",
+            dependencies: [
+                "CacaoDrawing"
+            ],
+            exclude: ["CMakeLists.txt"]
+        ),
+        // Depends on nothing, so the cursor theme can be made before
+        // anything else is built or installed.
+        .target(
+            name: "CacaoDrawing",
+            exclude: ["CMakeLists.txt"]
+        ),
         // A private dbus-daemon for the tests.
         .target(
             name: "ShellTestSupport",
@@ -183,6 +208,12 @@ let package = Package(
                     name: "DBus",
                     package: "DBus"
                 )
+            ]
+        ),
+        .testTarget(
+            name: "CacaoDrawingTests",
+            dependencies: [
+                "CacaoDrawing"
             ]
         ),
         .testTarget(
