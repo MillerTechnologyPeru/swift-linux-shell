@@ -53,7 +53,7 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         fontName: String = "Inter 10",
         monospaceFontName: String = "JetBrains Mono 10",
         iconTheme: String = "elementary",
-        cursorTheme: String = "Adwaita",
+        cursorTheme: String = "Cacao",
         cursorSize: Int32 = 24,
         formFactors: [String: FormFactor] = [:],
         effects: Bool = AppearanceSettings.defaultEffects
