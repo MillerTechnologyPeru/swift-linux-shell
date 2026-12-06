@@ -6,6 +6,7 @@ cacao_shell_add_executable(CacaoDock PARSE_AS_LIBRARY ${sources})
 
 target_link_libraries(CacaoDock PRIVATE
   CacaoShellKit
+  CacaoDrawing
   Cacao
   CacaoSDL)
 
