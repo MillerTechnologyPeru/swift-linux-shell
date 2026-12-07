@@ -111,6 +111,8 @@ final class SystemStatus: ObservableObject {
             following.append(Task { [weak self] in
                 for await state in updates {
                     self?.network = state
+                    // Wi-Fi's networks change with the connection.
+                    await WiFi.shared.refresh()
                 }
             })
         } catch {
@@ -170,7 +172,8 @@ struct BatteryStatus: View {
 }
 
 /// How the computer reaches the network: Wi-Fi, a cable, or not at all. Its
-/// menu has the network's name and what's wrong with it, if anything.
+/// menu has the network's name and what's wrong with it, if anything, and
+/// then Wi-Fi's switch and networks, where the computer has Wi-Fi.
 /// Without NetworkManager it shows nothing.
 struct NetworkStatus: View {
 
@@ -187,6 +190,7 @@ struct NetworkStatus: View {
                 if let signal = network.signalTitle {
                     StatusLine(signal)
                 }
+                WiFiMenuItems()
             } label: {
                 Image(systemName: network.symbolName)
             }
