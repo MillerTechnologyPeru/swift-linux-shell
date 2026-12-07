@@ -180,6 +180,17 @@ void cwl_server_set_effects(CWLServer *server, bool effects);
 /// `XCURSOR_THEME` and `XCURSOR_SIZE`.
 void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t size);
 
+/// Makes every keyboard's keymap from XKB's names: layouts, each one's
+/// variant, and options, in lists with commas between, such as `us,de` and
+/// `,nodeadkeys`. NULL is the session's (`XKB_DEFAULT_LAYOUT` and the like)
+/// or the system's default. Returns false, and keeps the keymap there was,
+/// when the names make no keymap.
+bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *variant, const char *options);
+
+/// How held keys repeat: keys a second, or 0 for none, and the milliseconds
+/// a key is held before the first.
+void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay);
+
 /// Whether the server runs on a VT with a seat session of its own, as the
 /// desktop session does, rather than nested or headless.
 bool cwl_server_has_seat_session(CWLServer *server);
