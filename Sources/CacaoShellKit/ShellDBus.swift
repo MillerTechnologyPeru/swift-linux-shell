@@ -104,6 +104,12 @@ public enum ShellDBus {
     public static let upowerDeviceInterface = DBusInterface(rawValue: "org.freedesktop.UPower.Device")!
     public static let upowerDisplayDevicePath = DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices/DisplayDevice")!
 
+    /// The power mode, from power-profiles-daemon on the system bus, under
+    /// the name every version of it has.
+    public static let powerProfilesName = DBusBusName(rawValue: "net.hadess.PowerProfiles")!
+    public static let powerProfilesInterface = DBusInterface(rawValue: "net.hadess.PowerProfiles")!
+    public static let powerProfilesPath = DBusObjectPath(rawValue: "/net/hadess/PowerProfiles")!
+
     /// The network, from NetworkManager on the system bus: the manager,
     /// the connection the computer reaches the network through, and the
     /// Wi-Fi access point when that connection is wireless.
