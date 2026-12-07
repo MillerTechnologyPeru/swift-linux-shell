@@ -5,7 +5,8 @@
 //  Idleness: how long since anyone pressed a key or moved the pointer.
 //  Apps hear over ext-idle-notify, as swayidle and the like do, and hold
 //  it off over idle-inhibit, as a video player does while it plays. Swift
-//  is told after a while of its own choosing, to lock the screen.
+//  is told after a while of its own choosing, to turn the screens off and
+//  lock them. The screens come back on with the next key or pointer move.
 //
 
 #include "CWLRoots.h"
@@ -16,6 +17,7 @@
 #include <wlr/types/wlr_idle_inhibit_v1.h>
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
+#include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include "server.h"
 
@@ -68,10 +70,38 @@ static int idle_timeout(void *data) {
     return 0;
 }
 
+void cwl_server_set_screens_on(CWLServer *server, bool on) {
+    if (server->screens_off == !on) {
+        return;
+    }
+    server->screens_off = !on;
+    struct cwl_output *output;
+    wl_list_for_each(output, &server->outputs, link) {
+        struct wlr_output_state state;
+        wlr_output_state_init(&state);
+        wlr_output_state_set_enabled(&state, on);
+        // One that can't be turned off stays on, and shows what it did.
+        if (!wlr_output_commit_state(output->wlr_output, &state)) {
+            wlr_log(WLR_ERROR, "Could not turn %s %s", output->wlr_output->name, on ? "on" : "off");
+        }
+        wlr_output_state_finish(&state);
+        if (on) {
+            wlr_output_schedule_frame(output->wlr_output);
+        }
+    }
+    wlr_log(WLR_INFO, "The screens are %s", on ? "on" : "off");
+}
+
+bool cwl_server_screens_are_on(CWLServer *server) {
+    return !server->screens_off;
+}
+
 void cwl_idle_activity(CWLServer *server) {
     if (!server->idle_notifier) {
         return;
     }
+    // Someone is back.
+    cwl_server_set_screens_on(server, true);
     wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
     server->idle = false;
     rearm(server);
@@ -141,5 +171,7 @@ void cwl_idle_finish(CWLServer *server) {
 #else
 
 void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds) {}
+void cwl_server_set_screens_on(CWLServer *server, bool on) {}
+bool cwl_server_screens_are_on(CWLServer *server) { return true; }
 
 #endif
