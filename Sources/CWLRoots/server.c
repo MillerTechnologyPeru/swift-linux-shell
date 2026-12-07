@@ -19,6 +19,7 @@
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/xcursor.h>
+#include <wlr/types/wlr_input_method_v2.h>
 #include "server.h"
 
 const char *cwl_wlroots_version(void) {
@@ -165,6 +166,13 @@ static void keyboard_modifiers(struct wl_listener *listener, void *data) {
             server->callbacks.keyboard_layout_changed(server->callbacks.context, layout);
         }
     }
+    // An input method that took the keyboard gets its modifiers too.
+    struct wlr_input_method_keyboard_grab_v2 *grab = cwl_text_input_keyboard_grab(server, keyboard->wlr_keyboard);
+    if (grab) {
+        wlr_input_method_keyboard_grab_v2_set_keyboard(grab, keyboard->wlr_keyboard);
+        wlr_input_method_keyboard_grab_v2_send_modifiers(grab, &keyboard->wlr_keyboard->modifiers);
+        return;
+    }
     wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
     wlr_seat_keyboard_notify_modifiers(keyboard->server->seat, &keyboard->wlr_keyboard->modifiers);
 }
@@ -211,6 +219,14 @@ static void keyboard_key(struct wl_listener *listener, void *data) {
             xkb_keysym_t sym = xkb_state_key_get_one_sym(keyboard->wlr_keyboard->xkb_state, event->keycode + 8);
             server->callbacks.expose_key(server->callbacks.context, sym);
         }
+        return;
+    }
+    // An input method that took the keyboard composes with the key, and
+    // sends it on if it has no use for it.
+    struct wlr_input_method_keyboard_grab_v2 *grab = cwl_text_input_keyboard_grab(server, keyboard->wlr_keyboard);
+    if (grab) {
+        wlr_input_method_keyboard_grab_v2_set_keyboard(grab, keyboard->wlr_keyboard);
+        wlr_input_method_keyboard_grab_v2_send_key(grab, event->time_msec, event->keycode, event->state);
         return;
     }
     wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
@@ -780,6 +796,11 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
         goto fail;
     }
     server->protocols_ready = true;
+    if (!cwl_text_input_init(server)) {
+        wlr_log(WLR_ERROR, "Could not create the text input globals");
+        goto fail;
+    }
+    server->text_input_ready = true;
 
     // The window list the dock and menu bar read.
     server->foreign_toplevels = wlr_foreign_toplevel_manager_v1_create(server->display);
@@ -840,6 +861,9 @@ void cwl_server_destroy(CWLServer *server) {
         wl_list_remove(&server->new_input.link);
         wl_list_remove(&server->request_cursor.link);
         wl_list_remove(&server->request_set_selection.link);
+        if (server->text_input_ready) {
+            cwl_text_input_finish(server);
+        }
         if (server->protocols_ready) {
             wl_list_remove(&server->request_activate.link);
             cwl_protocols_finish(server);
