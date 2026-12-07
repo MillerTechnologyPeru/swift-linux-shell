@@ -57,6 +57,7 @@ static void layout_changed(struct wl_listener *listener, void *data) {
     wl_list_for_each(output, &server->outputs, link) {
         cwl_output_arrange_layers(output);
     }
+    cwl_lock_arrange(server);
     send_configuration(server);
 }
 
