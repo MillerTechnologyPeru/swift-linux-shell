@@ -140,6 +140,7 @@ void cwl_toplevel_set_space(CWLToplevel *toplevel, int32_t space) {
     }
     toplevel->space = space;
     wlr_scene_node_reparent(&toplevel->scene_tree->node, cwl_toplevel_parent_tree(toplevel));
+    cwl_toplevel_moved(toplevel);
 }
 
 #else
