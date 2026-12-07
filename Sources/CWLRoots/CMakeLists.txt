@@ -14,6 +14,7 @@ add_library(CWLRoots STATIC
   expose.c
   layer.c
   protocols.c
+  screens.c
   server.c
   shadow.c
   snapshot.c
