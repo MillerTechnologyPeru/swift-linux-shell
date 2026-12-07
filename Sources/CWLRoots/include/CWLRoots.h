@@ -220,6 +220,16 @@ CWLBox cwl_server_usable_area(CWLServer *server);
 /// outputs.
 CWLBox cwl_server_output_box(CWLServer *server);
 
+/// The area not reserved by layer surfaces of the output a point is on, or
+/// the nearest output to it, in layout coordinates. Empty with no outputs.
+CWLBox cwl_server_usable_area_at(CWLServer *server, int32_t x, int32_t y);
+
+/// The whole of the output a point is on, or the nearest output to it.
+CWLBox cwl_server_output_box_at(CWLServer *server, int32_t x, int32_t y);
+
+/// The usable area of the output the pointer is on.
+CWLBox cwl_server_pointer_usable_area(CWLServer *server);
+
 /// The window with keyboard focus, or NULL.
 CWLToplevel *cwl_server_focused_toplevel(CWLServer *server);
 
