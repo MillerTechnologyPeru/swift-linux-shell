@@ -126,7 +126,7 @@ void cwl_server_begin_expose(CWLServer *server) {
     server->expose_start = cwl_now_ms();
     // Apps don't see the pointer while windows are being picked.
     wlr_seat_pointer_clear_focus(server->seat);
-    wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, "default");
+    cwl_server_set_cursor_name(server, "default");
 }
 
 bool cwl_server_expose_active(CWLServer *server) {
