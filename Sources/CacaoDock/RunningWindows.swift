@@ -105,6 +105,18 @@ final class RunningWindows: ObservableObject {
     }
 
     #if os(Linux)
+    /// The window list's connection, a `struct wl_display *`, for the
+    /// windows' pictures.
+    var display: UnsafeMutableRawPointer? {
+        client.flatMap { ctl_client_display($0) }
+    }
+
+    /// A window's handle on that connection, a
+    /// `struct zwlr_foreign_toplevel_handle_v1 *`.
+    func handle(of id: UInt32) -> UnsafeMutableRawPointer? {
+        client.flatMap { ctl_client_window_handle($0, id) }
+    }
+
     private func poll() {
         guard let client else { return }
         if !ctl_client_poll(client) {
