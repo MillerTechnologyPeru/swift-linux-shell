@@ -112,6 +112,12 @@ struct CWLServer {
     uint32_t idle_timeout;
     /// Whether Swift was told, and no one has been back since.
     bool idle;
+    /// Whether the screens were turned off for idleness.
+    bool screens_off;
+    /// The key that turned them back on, until it's let go: it isn't
+    /// typed.
+    bool wake_key_held;
+    uint32_t wake_key;
     struct wlr_idle_inhibit_manager_v1 *idle_inhibit;
     struct wlr_scene_tree *layers[CWL_LAYER_COUNT];
     struct wlr_scene_tree *windows;
