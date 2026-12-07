@@ -36,6 +36,15 @@ install(FILES
     sway/config
   DESTINATION ${CMAKE_INSTALL_DATADIR}/cacao/sway)
 
+# The lock screen's PAM service. Without it the lock screen asks as logging
+# in at a console does.
+if(CACAO_SHELL_BUILD_APPS AND CMAKE_SYSTEM_NAME STREQUAL Linux)
+  install(FILES
+      cacao-lockscreen.pam
+    DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/pam.d
+    RENAME cacao-lockscreen)
+endif()
+
 # The cursor theme, drawn from the drawings in cursors by CacaoCursorTheme.
 # The tool is built for the system the shell runs on, so a cross build
 # can't run it and leaves the theme out.
