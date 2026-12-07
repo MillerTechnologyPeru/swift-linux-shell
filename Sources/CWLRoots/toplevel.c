@@ -2,7 +2,8 @@
 //  toplevel.c
 //  swift-linux-shell
 //
-//  xdg-shell windows and their popups.
+//  Windows: xdg-shell's and their popups, and what they share with X11
+//  windows (xwayland.c).
 //
 
 #include "CWLRoots.h"
@@ -11,6 +12,79 @@
 
 #include <stdlib.h>
 #include "server.h"
+
+// MARK: Either kind of window
+
+struct wlr_surface *cwl_toplevel_surface(CWLToplevel *toplevel) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        return toplevel->xwayland_surface->surface;
+    }
+#endif
+    return toplevel->xdg_toplevel->base->surface;
+}
+
+void cwl_toplevel_content_box(CWLToplevel *toplevel, struct wlr_box *box) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        // As it's drawn, once it is; as it was asked to be until then.
+        struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+        bool drawn = x->surface && x->surface->current.width > 0 && x->surface->current.height > 0;
+        *box = (struct wlr_box){
+            .width = drawn ? x->surface->current.width : x->width,
+            .height = drawn ? x->surface->current.height : x->height,
+        };
+        return;
+    }
+#endif
+    wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, box);
+}
+
+void cwl_toplevel_configure_content(CWLToplevel *toplevel, int width, int height) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        cwl_x_toplevel_configure(toplevel, width, height);
+        return;
+    }
+#endif
+    wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
+}
+
+void cwl_toplevel_set_activated(CWLToplevel *toplevel, bool activated) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        wlr_xwayland_surface_activate(toplevel->xwayland_surface, activated);
+        if (activated) {
+            // The X server's own stacking decides which window a click on
+            // overlapping ones goes to.
+            wlr_xwayland_surface_restack(toplevel->xwayland_surface, NULL, XCB_STACK_MODE_ABOVE);
+        }
+        return;
+    }
+#endif
+    wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, activated);
+}
+
+void cwl_toplevel_set_resizing(CWLToplevel *toplevel, bool resizing) {
+    if (toplevel->xdg_toplevel) {
+        wlr_xdg_toplevel_set_resizing(toplevel->xdg_toplevel, resizing);
+    }
+}
+
+bool cwl_toplevel_fills_screen(CWLToplevel *toplevel) {
+    if (toplevel->xdg_toplevel) {
+        return toplevel->xdg_toplevel->current.maximized || toplevel->xdg_toplevel->current.fullscreen;
+    }
+    return toplevel->maximized || toplevel->fullscreen;
+}
+
+void cwl_toplevel_moved(CWLToplevel *toplevel) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface && toplevel->mapped) {
+        cwl_x_toplevel_configure(toplevel, 0, 0);
+    }
+#endif
+}
 
 // MARK: The window list
 
@@ -24,7 +98,7 @@ static void handle_request_activate(struct wl_listener *listener, void *data) {
 
 static void handle_request_close(struct wl_listener *listener, void *data) {
     CWLToplevel *toplevel = wl_container_of(listener, toplevel, handle_request_close);
-    wlr_xdg_toplevel_send_close(toplevel->xdg_toplevel);
+    cwl_toplevel_close(toplevel);
 }
 
 static void handle_request_maximize(struct wl_listener *listener, void *data) {
@@ -65,11 +139,11 @@ static void handle_create(CWLToplevel *toplevel) {
         return;
     }
     toplevel->handle = handle;
-    if (toplevel->xdg_toplevel->title) {
-        wlr_foreign_toplevel_handle_v1_set_title(handle, toplevel->xdg_toplevel->title);
+    if (cwl_toplevel_title(toplevel)) {
+        wlr_foreign_toplevel_handle_v1_set_title(handle, cwl_toplevel_title(toplevel));
     }
-    if (toplevel->xdg_toplevel->app_id) {
-        wlr_foreign_toplevel_handle_v1_set_app_id(handle, toplevel->xdg_toplevel->app_id);
+    if (cwl_toplevel_app_id(toplevel)) {
+        wlr_foreign_toplevel_handle_v1_set_app_id(handle, cwl_toplevel_app_id(toplevel));
     }
     if (!wl_list_empty(&server->outputs)) {
         struct cwl_output *output = wl_container_of(server->outputs.next, output, link);
@@ -110,6 +184,10 @@ void cwl_toplevel_handle_set_activated(CWLToplevel *toplevel, bool activated) {
 
 static void toplevel_map(struct wl_listener *listener, void *data) {
     CWLToplevel *toplevel = wl_container_of(listener, toplevel, map);
+    cwl_toplevel_did_map(toplevel);
+}
+
+void cwl_toplevel_did_map(CWLToplevel *toplevel) {
     CWLServer *server = toplevel->server;
     toplevel->mapped = true;
     handle_create(toplevel);
@@ -122,6 +200,10 @@ static void toplevel_map(struct wl_listener *listener, void *data) {
 
 static void toplevel_unmap(struct wl_listener *listener, void *data) {
     CWLToplevel *toplevel = wl_container_of(listener, toplevel, unmap);
+    cwl_toplevel_did_unmap(toplevel);
+}
+
+void cwl_toplevel_did_unmap(CWLToplevel *toplevel) {
     CWLServer *server = toplevel->server;
     toplevel->mapped = false;
     if (server->grabbed == toplevel) {
@@ -160,10 +242,14 @@ static void toplevel_commit(struct wl_listener *listener, void *data) {
         }
         return;
     }
+    cwl_toplevel_did_commit(toplevel);
+}
+
+void cwl_toplevel_did_commit(CWLToplevel *toplevel) {
     // A new size means the title bar is drawn again at the new width, and
     // the content's offset in the frame may have moved.
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geometry);
+    cwl_toplevel_content_box(toplevel, &geometry);
     if (toplevel->title_bar) {
         cwl_toplevel_layout_frame(toplevel);
     }
@@ -185,20 +271,24 @@ static void toplevel_changed(CWLToplevel *toplevel) {
     }
 }
 
-static void toplevel_set_title(struct wl_listener *listener, void *data) {
-    CWLToplevel *toplevel = wl_container_of(listener, toplevel, set_title);
-    if (toplevel->handle && toplevel->xdg_toplevel->title) {
-        wlr_foreign_toplevel_handle_v1_set_title(toplevel->handle, toplevel->xdg_toplevel->title);
+void cwl_toplevel_details_changed(CWLToplevel *toplevel) {
+    if (toplevel->handle && cwl_toplevel_title(toplevel)) {
+        wlr_foreign_toplevel_handle_v1_set_title(toplevel->handle, cwl_toplevel_title(toplevel));
+    }
+    if (toplevel->handle && cwl_toplevel_app_id(toplevel)) {
+        wlr_foreign_toplevel_handle_v1_set_app_id(toplevel->handle, cwl_toplevel_app_id(toplevel));
     }
     toplevel_changed(toplevel);
 }
 
+static void toplevel_set_title(struct wl_listener *listener, void *data) {
+    CWLToplevel *toplevel = wl_container_of(listener, toplevel, set_title);
+    cwl_toplevel_details_changed(toplevel);
+}
+
 static void toplevel_set_app_id(struct wl_listener *listener, void *data) {
     CWLToplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
-    if (toplevel->handle && toplevel->xdg_toplevel->app_id) {
-        wlr_foreign_toplevel_handle_v1_set_app_id(toplevel->handle, toplevel->xdg_toplevel->app_id);
-    }
-    toplevel_changed(toplevel);
+    cwl_toplevel_details_changed(toplevel);
 }
 
 /// After a request the policy may not grant, the window still needs a
@@ -265,8 +355,7 @@ static void toplevel_request_minimize(struct wl_listener *listener, void *data) 
     }
 }
 
-static void toplevel_destroy(struct wl_listener *listener, void *data) {
-    CWLToplevel *toplevel = wl_container_of(listener, toplevel, destroy);
+void cwl_toplevel_will_destroy(CWLToplevel *toplevel) {
     CWLServer *server = toplevel->server;
     if (server->grabbed == toplevel) {
         cwl_server_end_grab(server);
@@ -283,6 +372,11 @@ static void toplevel_destroy(struct wl_listener *listener, void *data) {
     if (server->callbacks.toplevel_destroyed) {
         server->callbacks.toplevel_destroyed(server->callbacks.context, toplevel);
     }
+}
+
+static void toplevel_destroy(struct wl_listener *listener, void *data) {
+    CWLToplevel *toplevel = wl_container_of(listener, toplevel, destroy);
+    cwl_toplevel_will_destroy(toplevel);
     wl_list_remove(&toplevel->map.link);
     wl_list_remove(&toplevel->unmap.link);
     wl_list_remove(&toplevel->commit.link);
@@ -346,6 +440,13 @@ void cwl_handle_new_toplevel(struct wl_listener *listener, void *data) {
 CWLToplevel *cwl_toplevel_from_surface(CWLServer *server, struct wlr_surface *surface) {
     // Subsurfaces and popups belong to the window of their root surface.
     struct wlr_surface *root = wlr_surface_get_root_surface(surface);
+#if CWL_XWAYLAND
+    struct wlr_xwayland_surface *x = wlr_xwayland_surface_try_from_wlr_surface(root);
+    if (x) {
+        // Its window, or NULL for one that places itself, such as a menu.
+        return x->override_redirect ? NULL : x->data;
+    }
+#endif
     struct wlr_xdg_surface *xdg_surface = wlr_xdg_surface_try_from_wlr_surface(root);
     while (xdg_surface && xdg_surface->role == WLR_XDG_SURFACE_ROLE_POPUP) {
         struct wlr_surface *parent = xdg_surface->popup->parent;
@@ -381,7 +482,7 @@ static void popup_unconstrain(struct cwl_popup *popup) {
     CWLToplevel *toplevel = cwl_toplevel_from_surface(server, xdg_popup->parent);
     if (toplevel) {
         struct wlr_box geometry;
-        wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geometry);
+        cwl_toplevel_content_box(toplevel, &geometry);
         wlr_scene_node_coords(&toplevel->content_tree->node, &root_x, &root_y);
         root_x += geometry.x;
         root_y += geometry.y;
@@ -471,27 +572,41 @@ void cwl_popup_create(CWLServer *server, struct wlr_xdg_popup *xdg_popup, struct
 // MARK: Accessors
 
 const char *cwl_toplevel_title(CWLToplevel *toplevel) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        return toplevel->xwayland_surface->title;
+    }
+#endif
     return toplevel->xdg_toplevel->title;
 }
 
 const char *cwl_toplevel_app_id(CWLToplevel *toplevel) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        // An X11 window's class is what its desktop entry names, as
+        // StartupWMClass or as its own name.
+        return toplevel->xwayland_surface->class;
+    }
+#endif
     return toplevel->xdg_toplevel->app_id;
 }
 
 const char *cwl_toplevel_appmenu_service(CWLToplevel *toplevel) {
-    struct cwl_appmenu *appmenu = cwl_appmenu_for_surface(toplevel->server, toplevel->xdg_toplevel->base->surface);
+    struct wlr_surface *surface = cwl_toplevel_surface(toplevel);
+    struct cwl_appmenu *appmenu = surface ? cwl_appmenu_for_surface(toplevel->server, surface) : NULL;
     return appmenu ? appmenu->service : NULL;
 }
 
 const char *cwl_toplevel_appmenu_path(CWLToplevel *toplevel) {
-    struct cwl_appmenu *appmenu = cwl_appmenu_for_surface(toplevel->server, toplevel->xdg_toplevel->base->surface);
+    struct wlr_surface *surface = cwl_toplevel_surface(toplevel);
+    struct cwl_appmenu *appmenu = surface ? cwl_appmenu_for_surface(toplevel->server, surface) : NULL;
     return appmenu ? appmenu->path : NULL;
 }
 
 CWLBox cwl_toplevel_geometry(CWLToplevel *toplevel) {
     // The frame: the content, and the title bar above it.
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geometry);
+    cwl_toplevel_content_box(toplevel, &geometry);
     int bar = toplevel->title_bar ? toplevel->title_bar_height : 0;
     return (CWLBox){
         toplevel->scene_tree->node.x,
@@ -503,6 +618,7 @@ CWLBox cwl_toplevel_geometry(CWLToplevel *toplevel) {
 
 void cwl_toplevel_set_position(CWLToplevel *toplevel, int32_t x, int32_t y) {
     wlr_scene_node_set_position(&toplevel->scene_tree->node, x, y);
+    cwl_toplevel_moved(toplevel);
 }
 
 void cwl_toplevel_set_size(CWLToplevel *toplevel, int32_t width, int32_t height) {
@@ -512,12 +628,12 @@ void cwl_toplevel_set_size(CWLToplevel *toplevel, int32_t width, int32_t height)
     if (height > 0) {
         height = height > bar ? height - bar : 1;
     }
-    wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, width, height);
+    cwl_toplevel_configure_content(toplevel, width, height);
 }
 
 void cwl_toplevel_focus(CWLToplevel *toplevel) {
     CWLServer *server = toplevel->server;
-    struct wlr_surface *surface = toplevel->xdg_toplevel->base->surface;
+    struct wlr_surface *surface = cwl_toplevel_surface(toplevel);
 
     wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
     wl_list_remove(&toplevel->link);
@@ -525,35 +641,60 @@ void cwl_toplevel_focus(CWLToplevel *toplevel) {
 
     CWLToplevel *previous = server->focused_toplevel;
     if (previous && previous != toplevel) {
-        wlr_xdg_toplevel_set_activated(previous->xdg_toplevel, false);
+        cwl_toplevel_set_activated(previous, false);
         cwl_toplevel_handle_set_activated(previous, false);
     }
     server->focused_toplevel = toplevel;
-    wlr_xdg_toplevel_set_activated(toplevel->xdg_toplevel, true);
+    cwl_toplevel_set_activated(toplevel, true);
     cwl_toplevel_handle_set_activated(toplevel, true);
     // A layer surface that took the keyboard keeps it; the window gets it
     // back when the layer surface goes. Clicking the menu bar gives it the
     // keyboard, so clicking the window again takes it back.
-    if (!server->exclusive_layer && server->seat->keyboard_state.focused_surface != surface) {
+    if (surface && !server->exclusive_layer && server->seat->keyboard_state.focused_surface != surface) {
         cwl_server_keyboard_enter(server, surface);
     }
 }
 
 void cwl_toplevel_close(CWLToplevel *toplevel) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        wlr_xwayland_surface_close(toplevel->xwayland_surface);
+        return;
+    }
+#endif
     wlr_xdg_toplevel_send_close(toplevel->xdg_toplevel);
 }
 
 void cwl_toplevel_set_maximized(CWLToplevel *toplevel, bool maximized) {
-    wlr_xdg_toplevel_set_maximized(toplevel->xdg_toplevel, maximized);
+    toplevel->maximized = maximized;
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        wlr_xwayland_surface_set_maximized(toplevel->xwayland_surface, maximized);
+    }
+#endif
+    if (toplevel->xdg_toplevel) {
+        wlr_xdg_toplevel_set_maximized(toplevel->xdg_toplevel, maximized);
+    }
     if (toplevel->handle) {
         wlr_foreign_toplevel_handle_v1_set_maximized(toplevel->handle, maximized);
     }
 }
 
 void cwl_toplevel_set_fullscreen(CWLToplevel *toplevel, bool fullscreen) {
-    wlr_xdg_toplevel_set_fullscreen(toplevel->xdg_toplevel, fullscreen);
+    if (toplevel->xdg_toplevel) {
+        wlr_xdg_toplevel_set_fullscreen(toplevel->xdg_toplevel, fullscreen);
+    }
     toplevel->fullscreen = fullscreen;
     wlr_scene_node_reparent(&toplevel->scene_tree->node, cwl_toplevel_parent_tree(toplevel));
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        wlr_xwayland_surface_set_fullscreen(toplevel->xwayland_surface, fullscreen);
+        // Full screen, it has no title bar, so its content is elsewhere in
+        // its frame.
+        cwl_toplevel_title_bar_changed(toplevel);
+        cwl_toplevel_moved(toplevel);
+    }
+#endif
     if (toplevel->handle) {
         wlr_foreign_toplevel_handle_v1_set_fullscreen(toplevel->handle, fullscreen);
     }
@@ -568,6 +709,11 @@ void cwl_toplevel_set_minimized(CWLToplevel *toplevel, bool minimized) {
     if (!cwl_toplevel_animate_minimize(toplevel, minimized)) {
         wlr_scene_node_set_enabled(&toplevel->scene_tree->node, !minimized);
     }
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        wlr_xwayland_surface_set_minimized(toplevel->xwayland_surface, minimized);
+    }
+#endif
     if (toplevel->handle) {
         wlr_foreign_toplevel_handle_v1_set_minimized(toplevel->handle, minimized);
     }
