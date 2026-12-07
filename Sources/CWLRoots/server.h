@@ -178,6 +178,9 @@ struct CWLServer {
     struct wl_global *dock_global;
     struct wl_global *status_item_global;
     struct wl_listener status_item_focus_change;
+    /// Where the pointer last pressed, in the layout: the screen whose menu
+    /// bar a status item was clicked on.
+    double status_item_press_x, status_item_press_y;
     /// Each space's windows and fullscreen windows, in the windows and
     /// fullscreen layers; only the current space's are shown.
     struct wlr_scene_tree *space_windows[CWL_SPACE_COUNT];
