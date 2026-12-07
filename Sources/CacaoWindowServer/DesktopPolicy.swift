@@ -47,8 +47,6 @@ final class DesktopPolicy: WindowPolicy {
     func shortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool {
         // The Mac's, with Super as Command. Those with a dialog the shell
         // shows; logging out without one the window server does itself.
-        // Control-Command-Q, Lock Screen, is left to apps until there's a
-        // lock screen.
         if shortcut.matches("q", super: true, shift: true, alt: true) {
             // Option-Shift-Command-Q: Log Out, without asking.
             server.logOut()
@@ -57,6 +55,11 @@ final class DesktopPolicy: WindowPolicy {
         if shortcut.matches("q", super: true, shift: true) {
             // Shift-Command-Q: Log Out…, which asks first.
             server.requestShellAction(.logOut)
+            return true
+        }
+        if shortcut.matches("q", super: true, control: true) {
+            // Control-Command-Q: Lock Screen.
+            server.requestShellAction(.lockScreen)
             return true
         }
         if shortcut.matches(keysym: Shortcut.escape, super: true, alt: true) {
