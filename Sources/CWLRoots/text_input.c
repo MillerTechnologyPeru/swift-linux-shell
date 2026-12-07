@@ -420,9 +420,17 @@ bool cwl_text_input_init(CWLServer *server) {
     // Above everything, as a menu is.
     server->input_popup_tree = wlr_scene_tree_create(&server->scene->tree);
     server->new_text_input.notify = handle_new_text_input;
+#if CWL_WLR_AT_LEAST(0, 19)
+    wl_signal_add(&text_inputs->events.new_text_input, &server->new_text_input);
+#else
     wl_signal_add(&text_inputs->events.text_input, &server->new_text_input);
+#endif
     server->new_input_method.notify = handle_new_input_method;
+#if CWL_WLR_AT_LEAST(0, 19)
+    wl_signal_add(&input_methods->events.new_input_method, &server->new_input_method);
+#else
     wl_signal_add(&input_methods->events.input_method, &server->new_input_method);
+#endif
     server->new_virtual_keyboard.notify = handle_new_virtual_keyboard;
     wl_signal_add(&virtual_keyboards->events.new_virtual_keyboard, &server->new_virtual_keyboard);
     server->text_input_focus_change.notify = keyboard_focus_changed;
