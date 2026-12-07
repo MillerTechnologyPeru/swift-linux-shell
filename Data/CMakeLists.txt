@@ -36,6 +36,13 @@ install(FILES
     sway/config
   DESTINATION ${CMAKE_INSTALL_DATADIR}/cacao/sway)
 
+# The login screen as greetd's greeter, in a window server of its own.
+if(CACAO_SHELL_BUILD_APPS AND CMAKE_SYSTEM_NAME STREQUAL Linux)
+  install(PROGRAMS
+      cacao-greeter
+    DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
+
 # The lock screen's PAM service. Without it the lock screen asks as logging
 # in at a console does.
 if(CACAO_SHELL_BUILD_APPS AND CMAKE_SYSTEM_NAME STREQUAL Linux)
