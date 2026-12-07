@@ -1,5 +1,5 @@
 {
-  "originHash" : "c091b2a178f426a4c26c2886f83959456e885fa741cdeacdb5a1b37b8f32d5c1",
+  "originHash" : "f5e330629c407dc2354247570f1b36f9b82507c7113a80c32eaa61ad75df550f",
   "pins" : [
     {
       "identity" : "cacao",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/PureSwift/Cacao.git",
       "state" : {
         "branch" : "develop",
-        "revision" : "db93b823bb06f9c162d645fb17093f461897610f"
+        "revision" : "75ab87cd06f17512fb56d14f71e28c4838ab7d28"
       }
     },
     {
