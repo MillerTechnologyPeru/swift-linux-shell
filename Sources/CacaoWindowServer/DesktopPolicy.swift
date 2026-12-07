@@ -33,7 +33,7 @@ final class DesktopPolicy: WindowPolicy {
 
     func windowMapped(_ window: Window, server: WindowServer) {
         if !window.isPlaced {
-            place(window, in: server.usableArea)
+            place(window, in: server.pointerUsableArea)
             window.isPlaced = true
         }
         server.focus(window)
@@ -282,9 +282,12 @@ final class DesktopPolicy: WindowPolicy {
     }
 
     func usableAreaChanged(_ area: CWLBox, server: WindowServer) {
-        // Keep each window's top left inside the new area, so the menu bar
-        // never covers a title bar, and maximized windows filling it.
+        // Keep each window's top left inside its screen's area, so the
+        // menu bar never covers a title bar, and maximized windows filling
+        // it. A window whose screen went is on the nearest one now.
         for window in server.mappedWindows where !window.isFullscreen {
+            let area = server.usableArea(of: window)
+            guard area.width > 0, area.height > 0 else { continue }
             if window.isMaximized {
                 window.setFrame(area)
                 continue
@@ -319,7 +322,7 @@ final class DesktopPolicy: WindowPolicy {
         if maximized {
             window.restoreFrame = window.geometry
             window.setMaximized(true)
-            window.setFrame(server.usableArea)
+            window.setFrame(server.usableArea(of: window))
         } else {
             restore(window)
         }
@@ -331,13 +334,14 @@ final class DesktopPolicy: WindowPolicy {
             if !window.isMaximized {
                 window.restoreFrame = window.geometry
             }
+            let screen = server.outputBox(of: window)
             window.setFullscreen(true)
-            window.setFrame(server.outputBox)
+            window.setFrame(screen)
             server.focus(window)
         } else {
             window.setFullscreen(false)
             if window.isMaximized {
-                window.setFrame(server.usableArea)
+                window.setFrame(server.usableArea(of: window))
             } else if let frame = window.restoreFrame {
                 window.setFrame(frame)
                 window.restoreFrame = nil
