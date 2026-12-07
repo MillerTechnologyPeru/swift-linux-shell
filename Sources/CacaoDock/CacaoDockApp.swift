@@ -131,11 +131,58 @@ struct DockView: View {
     /// Apps' own dock menus.
     @ObservedObject var menus = DockMenus.shared
 
+    /// The launcher being dragged to a new place, by its desktop file ID.
+    @State private var dragged: String?
+
+    /// How far it has been dragged along the dock.
+    @State private var dragTranslation: CGFloat = 0
+
+    /// The drag under way, with the launchers as they are.
+    private var drag: LauncherDrag? {
+        dragged.flatMap { drag(of: $0, translation: dragTranslation) }
+    }
+
+    private func drag(of id: String, translation: CGFloat) -> LauncherDrag? {
+        guard let index = launchers.firstIndex(where: { $0.id == id }) else { return nil }
+        return LauncherDrag(
+            index: index,
+            count: launchers.count,
+            slot: Double(LauncherIcon.width + Self.spacing),
+            translation: Double(translation)
+        )
+    }
+
+    /// How far a launcher is drawn from its place while one is dragged.
+    private func dragOffset(of entry: DesktopEntry) -> CGFloat {
+        guard let drag, let place = launchers.firstIndex(where: { $0.id == entry.id }) else { return 0 }
+        return CGFloat(drag.offset(at: place))
+    }
+
+    /// Dragging a launcher along the dock moves it to where it's dropped.
+    private func reordering(_ entry: DesktopEntry) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { value in
+                dragged = entry.id
+                dragTranslation = value.translation.width
+            }
+            .onEnded { value in
+                let drag = drag(of: entry.id, translation: value.translation.width)
+                if let drag, launchers.indices.contains(drag.target) {
+                    kept.move(entry, toPlaceOf: launchers[drag.target])
+                }
+                dragged = nil
+                dragTranslation = 0
+            }
+    }
+
     var body: some View {
         HStack(spacing: Self.spacing) {
             ForEach(launchers, id: \.id) { entry in
                 let state = badges.state(for: entry)
                 LauncherButton(entry: entry, windows: running.windows(of: entry), state: state, menu: menus.menu(for: state))
+                    .offset(x: dragOffset(of: entry))
+                    .zIndex(dragged == entry.id ? 1 : 0)
+                    .highPriorityGesture(reordering(entry))
             }
             ForEach(otherApps) { app in
                 Button {
