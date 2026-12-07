@@ -9,6 +9,7 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 add_library(CWLRoots STATIC
   animation.c
   appmenu.c
+  capture.c
   dock.c
   expose.c
   layer.c
