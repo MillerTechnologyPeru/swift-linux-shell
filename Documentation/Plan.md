@@ -81,7 +81,8 @@ State on 2026-12-01:
 - **Cursors.** The session has its own cursor theme, Cacao, made at build time from the drawings in `Data/cursors`, which are from Kenney's Cursor Pack (CC0). The compositor starts with `XCURSOR_THEME` and `XCURSOR_SIZE`, where `cacao-session` picks Cacao if it's installed, and then follows the settings service's cursor theme and size as they change. A theme that isn't installed leaves the session's. Apps that load a cursor theme themselves keep the one they started with, and a cross build leaves the theme out.
 - **Effects.** The shim draws window shadows itself, and the effects setting turns them off. Rounded corners and blur are not built, and SceneFX has not been tried.
 - **Dock protocol.** The compositor's end is written. Window previews always fail.
-- **Left.** text-input, window previews, placing windows on more than the first screen, a keyboard layout from settings, and XWayland. The compositor has no tests.
+- **Keyboard.** The compositor follows the settings service's keyboard layouts, XKB options and key repeat as they change, and starts with the session's (`XKB_DEFAULT_LAYOUT` and the like). Layouts that make no keymap leave the one there was. With more than one layout, only an XKB option such as `grp:alt_shift_toggle` switches between them.
+- **Left.** text-input, window previews, placing windows on more than the first screen, a shortcut and a menu to switch keyboard layouts, and XWayland. The compositor has no tests.
 
 ### Menu bar
 
@@ -126,7 +127,7 @@ State on 2026-12-01: Files lives in swift-linux-core-apps with the other built-i
 
 ### Settings service and portal backend
 
-- A daemon with no UI that holds appearance state: color scheme, accent color, contrast, button layout, fonts, icon theme and cursor theme.
+- A daemon with no UI that holds appearance state: color scheme, accent color, contrast, button layout, fonts, icon theme and cursor theme. It holds the keyboard's layouts and key repeat too.
 - Implements `org.freedesktop.impl.portal.Settings` and emits `SettingChanged`.
 - Answers `org.gnome.*` reads through the same portal, which is how Flatpak GTK apps ask. GNOME apps come only from Flatpak, so the host needs no dconf or GSettings store.
 - It is the only settings provider on the system. Two providers that disagree is a known failure on other desktops.
@@ -134,9 +135,9 @@ State on 2026-12-01: Files lives in swift-linux-core-apps with the other built-i
 
 State on 2026-12-01:
 
-- **Written.** The store, kept in `$XDG_CONFIG_HOME/cacao/settings.json`. The portal Settings backend, version 2, with `SettingChanged`. Answers for `org.gnome.desktop.interface` and `org.gnome.desktop.wm.preferences`. The shell's own `Set` method, and an effects setting that is off by default on PowerPC. It also holds a form factor for each screen, which nothing reads yet.
+- **Written.** The store, kept in `$XDG_CONFIG_HOME/cacao/settings.json`. The portal Settings backend, version 2, with `SettingChanged`. Answers for `org.gnome.desktop.interface` and `org.gnome.desktop.wm.preferences`. The keyboard's layouts, XKB options and key repeat under GNOME's keys, `org.gnome.desktop.input-sources` and `org.gnome.desktop.peripherals.keyboard`, which the compositor follows. The shell's own `Set` method, and an effects setting that is off by default on PowerPC. It also holds a form factor for each screen, which nothing reads yet.
 - **Elsewhere.** The file chooser portal is Files' own backend, and notifications are the menu bar's. The Settings app in swift-linux-core-apps changes appearance through this service.
-- **Left.** The Settings app has no switch for effects. Screenshot, screencast and inhibit fall back to the wlroots portal.
+- **Left.** The Settings app has no switch for effects and no keyboard pane, so layouts are set over D-Bus for now. Screenshot, screencast and inhibit fall back to the wlroots portal.
 
 ### Style package (Cacao)
 
