@@ -98,7 +98,7 @@ static int animation_tick(void *data) {
 static struct wlr_box minimize_target(CWLToplevel *toplevel) {
     CWLServer *server = toplevel->server;
     struct wlr_box box;
-    if (cwl_dock_minimize_target(server, toplevel->xdg_toplevel->app_id, &box)) {
+    if (cwl_dock_minimize_target(server, cwl_toplevel_app_id(toplevel), &box)) {
         return box;
     }
     struct cwl_output *output;
