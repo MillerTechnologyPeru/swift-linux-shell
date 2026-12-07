@@ -75,7 +75,7 @@ static void snapshot_add(struct cwl_snapshot *snapshot, struct wlr_scene_node *n
 
 bool cwl_snapshot_take(struct cwl_snapshot *snapshot, CWLToplevel *toplevel) {
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geometry);
+    cwl_toplevel_content_box(toplevel, &geometry);
     int height = geometry.height + (toplevel->title_bar ? toplevel->title_bar_height : 0);
     if (geometry.width <= 0 || height <= 0) {
         return false;
