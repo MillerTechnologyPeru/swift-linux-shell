@@ -49,7 +49,7 @@ jobs:
             libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
             libwayland-dev wayland-protocols libdecor-0-dev libdrm-dev \
             libgbm-dev libegl-dev libgl-dev libgles-dev libvulkan-dev \
-            libdbus-1-dev libudev-dev libpulse-dev libasound2-dev \
+            libdbus-1-dev libudev-dev libpulse-dev libasound2-dev libpam0g-dev \
             libwlroots-0.18-dev fonts-dejavu-core \
             dbus-daemon
       # The SDL3 Cacao is developed against, which is newer than Debian's.
@@ -95,7 +95,7 @@ jobs:
             libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
             libwayland-dev wayland-protocols libdecor-0-dev libdrm-dev \
             libgbm-dev libegl-dev libgl-dev libgles-dev libvulkan-dev \
-            libdbus-1-dev libudev-dev libpulse-dev libasound2-dev \
+            libdbus-1-dev libudev-dev libpulse-dev libasound2-dev libpam0g-dev \
             libwlroots-0.18-dev fonts-dejavu-core
       - name: Cache SDL3
         id: cache-sdl3
