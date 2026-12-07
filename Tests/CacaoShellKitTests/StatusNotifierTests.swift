@@ -21,6 +21,45 @@ import Testing
     #expect(split?.path.rawValue == "/org/ayatana/NotificationItem/app")
 }
 
+/// An item's icons as it sends them: `a(iiay)`.
+private func pixmaps(_ sizes: [(width: Int32, height: Int32, pixel: [UInt8])]) -> DBusMessageArgument {
+    let bytes = DBusSignature.ValueType.array(.byte)
+    let type = DBusSignature.ValueType.struct(DBusSignature.StructureType([.int32, .int32, bytes])!)
+    let elements = sizes.map { size -> DBusMessageArgument in
+        let pixels = [[UInt8]](repeating: size.pixel, count: Int(size.width * size.height)).flatMap { $0 }
+        return .struct(DBusMessageArgument.Structure([
+            .int32(size.width), .int32(size.height),
+            .array(DBusMessageArgument.Array(type: .byte, pixels.map { .byte($0) })!)
+        ])!)
+    }
+    return .array(DBusMessageArgument.Array(type: type, elements)!)
+}
+
+@Test func itemPixmaps() {
+    let red: [UInt8] = [0x80, 0xFF, 0x00, 0x00]
+    // The smallest with two pixels to the point, for a bar 18 points tall.
+    let sent = pixmaps([(64, 64, red), (16, 16, red), (48, 48, red), (22, 22, red)])
+    #expect(StatusItem.Pixmap.best(of: sent, height: 18)?.height == 48)
+    // Or else the largest there is.
+    #expect(StatusItem.Pixmap.best(of: pixmaps([(16, 16, red), (22, 22, red)]), height: 18)?.height == 22)
+    #expect(StatusItem.Pixmap.best(of: pixmaps([]), height: 18) == nil)
+    #expect(StatusItem.Pixmap.best(of: nil, height: 18) == nil)
+    // Alpha goes last, multiplied in.
+    let pixmap = StatusItem.Pixmap(width: 1, height: 1, argb: red)
+    #expect(pixmap?.premultipliedRGBA == [0x80, 0x00, 0x00, 0x80])
+    // Pixels that don't fill the size aren't an icon.
+    #expect(StatusItem.Pixmap(width: 2, height: 2, argb: red) == nil)
+    let item = StatusNotifierHost.item(
+        id: "org.example.App/StatusNotifierItem",
+        busName: DBusBusName(rawValue: "org.example.App")!,
+        path: DBusObjectPath(rawValue: "/StatusNotifierItem")!,
+        properties: ["IconPixmap": sent, "IconThemePath": .string("/opt/app/icons")]
+    )
+    #expect(item.iconPixmap?.width == 48)
+    #expect(item.iconThemePath == "/opt/app/icons")
+    #expect(item.attentionIconPixmap == nil)
+}
+
 @Suite(.enabled(if: PrivateBus.isAvailable, "Needs dbus-daemon"), .serialized)
 struct StatusNotifierTests {
 
