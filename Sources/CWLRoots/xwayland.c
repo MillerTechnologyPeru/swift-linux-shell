@@ -41,6 +41,22 @@ static void x_surface_map(struct wl_listener *listener, void *data) {
     CWLToplevel *toplevel = wl_container_of(listener, toplevel, map);
     cwl_toplevel_did_map(toplevel);
     cwl_toplevel_moved(toplevel);
+    // A window that opens full screen or maximized said so before it was
+    // shown, when nothing could be done about it.
+    CWLServer *server = toplevel->server;
+    struct wlr_xwayland_surface *x = toplevel->xwayland_surface;
+    if (x->fullscreen && server->callbacks.toplevel_requested_fullscreen) {
+        server->callbacks.toplevel_requested_fullscreen(server->callbacks.context, toplevel, true);
+        return;
+    }
+    // Some ask for it by name, and some, such as xterm, by asking for a
+    // window the size of the screen.
+    CWLBox area = cwl_server_pointer_usable_area(server);
+    bool maximized = (x->maximized_horz && x->maximized_vert) ||
+        (area.width > 0 && x->width >= area.width && x->height >= area.height);
+    if (maximized && server->callbacks.toplevel_requested_maximize) {
+        server->callbacks.toplevel_requested_maximize(server->callbacks.context, toplevel, true);
+    }
 }
 
 static void x_surface_unmap(struct wl_listener *listener, void *data) {
