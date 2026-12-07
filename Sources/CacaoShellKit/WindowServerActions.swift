@@ -11,7 +11,8 @@ import DBus
 ///
 /// The window server takes the Mac's shortcuts for them. Those that ask
 /// first, Log Out… and Force Quit…, it hands to the shell with the
-/// `ActionRequested` signal, and the menu bar shows the dialog. The menu
+/// `ActionRequested` signal, and the menu bar shows the dialog. The
+/// keyboard's volume keys go the same way. The menu
 /// bar then calls `LogOut` or `ForceQuit`, as its own system menu does.
 public enum WindowServerActions {
 
@@ -40,5 +41,12 @@ public enum WindowServerActions {
 
         /// The Force Quit window, for Option-Command-Escape.
         case forceQuit = "force-quit"
+
+        /// The keyboard's volume keys: louder, quieter, and mute or sound
+        /// again. The menu bar changes the volume, having the sound
+        /// server's connection.
+        case volumeUp = "volume-up"
+        case volumeDown = "volume-down"
+        case volumeMute = "volume-mute"
     }
 }
