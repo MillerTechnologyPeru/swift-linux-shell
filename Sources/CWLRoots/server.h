@@ -80,6 +80,14 @@ struct CWLServer {
     struct wlr_scene *scene;
     struct wlr_output_layout *output_layout;
     struct wlr_scene_output_layout *scene_layout;
+    /// Arranging the screens (screens.c).
+    struct wlr_output_manager_v1 *output_manager;
+    struct wl_listener output_configuration_apply;
+    struct wl_listener output_configuration_test;
+    struct wl_listener output_layout_change;
+    bool screens_ready;
+    /// Whether the screens are being moved, one at a time.
+    bool screens_arranging;
     struct wlr_scene_tree *layers[CWL_LAYER_COUNT];
     struct wlr_scene_tree *windows;
     /// Full-screen windows: above the menu bar and dock, under the overlay
@@ -214,6 +222,8 @@ struct cwl_output {
     struct wl_list layer_surfaces; // struct cwl_layer_surface.link
     /// The output's box less the exclusive zones of its layer surfaces.
     struct wlr_box usable_area;
+    /// Where it was when the screens began to be arranged.
+    struct wlr_box box_before;
     struct wl_listener frame;
     struct wl_listener request_state;
     struct wl_listener destroy;
@@ -576,6 +586,16 @@ void cwl_toplevel_did_unmap(CWLToplevel *toplevel);
 void cwl_toplevel_did_commit(CWLToplevel *toplevel);
 void cwl_toplevel_details_changed(CWLToplevel *toplevel);
 void cwl_toplevel_will_destroy(CWLToplevel *toplevel);
+
+// MARK: screens.c
+
+/// Serves the screens' arrangement to apps, and takes theirs.
+bool cwl_screens_init(CWLServer *server);
+void cwl_screens_finish(CWLServer *server);
+
+/// Tells Swift the screens changed: arranged by an app, or one came or
+/// went.
+void cwl_screens_changed(CWLServer *server, bool arranged);
 
 // MARK: text_input.c
 
