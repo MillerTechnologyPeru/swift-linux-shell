@@ -19,12 +19,14 @@ import Testing
 
     @Test func readAllPatterns() {
         let settings = AppearanceSettings()
-        #expect(settings.portalValues(matching: []).count == 6)
+        #expect(settings.portalValues(matching: []).count == 8)
         #expect(Set(settings.portalValues(matching: ["org.gnome.*"]).keys) == [
             "org.gnome.desktop.interface",
             "org.gnome.desktop.wm.preferences",
             "org.gnome.desktop.input-sources",
             "org.gnome.desktop.peripherals.keyboard",
+            "org.gnome.desktop.session",
+            "org.gnome.desktop.screensaver",
         ])
         #expect(Set(settings.portalValues(matching: ["org.freedesktop.appearance"]).keys) == ["org.freedesktop.appearance"])
     }
@@ -67,6 +69,9 @@ import Testing
         #expect(settings.keyboardLayouts.isEmpty)
         #expect(settings.keyRepeat)
         #expect(settings.keyRepeatDelay == 600)
+        // And before idleness did.
+        #expect(settings.idleDelay == 300)
+        #expect(settings.locksWhenIdle)
         // And what's saved now reads back the same.
         let again = try JSONDecoder().decode(AppearanceSettings.self, from: JSONEncoder().encode(settings))
         #expect(again == settings)
