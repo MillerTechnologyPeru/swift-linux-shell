@@ -80,6 +80,9 @@ final class WindowServer {
         callbacks.toplevel_appmenu_changed = { context, toplevel in
             WindowServer.dispatch(context, toplevel) { $0.toplevelAppMenuChanged($1) }
         }
+        callbacks.toplevel_status_item_changed = { context, toplevel in
+            WindowServer.dispatch(context, toplevel) { $0.toplevelStatusItemChanged($1) }
+        }
         callbacks.toplevel_clicked = { context, toplevel in
             WindowServer.dispatch(context, toplevel) { $0.toplevelClicked($1) }
         }
@@ -691,6 +694,11 @@ final class WindowServer {
         focusChanged()
     }
 
+    private func toplevelStatusItemChanged(_ toplevel: OpaquePointer) {
+        guard let window = windows[toplevel] else { return }
+        policy.windowStatusItemChanged(window, server: self)
+    }
+
     private func toplevelClicked(_ toplevel: OpaquePointer) {
         guard let window = windows[toplevel], window.isMapped else { return }
         policy.windowClicked(window, server: self)
@@ -712,6 +720,16 @@ final class WindowServer {
             guard let name = screen.name else { return nil }
             return ScreenPlacement(name: String(cString: name), x: Int(screen.box.x), y: Int(screen.box.y), scale: Double(screen.scale))
         }
+    }
+
+    /// The screen a rectangle of the layout is on, by its middle: its box.
+    func screenBox(containing box: CWLBox) -> CWLBox? {
+        guard let server else { return nil }
+        let middle = Self.middle(of: box)
+        let boxes = (0 ..< cwl_server_screen_count(server)).map { cwl_server_screen_at(server, $0).box }
+        return boxes.first { screen in
+            middle.x >= screen.x && middle.x < screen.x + screen.width && middle.y >= screen.y && middle.y < screen.y + screen.height
+        } ?? boxes.first
     }
 
     /// An app arranged the screens, which is kept for the next time these
