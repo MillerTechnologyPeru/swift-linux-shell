@@ -88,6 +88,11 @@ let package = Package(
                 .product(
                     name: "DBus",
                     package: "DBus"
+                ),
+                // Apps' and status items' icons.
+                .product(
+                    name: "CacaoIconTheme",
+                    package: "Cacao"
                 )
             ],
             exclude: ["CMakeLists.txt"]
