@@ -29,13 +29,15 @@ struct CacaoMenuBarApp: App {
         WindowGroup("Menu Bar") {
             MenuBarView()
         }
-        // The width is the screen's, from the anchors.
+        // The width is the screen's, from the anchors. There's a bar on
+        // every screen, each the same.
         .defaultSize(width: 1280, height: MenuBarView.height)
         .windowLayer(
             .top,
             edges: [.top, .leading, .trailing],
             exclusiveZone: MenuBarView.height,
-            namespace: "cacao-menu-bar"
+            namespace: "cacao-menu-bar",
+            screens: .all
         )
 
         // The system menu's windows: in the middle of the screen, over
