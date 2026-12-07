@@ -100,6 +100,8 @@ struct CWLServer {
     struct wl_listener lock_new_surface;
     struct wl_listener lock_unlock;
     struct wl_listener lock_destroy;
+    /// Waiting to ask for another lock screen, after one went away.
+    struct wl_event_source *lock_gone_timer;
     struct wlr_scene_tree *layers[CWL_LAYER_COUNT];
     struct wlr_scene_tree *windows;
     /// Full-screen windows: above the menu bar and dock, under the overlay
