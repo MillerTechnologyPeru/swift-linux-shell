@@ -18,7 +18,8 @@ add_library(CWLRoots STATIC
   snapshot.c
   spaces.c
   titlebar.c
-  toplevel.c)
+  toplevel.c
+  xwayland.c)
 
 target_compile_definitions(CWLRoots PRIVATE
   WLR_USE_UNSTABLE)
