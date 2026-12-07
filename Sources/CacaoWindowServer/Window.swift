@@ -83,6 +83,13 @@ final class Window {
         return (String(cString: service), String(cString: path))
     }
 
+    /// The rectangle of the status item the window opens under, in the
+    /// layout, if an app made it its status item's window.
+    var statusItemAnchor: CWLBox? {
+        var anchor = CWLBox()
+        return cwl_toplevel_status_item_anchor(toplevel, &anchor) ? anchor : nil
+    }
+
     /// What the shell is told when the window has focus.
     var focusedWindow: FocusedWindow {
         let menu = appMenu.flatMap { menu in
