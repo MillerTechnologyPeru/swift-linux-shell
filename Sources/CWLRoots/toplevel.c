@@ -421,6 +421,12 @@ static void popup_commit(struct wl_listener *listener, void *data) {
 
 static void popup_destroy(struct wl_listener *listener, void *data) {
     struct cwl_popup *popup = wl_container_of(listener, popup, destroy);
+    // A menu of a layer surface that took the keyboard when clicked, such
+    // as the menu bar: with the menu closed, typing is the window's again.
+    struct wlr_surface *parent = popup->xdg_popup->parent;
+    if (parent && wlr_layer_surface_v1_try_from_wlr_surface(parent)) {
+        cwl_server_return_keyboard_later(popup->server);
+    }
     wl_list_remove(&popup->commit.link);
     wl_list_remove(&popup->destroy.link);
     free(popup);
