@@ -81,6 +81,10 @@ typedef struct CWLServerCallbacks {
     /// keeping, or one came or went, and an arrangement kept for the ones
     /// there are now can be put back.
     void (*screens_changed)(void *context, bool arranged);
+    /// The lock screen went away without unlocking, a second ago, and the
+    /// session is still locked with none: another should be started, as
+    /// nothing else can be reached.
+    void (*lock_screen_gone)(void *context);
     /// The dock asked for Exposé. `app_id` is NULL unless the mode is
     /// CWLExposeModeAppWindows.
     void (*expose_requested)(void *context, CWLExposeMode mode, const char *app_id);
