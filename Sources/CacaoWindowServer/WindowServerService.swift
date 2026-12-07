@@ -9,8 +9,8 @@ import Foundation
 
 /// The window server's interface to the shell on the session bus,
 /// `org.pureswift.Cacao.WindowServer1`: which window has focus, for the
-/// menu bar to show its menus, and the session's actions, Log Out and
-/// Force Quit.
+/// menu bar to show its menus, the session's actions, Log Out and Force
+/// Quit, and the keyboard's layouts.
 ///
 /// The event loop keeps the main thread, so the service runs on its own.
 /// `update` and `request` hand it changes, in order, and return at once.
@@ -22,6 +22,7 @@ final class WindowServerService: Sendable {
     private enum Event: Sendable {
         case focus(FocusedWindow?)
         case action(WindowServerActions.Action)
+        case keyboard(KeyboardLayoutSelection)
     }
 
     /// What the shell asked for.
@@ -47,6 +48,11 @@ final class WindowServerService: Sendable {
     /// Tells the shell focus moved to a window, or to none.
     func update(_ window: FocusedWindow?) {
         events.yield(.focus(window))
+    }
+
+    /// Tells the shell the keyboard's layouts, or which is typed in.
+    func update(_ keyboard: KeyboardLayoutSelection) {
+        events.yield(.keyboard(keyboard))
     }
 
     /// Asks the shell to show an action's dialog.
@@ -86,6 +92,12 @@ final class WindowServerService: Sendable {
                         WindowServerActions.actionRequestedSignal,
                         arguments: [.string(action.rawValue)]
                     )
+                case let .keyboard(keyboard):
+                    guard await current.set(keyboard) else { continue }
+                    try await connection.emit(
+                        KeyboardLayoutSelection.keyboardLayoutsChangedSignal,
+                        arguments: keyboard.arguments
+                    )
                 }
             } catch {
                 log("Could not tell the shell: \(error)")
@@ -117,6 +129,13 @@ final class WindowServerService: Sendable {
                     perform(.forceQuit(appID: appID))
                     return []
                 },
+                .init(
+                    name: KeyboardLayoutSelection.getKeyboardLayouts,
+                    outputSignature: KeyboardLayoutSelection.signature,
+                    outputNames: KeyboardLayoutSelection.argumentNames
+                ) { _ in
+                    await current.keyboard.arguments
+                },
             ],
             signals: [
                 .init(
@@ -129,11 +148,17 @@ final class WindowServerService: Sendable {
                     signature: DBusSignature(rawValue: "s")!,
                     argumentNames: ["action"]
                 ),
+                .init(
+                    name: KeyboardLayoutSelection.keyboardLayoutsChanged,
+                    signature: KeyboardLayoutSelection.signature,
+                    argumentNames: KeyboardLayoutSelection.argumentNames
+                ),
             ]
         )
     }
 
-    /// The focused window, for the method to answer with.
+    /// The focused window and the keyboard's layouts, for the methods to
+    /// answer with.
     private actor Current {
 
         private(set) var window: FocusedWindow?
@@ -142,6 +167,14 @@ final class WindowServerService: Sendable {
         func set(_ window: FocusedWindow?) -> Bool {
             guard window != self.window else { return false }
             self.window = window
+            return true
+        }
+
+        private(set) var keyboard = KeyboardLayoutSelection()
+
+        func set(_ keyboard: KeyboardLayoutSelection) -> Bool {
+            guard keyboard != self.keyboard else { return false }
+            self.keyboard = keyboard
             return true
         }
     }
