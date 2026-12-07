@@ -20,7 +20,7 @@ struct wl_resource;
  *
  * @section page_desc_cacao_dock_unstable_v1 Description
  *
- * The one private protocol of the Cacao desktop. The window list comes from
+ * A private protocol of the Cacao desktop. The window list comes from
  * an existing protocol; this one carries only what no existing protocol
  * does: where minimized windows go, window previews, and the Exposé
  * trigger.
