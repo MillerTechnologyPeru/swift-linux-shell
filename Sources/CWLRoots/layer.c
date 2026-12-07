@@ -36,6 +36,10 @@ void cwl_server_update_layer_focus(CWLServer *server) {
         return;
     }
     server->exclusive_layer = exclusive;
+    // Locked, the keyboard stays the lock screen's.
+    if (server->locked) {
+        return;
+    }
     if (exclusive) {
         cwl_server_keyboard_enter(server, exclusive->surface);
     } else if (server->focused_toplevel) {
@@ -118,7 +122,8 @@ static void layer_surface_new_popup(struct wl_listener *listener, void *data) {
     // itself, so the seat is told directly.
     struct wlr_layer_surface_v1 *layer = surface->layer_surface;
     if (layer->current.keyboard_interactive != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE &&
-        !server->exclusive_layer && server->seat->keyboard_state.focused_surface != layer->surface) {
+        !server->exclusive_layer && !server->locked &&
+        server->seat->keyboard_state.focused_surface != layer->surface) {
         struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
         if (keyboard) {
             wlr_seat_keyboard_enter(server->seat, layer->surface, keyboard->keycodes, keyboard->num_keycodes,
@@ -136,7 +141,7 @@ static void return_keyboard(void *data) {
     struct wlr_layer_surface_v1 *layer = focused ? wlr_layer_surface_v1_try_from_wlr_surface(focused) : NULL;
     // Not from a surface with another menu open, nor from one that has the
     // keyboard to itself.
-    if (!layer || server->exclusive_layer || !wl_list_empty(&layer->popups) || !server->focused_toplevel) {
+    if (!layer || server->exclusive_layer || server->locked || !wl_list_empty(&layer->popups) || !server->focused_toplevel) {
         return;
     }
     cwl_server_keyboard_enter(server, cwl_toplevel_surface(server->focused_toplevel));
