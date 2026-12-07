@@ -72,6 +72,10 @@ typedef struct CWLServerCallbacks {
     /// A window set or cleared its dbusmenu address through the appmenu
     /// protocol.
     void (*toplevel_appmenu_changed)(void *context, CWLToplevel *toplevel);
+    /// A window became a status item's, through the status item protocol,
+    /// or stopped being one, or its item moved. See
+    /// `cwl_toplevel_status_item_anchor`.
+    void (*toplevel_status_item_changed)(void *context, CWLToplevel *toplevel);
     /// A pointer button was pressed over a window.
     void (*toplevel_clicked)(void *context, CWLToplevel *toplevel);
     /// The area left for windows changed, because an output or a layer
@@ -306,6 +310,11 @@ const char *cwl_toplevel_app_id(CWLToplevel *toplevel);
 /// object, from the appmenu protocol, or NULL. Valid until the next callback.
 const char *cwl_toplevel_appmenu_service(CWLToplevel *toplevel);
 const char *cwl_toplevel_appmenu_path(CWLToplevel *toplevel);
+
+/// Whether the window is a status item's, which opens under the item in
+/// the menu bar: if so, `anchor` is the item's rectangle in the layout.
+/// Such a window has no title bar and isn't in the window list.
+bool cwl_toplevel_status_item_anchor(CWLToplevel *toplevel, CWLBox *anchor);
 
 /// The window's geometry: its position in the layout and its size.
 CWLBox cwl_toplevel_geometry(CWLToplevel *toplevel);
