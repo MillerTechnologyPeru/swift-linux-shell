@@ -523,6 +523,11 @@ final class WindowServer {
         cwl_server_show_space(server, Int32(space))
     }
 
+    /// The X server's display for X11 apps, or nil where they can't run.
+    var xDisplay: String? {
+        server.flatMap { cwl_server_x_display($0) }.map { String(cString: $0) }
+    }
+
     /// The whole of the screen a window is on, for full-screen windows:
     /// the screen its middle is on, or the nearest to it.
     func outputBox(of window: Window) -> CWLBox {
