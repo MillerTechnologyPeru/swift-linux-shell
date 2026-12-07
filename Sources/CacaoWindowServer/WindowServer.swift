@@ -319,10 +319,6 @@ final class WindowServer {
         }
     }
 
-    func followEffects() {
-        followSettings()
-    }
-
     /// Where the portal has the cursor theme and its size, as GTK apps
     /// expect.
     private nonisolated static let interfaceNamespace = "org.gnome.desktop.interface"
