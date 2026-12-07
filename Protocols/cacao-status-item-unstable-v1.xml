@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="cacao_status_item_unstable_v1">
+  <copyright>
+    Copyright © 2026 Alsey Coleman Miller
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the "Software"),
+    to deal in the Software without restriction, including without limitation
+    the rights to use, copy, modify, merge, publish, distribute, sublicense,
+    and/or sell copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice (including the next
+    paragraph) shall be included in all copies or substantial portions of the
+    Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL
+    THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+    DEALINGS IN THE SOFTWARE.
+  </copyright>
+
+  <description summary="windows that open under an app's status item">
+    A private protocol of the Cacao desktop, for apps with status items in
+    its menu bar. The item itself is on D-Bus (org.pureswift.Cacao.StatusItems);
+    a click there tells the app where the item is on the screens. This
+    carries what D-Bus can't: which of the app's windows opens under the
+    item.
+
+    It is unstable: the compositor's end is in the swift-linux-shell
+    repository and the apps' in Cacao, and they change together.
+  </description>
+
+  <interface name="zcacao_status_item_manager_v1" version="1">
+    <description summary="status items' windows">
+      A global the compositor advertises for apps with status items.
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the manager">
+        Windows made through this object stay as they are.
+      </description>
+    </request>
+
+    <request name="get_window">
+      <description summary="make a window a status item's">
+        Makes the toplevel window of a surface a status item's window: the
+        compositor places it under the item's rectangle, centered on it and
+        kept on its screen, in front of other windows, with no title bar,
+        and doesn't list it among the app's windows. The rectangle is in
+        points from the top left of the screens, as the menu bar gives it
+        with a click.
+
+        Asked before the window is first shown, it's placed when it shows.
+        A surface has at most one of these.
+      </description>
+      <arg name="id" type="new_id" interface="zcacao_status_item_window_v1"/>
+      <arg name="surface" type="object" interface="wl_surface" summary="the window's surface"/>
+      <arg name="x" type="int"/>
+      <arg name="y" type="int"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+    </request>
+
+    <enum name="error">
+      <entry name="already_a_window" value="0" summary="the surface is a status item's window already"/>
+    </enum>
+  </interface>
+
+  <interface name="zcacao_status_item_window_v1" version="1">
+    <description summary="a status item's window">
+      A window placed under a status item, until this is destroyed or its
+      surface is.
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="make the window ordinary again">
+        The window stays where it is, as an ordinary window.
+      </description>
+    </request>
+
+    <request name="set_anchor">
+      <description summary="move the window under another rectangle">
+        The item moved, or the window is another item's now.
+      </description>
+      <arg name="x" type="int"/>
+      <arg name="y" type="int"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+    </request>
+
+    <event name="dismissed">
+      <description summary="the user clicked somewhere else">
+        A button was pressed outside the window, or another window took
+        keyboard focus. A window that opens for a moment, as a menu does,
+        closes; one meant to stay ignores this.
+      </description>
+    </event>
+  </interface>
+</protocol>
