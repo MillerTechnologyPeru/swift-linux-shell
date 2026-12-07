@@ -177,7 +177,10 @@ static bool handle_key(CWLServer *server, struct wlr_keyboard *wlr_keyboard, uin
             return true;
         }
         uint32_t held = modifiers & (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_LOGO);
-        if (held && server->callbacks.key_shortcut &&
+        // The keyboard's own keys for the computer, such as the volume
+        // keys, are offered with nothing held.
+        bool media = sym >= 0x1008ff00 && sym <= 0x1008ffff;
+        if ((held || media) && server->callbacks.key_shortcut &&
             server->callbacks.key_shortcut(server->callbacks.context, (CWLModifiers)modifiers, xkb_keysym_to_lower(sym))) {
             return true;
         }
