@@ -88,6 +88,18 @@ struct CWLServer {
     bool screens_ready;
     /// Whether the screens are being moved, one at a time.
     bool screens_arranging;
+    /// Locking the session (lock.c): the lock screen that has it, or NULL,
+    /// and what covers everything while it's locked.
+    struct wlr_session_lock_manager_v1 *lock_manager;
+    struct wlr_session_lock_v1 *lock;
+    struct wlr_scene_tree *lock_tree;
+    bool lock_ready;
+    /// Locked until a lock screen unlocks, even with none left.
+    bool locked;
+    struct wl_listener new_lock;
+    struct wl_listener lock_new_surface;
+    struct wl_listener lock_unlock;
+    struct wl_listener lock_destroy;
     struct wlr_scene_tree *layers[CWL_LAYER_COUNT];
     struct wlr_scene_tree *windows;
     /// Full-screen windows: above the menu bar and dock, under the overlay
@@ -224,6 +236,8 @@ struct cwl_output {
     struct wlr_box usable_area;
     /// Where it was when the screens began to be arranged.
     struct wlr_box box_before;
+    /// Black over the screen while the session is locked.
+    struct wlr_scene_rect *lock_backdrop;
     struct wl_listener frame;
     struct wl_listener request_state;
     struct wl_listener destroy;
@@ -596,6 +610,23 @@ void cwl_screens_finish(CWLServer *server);
 /// Tells Swift the screens changed: arranged by an app, or one came or
 /// went.
 void cwl_screens_changed(CWLServer *server, bool arranged);
+
+// MARK: lock.c
+
+/// Makes the session lock global.
+bool cwl_lock_init(CWLServer *server);
+void cwl_lock_finish(CWLServer *server);
+
+/// Covers each screen, where it is now, and sizes the lock screen's
+/// surfaces to them.
+void cwl_lock_arrange(CWLServer *server);
+void cwl_lock_output_destroyed(struct cwl_output *output);
+
+/// Whether a surface is the lock screen's, or under one of its.
+bool cwl_lock_surface_is_locks(CWLServer *server, struct wlr_surface *surface);
+
+/// Gives the keyboard to the lock screen's surface, when pressed.
+void cwl_lock_focus(CWLServer *server, struct wlr_surface *surface);
 
 // MARK: text_input.c
 
