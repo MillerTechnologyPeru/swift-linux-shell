@@ -36,6 +36,12 @@ public struct KeyboardLayout: Codable, Equatable, Hashable, Sendable {
         !layout.isEmpty && Self.isName(layout) && Self.isName(variant)
     }
 
+    /// The XKB layouts among GNOME's input sources, each a kind and a
+    /// name. Sources of other kinds, such as input methods, are left out.
+    public static func layouts(sources: [PortalValue.StringPair]) -> [KeyboardLayout] {
+        sources.compactMap { $0.first == "xkb" ? KeyboardLayout(sourceID: $0.second) : nil }
+    }
+
     /// Whether a string has only what XKB's names are made of.
     static func isName(_ name: String) -> Bool {
         name.utf8.allSatisfy { byte in
