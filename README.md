@@ -33,7 +33,7 @@ sudo apt install libwlroots-0.18-dev libwayland-dev libxkbcommon-dev libpulse-de
 swift build
 ```
 
-SDL3 is needed for the menu bar and dock, as for Cacao. The menu bar's volume needs PulseAudio's client library, and a sound server that speaks its protocol, such as PipeWire with pipewire-pulse. One wlroots release is pinned: 0.18.
+SDL3 is needed for the menu bar and dock, as for Cacao. The menu bar's volume needs PulseAudio's client library, and a sound server that speaks its protocol, such as PipeWire with pipewire-pulse. X11 apps need wlroots built with XWayland, as Debian's is, and `Xwayland` installed; without them the compositor runs Wayland apps only. One wlroots release is pinned: 0.18.
 
 The Cacao session runs on `CacaoWindowServer` (`cacao-session`). Sway, the stand-in compositor from before it, stays as a fallback session, Cacao (sway), which runs `cacao-session --sway` with `Data/sway/config`. In the Cacao session, Control-Alt-F1 to F12 switch VTs. The session's shortcuts are the Mac's, with Super as Command: Super-Shift-Q asks to log out, Super-Alt-Shift-Q logs out without asking, and Super-Alt-Escape opens Force Quit. Control-Space types in the next keyboard layout when the settings have more than one. The keyboard's volume keys change the volume. The menu bar's system menu has the same actions, and Sleep, Restart and Shut Down.
 
