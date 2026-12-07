@@ -26,7 +26,17 @@ public struct LauncherEntryState: Equatable, Sendable {
     /// app's connection.
     public var quicklist: DBusObjectPath?
 
+    /// The app's connection: the unique bus name its updates come from.
+    public var sender: String?
+
     public init() { }
+
+    /// Where the launcher's menu is read from, once the app has named one
+    /// and its connection is known.
+    public var menuAddress: LauncherMenuAddress? {
+        guard let quicklist, let sender else { return nil }
+        return LauncherMenuAddress(service: sender, path: quicklist)
+    }
 
     /// The badge's text, or nil when the app shows none.
     public var badge: String? {
@@ -74,8 +84,23 @@ public struct LauncherEntryState: Equatable, Sendable {
     }
 }
 
-/// Follows apps' launcher entries for the dock: badges, progress and
-/// urgency, by the desktop file ID of the app they're for.
+/// Where an app serves its launcher menu: a `com.canonical.dbusmenu` object
+/// on its connection.
+public struct LauncherMenuAddress: Hashable, Sendable {
+
+    /// The app's unique bus name.
+    public var service: String
+
+    public var path: DBusObjectPath
+
+    public init(service: String, path: DBusObjectPath) {
+        self.service = service
+        self.path = path
+    }
+}
+
+/// Follows apps' launcher entries for the dock: badges, progress,
+/// urgency and menus, by the desktop file ID of the app they're for.
 ///
 /// Apps emit `com.canonical.Unity.LauncherEntry.Update` from any object
 /// path, with their `application://<id>.desktop` URI. An app's entries go
@@ -162,10 +187,11 @@ public actor LauncherEntries {
         else { return }
         var state = entries[id] ?? LauncherEntryState()
         state.apply(properties)
-        entries[id] = state
         if let sender = message.sender?.rawValue {
             senders[id] = sender
+            state.sender = sender
         }
+        entries[id] = state
         continuation?.yield(entries)
     }
 
