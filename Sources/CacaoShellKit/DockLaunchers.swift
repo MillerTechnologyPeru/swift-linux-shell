@@ -35,6 +35,17 @@ public struct DockLaunchers: Equatable, Codable, Sendable {
         ids.removeAll { $0 == id }
     }
 
+    /// Moves an app to the place another has, which makes room by moving
+    /// toward where the app was. Does nothing unless both are kept.
+    public mutating func move(_ id: String, toPlaceOf other: String) {
+        guard id != other,
+              let from = ids.firstIndex(of: id),
+              let to = ids.firstIndex(of: other)
+        else { return }
+        ids.remove(at: from)
+        ids.insert(id, at: to)
+    }
+
     /// The launchers' desktop entries, in the dock's order. Apps that are
     /// no longer installed are skipped, and stay in the list in case they
     /// come back.
@@ -90,5 +101,56 @@ public extension DockLaunchers {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(self).write(to: fileURL, options: .atomic)
+    }
+}
+
+// MARK: - Dragging
+
+/// A launcher being dragged along the dock to a new place: where it would
+/// land, and how far the others move to make room.
+public struct LauncherDrag: Equatable, Sendable {
+
+    /// The dragged launcher's place before the drag.
+    public var index: Int
+
+    /// How many launchers there are.
+    public var count: Int
+
+    /// How far apart the launchers are: an icon's width and the space
+    /// after it.
+    public var slot: Double
+
+    /// How far the pointer has gone along the dock since the drag began.
+    public var translation: Double
+
+    public init(index: Int, count: Int, slot: Double, translation: Double = 0) {
+        self.index = index
+        self.count = count
+        self.slot = slot
+        self.translation = translation
+    }
+
+    /// The place the launcher would take if it were dropped now.
+    public var target: Int {
+        guard slot > 0, count > 0 else { return index }
+        let places = (translation / slot).rounded()
+        return min(max(index + Int(places), 0), count - 1)
+    }
+
+    /// How far the launcher at a place is drawn from where it rests: the
+    /// dragged one follows the pointer, as far as the dock's first and last
+    /// places, and the ones it passed step aside.
+    public func offset(at place: Int) -> Double {
+        if place == index {
+            return min(max(translation, Double(-index) * slot), Double(count - 1 - index) * slot)
+        }
+        let target = target
+        if index < place, place <= target {
+            return -slot
+        }
+        if target <= place, place < index {
+            return slot
+        }
+        return 0
     }
 }
