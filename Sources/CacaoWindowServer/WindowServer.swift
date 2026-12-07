@@ -263,9 +263,10 @@ final class WindowServer {
     // MARK: Settings
 
     /// Follows the settings the window server acts on itself, from the
-    /// settings portal: the desktop's effects (window shadows, for now), and
-    /// the cursor theme and its size. Until they're read, effects take the
-    /// machine's default and cursors are the session's.
+    /// settings portal: the desktop's effects (window shadows, for now),
+    /// the cursor theme and its size, and the keyboard's layouts and key
+    /// repeat. Until they're read, effects take the machine's default, and
+    /// cursors and the keyboard layout are the session's.
     func followSettings() {
         if let server {
             cwl_server_set_effects(server, AppearanceSettings.defaultEffects)
@@ -279,49 +280,49 @@ final class WindowServer {
                 member: DBusMember(rawValue: "SettingChanged")!,
                 path: ShellDBus.portalPath
             )
-            if case let .boolean(effects)? = await Self.readSetting(AppearanceSettings.cacaoNamespace, "effects", on: connection) {
-                queue.async { WindowServer.current?.setEffects(effects) }
+            var settings = WindowServerSettings()
+            var read = Set<WindowServerSettings.Part>()
+            for (namespace, key) in WindowServerSettings.keys {
+                if let value = await Self.readSetting(namespace, key, on: connection),
+                   let part = settings.take(value, namespace: namespace, key: key) {
+                    read.insert(part)
+                }
             }
-            var cursorTheme: String?
-            var cursorSize: Int32?
-            if case let .string(name)? = await Self.readSetting(Self.interfaceNamespace, "cursor-theme", on: connection) {
-                cursorTheme = name
-            }
-            if case let .int32(size)? = await Self.readSetting(Self.interfaceNamespace, "cursor-size", on: connection) {
-                cursorSize = size
-            }
-            if cursorTheme != nil || cursorSize != nil {
-                queue.async { [cursorTheme, cursorSize] in
-                    WindowServer.current?.setCursorTheme(cursorTheme, size: cursorSize)
+            queue.async { [settings, read] in
+                // In the order they're listed, whatever order they were read in.
+                for part in WindowServerSettings.Part.allCases where read.contains(part) {
+                    WindowServer.current?.apply(part, of: settings)
                 }
             }
             guard let changes else { return }
             for await message in changes {
                 guard message.arguments.count == 3,
                       case let .string(namespace) = message.arguments[0],
-                      case let .string(key) = message.arguments[1]
+                      case let .string(key) = message.arguments[1],
+                      let value = PortalValue(message.arguments[2]),
+                      let part = settings.take(value, namespace: namespace, key: key)
                 else { continue }
-                switch (namespace, key, Self.unwrapped(message.arguments[2])) {
-                case (AppearanceSettings.cacaoNamespace, "effects", let .boolean(effects)):
-                    queue.async { WindowServer.current?.setEffects(effects) }
-                    continue
-                case (Self.interfaceNamespace, "cursor-theme", let .string(name)):
-                    cursorTheme = name
-                case (Self.interfaceNamespace, "cursor-size", let .int32(size)):
-                    cursorSize = size
-                default:
-                    continue
-                }
-                queue.async { [cursorTheme, cursorSize] in
-                    WindowServer.current?.setCursorTheme(cursorTheme, size: cursorSize)
+                queue.async { [settings] in
+                    WindowServer.current?.apply(part, of: settings)
                 }
             }
         }
     }
 
-    /// Where the portal has the cursor theme and its size, as GTK apps
-    /// expect.
-    private nonisolated static let interfaceNamespace = "org.gnome.desktop.interface"
+    private func apply(_ part: WindowServerSettings.Part, of settings: WindowServerSettings) {
+        switch part {
+        case .effects:
+            if let effects = settings.effects {
+                setEffects(effects)
+            }
+        case .cursor:
+            setCursorTheme(settings.cursorTheme, size: settings.cursorSize)
+        case .keymap:
+            setKeymap(settings.keymapNames)
+        case .keyRepeat:
+            setKeyRepeat(settings.keyRepeat)
+        }
+    }
 
     private func setEffects(_ effects: Bool) {
         guard let server else { return }
@@ -349,13 +350,41 @@ final class WindowServer {
         cwl_server_set_cursor_theme(server, resolved.theme, resolved.size)
     }
 
-    /// A setting through the portal, out of its variants: `ReadOne`, or
-    /// `Read` from older portals.
+    /// The names the keyboards' keymap was last made from: the session's
+    /// until the settings name layouts or options.
+    private var keymapNames = KeymapNames()
+
+    private func setKeymap(_ names: KeymapNames) {
+        guard let server, names != keymapNames else { return }
+        let description = [names.layout ?? "the session's", names.variant.flatMap { $0.allSatisfy { $0 == "," } ? nil : "variant \($0)" }, names.options.map { "options \($0)" }]
+            .compactMap { $0 }
+            .joined(separator: ", ")
+        guard cwl_server_set_keymap(server, names.layout, names.variant, names.options) else {
+            log("No keymap can be made from the keyboard layout \(description)")
+            return
+        }
+        keymapNames = names
+        log("Keyboard layout \(description)")
+    }
+
+    /// How keys repeat, as last given to the server: its own default at
+    /// first.
+    private var keyRepeat = KeyRepeat(rate: 25, delay: 600)
+
+    private func setKeyRepeat(_ keyRepeat: KeyRepeat) {
+        guard let server, keyRepeat != self.keyRepeat else { return }
+        self.keyRepeat = keyRepeat
+        log("Key repeat \(keyRepeat.rate) a second after \(keyRepeat.delay) ms")
+        cwl_server_set_key_repeat(server, keyRepeat.rate, keyRepeat.delay)
+    }
+
+    /// A setting through the portal: `ReadOne`, or `Read` from older
+    /// portals.
     private nonisolated static func readSetting(
         _ namespace: String,
         _ key: String,
         on connection: DBusConnection
-    ) async -> DBusMessageArgument? {
+    ) async -> PortalValue? {
         for method in ["ReadOne", "Read"] {
             if let reply = try? await connection.callMethod(
                 destination: ShellDBus.portalName,
@@ -363,19 +392,11 @@ final class WindowServer {
                 interface: ShellDBus.portalSettingsInterface,
                 method: DBusMember(rawValue: method)!,
                 arguments: [.string(namespace), .string(key)]
-            ), let value = reply.first {
-                return unwrapped(value)
+            ), let value = reply.first.flatMap(PortalValue.init) {
+                return value
             }
         }
         return nil
-    }
-
-    /// A value, out of any number of variants.
-    private nonisolated static func unwrapped(_ argument: DBusMessageArgument) -> DBusMessageArgument {
-        if case let .variant(variant) = argument {
-            return unwrapped(variant.element)
-        }
-        return argument
     }
 
     private func appearanceChanged(_ appearance: Appearance) {
