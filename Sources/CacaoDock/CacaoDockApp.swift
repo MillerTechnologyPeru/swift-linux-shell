@@ -127,6 +127,8 @@ struct DockView: View {
 
     @ObservedObject var kept = KeptLaunchers.shared
 
+    @ObservedObject var icons = Icons.shared
+
     @ObservedObject var running = RunningWindows.shared
 
     /// The apps kept in the dock.
@@ -205,6 +207,7 @@ struct DockView: View {
                 } label: {
                     LauncherIcon(
                         systemName: "macwindow",
+                        icon: icons.icon(named: app.entry?.icon, size: 48),
                         title: app.name,
                         isRunning: true,
                         state: badges.state(forAppID: app.id),
@@ -298,6 +301,8 @@ struct LauncherButton: View {
     /// The app's own dock menu.
     var menu: DockMenu? = nil
 
+    @ObservedObject var icons = Icons.shared
+
     var body: some View {
         Button {
             if windows.isEmpty {
@@ -306,9 +311,10 @@ struct LauncherButton: View {
                 Launchers.toggle(windows)
             }
         } label: {
-            // Icon themes come with Cacao's icon theme lookup.
             LauncherIcon(
+                // An app with no icon in the theme.
                 systemName: "square.grid.2x2",
+                icon: icons.icon(named: entry.icon, size: 48),
                 title: entry.name,
                 isRunning: !windows.isEmpty,
                 state: state,
@@ -401,6 +407,9 @@ struct LauncherIcon: View {
 
     let systemName: String
 
+    /// The app's icon from the icon theme, shown in place of the symbol.
+    var icon: ThemedIcon? = nil
+
     let title: String
 
     var isRunning = false
@@ -420,6 +429,8 @@ struct LauncherIcon: View {
             Group {
                 if let drawing {
                     DrawingShape(drawing: drawing)
+                } else if let icon {
+                    Image(pngData: icon.png, scale: icon.scale)
                 } else {
                     Image(systemName: systemName)
                         .font(.system(size: 32))
