@@ -118,4 +118,12 @@ public enum ShellDBus {
     public static let networkManagerPath = DBusObjectPath(rawValue: "/org/freedesktop/NetworkManager")!
     public static let networkActiveConnectionInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Connection.Active")!
     public static let networkAccessPointInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.AccessPoint")!
+
+    /// And for choosing a Wi-Fi network: a device, its Wi-Fi side, and the
+    /// connections NetworkManager has saved.
+    public static let networkDeviceInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Device")!
+    public static let networkWirelessInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Device.Wireless")!
+    public static let networkSettingsInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Settings")!
+    public static let networkSettingsPath = DBusObjectPath(rawValue: "/org/freedesktop/NetworkManager/Settings")!
+    public static let networkSavedConnectionInterface = DBusInterface(rawValue: "org.freedesktop.NetworkManager.Settings.Connection")!
 }
