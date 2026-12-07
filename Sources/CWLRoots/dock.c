@@ -164,7 +164,6 @@ static const struct zcacao_dock_manager_v1_interface manager_implementation = {
     .set_minimize_target = manager_set_minimize_target,
     .unset_minimize_target = manager_unset_minimize_target,
     .show_expose = manager_show_expose,
-    .get_preview = manager_get_preview,
 };
 
 static void manager_bind(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
