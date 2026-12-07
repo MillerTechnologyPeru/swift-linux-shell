@@ -58,7 +58,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | Component | Where it lives | State on 2026-12-01 |
 | --- | --- | --- |
 | Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, blur or rounded corners. |
-| Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state. Volume is not built. |
+| Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state, and the keyboard's layout can be chosen. Volume is not built. |
 | Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme, and the trash doesn't open. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
@@ -77,12 +77,13 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 State on 2026-12-01:
 
 - **Written.** xdg-shell, layer-shell with exclusive zones, xdg-decoration with title bars drawn in Swift, the appmenu protocol, the window list (wlr-foreign-toplevel-management), xdg-activation, primary selection, fractional scale and cursor-shape. It also runs the seat session and VT switching, takes the Mac's shortcuts, and has Spaces, Exposé and the minimize animation.
-- **Session interface.** The focused window, Log Out and Force Quit are served on the session bus as `org.pureswift.Cacao.WindowServer1`, which the menu bar reads.
+- **Session interface.** The focused window, Log Out, Force Quit and the keyboard's layouts are served on the session bus as `org.pureswift.Cacao.WindowServer1`, which the menu bar reads.
+- **Menus of the shell.** A menu of the menu bar has the keyboard while it's open, and the focused window has it back when the menu closes.
 - **Cursors.** The session has its own cursor theme, Cacao, made at build time from the drawings in `Data/cursors`, which are from Kenney's Cursor Pack (CC0). The compositor starts with `XCURSOR_THEME` and `XCURSOR_SIZE`, where `cacao-session` picks Cacao if it's installed, and then follows the settings service's cursor theme and size as they change. A theme that isn't installed leaves the session's. Apps that load a cursor theme themselves keep the one they started with, and a cross build leaves the theme out.
 - **Effects.** The shim draws window shadows itself, and the effects setting turns them off. Rounded corners and blur are not built, and SceneFX has not been tried.
 - **Dock protocol.** The compositor's end is written. Window previews always fail.
-- **Keyboard.** The compositor follows the settings service's keyboard layouts, XKB options and key repeat as they change, and starts with the session's (`XKB_DEFAULT_LAYOUT` and the like). Layouts that make no keymap leave the one there was. With more than one layout, only an XKB option such as `grp:alt_shift_toggle` switches between them.
-- **Left.** text-input, window previews, placing windows on more than the first screen, a shortcut and a menu to switch keyboard layouts, and XWayland. The compositor has no tests.
+- **Keyboard.** The compositor follows the settings service's keyboard layouts, XKB options and key repeat as they change, and starts with the session's (`XKB_DEFAULT_LAYOUT` and the like). Layouts that make no keymap leave the one there was. With more than one layout, Control-Space types in the next, and the menu bar shows the one typed in with a menu of them, which the compositor serves on its session interface. A layout changed by an XKB option's keys is followed too.
+- **Left.** text-input, window previews, placing windows on more than the first screen, and XWayland. Shortcuts are matched by the letter the layout types, so a layout without Latin letters loses those with letters. The compositor has no tests.
 
 ### Menu bar
 
@@ -97,7 +98,7 @@ State on 2026-12-01:
 - **Written.** The layer surface, the focused app's menus from dbusmenu, the default app menu with About and Quit, the StatusNotifierItem host with the items' menus, the clock, and notification banners from the bar's own `org.freedesktop.Notifications` server. A system menu at the left has About This Computer, Force Quit, Sleep, Restart, Shut Down and Log Out.
 - **Focus.** Under CacaoWindowServer it comes from the compositor's session interface. Under sway it comes from the window list, and the menu is found by `app_id`.
 - **Battery and network.** The battery comes from UPower's display device and the network from NetworkManager, both on the system bus. Each is a symbol with a menu that says what it shows: the charge, the power source and the time left, or the connection, the Wi-Fi network's name and its signal. A computer with no battery shows no battery, and without NetworkManager there is no network symbol.
-- **Left.** Status items show their names until Cacao has icon themes. The volume symbol is a picture with no function. The network menu only reports: choosing a Wi-Fi network and turning Wi-Fi off are phase 9.
+- **Left.** Status items show their names until Cacao has icon themes. Keyboard layouts are listed by XKB's names, such as DE, not by their names in words. The volume symbol is a picture with no function. The network menu only reports: choosing a Wi-Fi network and turning Wi-Fi off are phase 9.
 
 ### Dock
 
