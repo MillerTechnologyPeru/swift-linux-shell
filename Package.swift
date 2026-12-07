@@ -27,7 +27,7 @@ import PackageDescription
 /// - `CPAM`: the lock screen's check of a password, through PAM.
 ///
 /// The compositor and its C targets build on Linux only. One wlroots
-/// release is pinned: 0.18.
+/// release is pinned here: 0.18. The CMake build also takes 0.20.
 let package = Package(
     name: "CacaoShell",
     platforms: [
