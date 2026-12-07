@@ -166,6 +166,20 @@ struct PortalSettings {
             settings.cursorSize = size
         case ("org.gnome.desktop.wm.preferences", "button-layout", let .string(layout)):
             settings.buttonLayout = layout
+        case ("org.gnome.desktop.input-sources", "sources", _):
+            if case let .stringPairs(sources)? = PortalValue(value) {
+                settings.keyboardLayouts = KeyboardLayout.layouts(sources: sources)
+            }
+        case ("org.gnome.desktop.input-sources", "xkb-options", _):
+            if case let .strings(options)? = PortalValue(value) {
+                settings.keyboardOptions = options.filter(KeymapNames.isOption)
+            }
+        case ("org.gnome.desktop.peripherals.keyboard", "repeat", let .boolean(on)):
+            settings.keyRepeat = on
+        case ("org.gnome.desktop.peripherals.keyboard", "delay", let .uint32(milliseconds)):
+            settings.keyRepeatDelay = milliseconds
+        case ("org.gnome.desktop.peripherals.keyboard", "repeat-interval", let .uint32(milliseconds)):
+            settings.keyRepeatInterval = milliseconds
         case (AppearanceSettings.cacaoNamespace, "effects", let .boolean(on)),
              ("org.gnome.desktop.interface", "enable-animations", let .boolean(on)):
             settings.effects = on
