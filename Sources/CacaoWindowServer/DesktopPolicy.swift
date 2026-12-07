@@ -64,6 +64,16 @@ final class DesktopPolicy: WindowPolicy {
             server.requestShellAction(.forceQuit)
             return true
         }
+        // The volume keys, whatever is held with them: the menu bar has the
+        // sound server's connection.
+        for (keysym, action) in [
+            (Shortcut.volumeUp, WindowServerActions.Action.volumeUp),
+            (Shortcut.volumeDown, .volumeDown),
+            (Shortcut.volumeMute, .volumeMute),
+        ] where shortcut.keysym == keysym {
+            server.requestShellAction(action)
+            return true
+        }
         if shortcut.matches(keysym: Shortcut.space, control: true) {
             // Control-Space: the next keyboard layout, when there's more
             // than one. With one, the key is the app's.
