@@ -394,8 +394,14 @@ final class SystemActions {
         }
     }
 
+    /// Sleeps with the screen locked, so it's locked when the computer
+    /// wakes: the lock screen has a moment to cover the screens first.
     func sleep() {
-        callLogind("Suspend")
+        lockScreen()
+        Task {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            callLogind("Suspend")
+        }
     }
 
     /// Ends the session: the window server quits when it's CacaoWindowServer;
