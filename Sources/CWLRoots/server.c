@@ -52,6 +52,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
     struct cwl_output *output = wl_container_of(listener, output, destroy);
     CWLServer *server = output->server;
     cwl_output_close_layer_surfaces(output);
+    cwl_lock_output_destroyed(output);
     wl_list_remove(&output->frame.link);
     wl_list_remove(&output->request_state.link);
     wl_list_remove(&output->destroy.link);
@@ -195,6 +196,10 @@ static bool handle_key(CWLServer *server, struct wlr_keyboard *wlr_keyboard, uin
             }
             return true;
         }
+        // Locked, the shortcuts are off.
+        if (server->locked) {
+            continue;
+        }
         uint32_t held = modifiers & (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_LOGO);
         // The keyboard's own keys for the computer, such as the volume
         // keys, are offered with nothing held.
@@ -214,6 +219,12 @@ static void keyboard_key(struct wl_listener *listener, void *data) {
     struct wlr_keyboard_key_event *event = data;
     CWLServer *server = keyboard->server;
     if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED && handle_key(server, keyboard->wlr_keyboard, event->keycode)) {
+        return;
+    }
+    // Locked, keys go to the lock screen alone, as they're typed.
+    if (server->locked) {
+        wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
+        wlr_seat_keyboard_notify_key(server->seat, event->time_msec, event->keycode, event->state);
         return;
     }
     // During Exposé, keys go to it, not to apps: Escape ends it.
@@ -350,7 +361,9 @@ void cwl_server_update_capabilities(CWLServer *server) {
 /// The surface under a point in the layout, and the point in its
 /// coordinates.
 static struct wlr_surface *surface_at(CWLServer *server, double lx, double ly, double *sx, double *sy) {
-    struct wlr_scene_node *node = wlr_scene_node_at(&server->scene->tree.node, lx, ly, sx, sy);
+    // Locked, there's only the lock screen.
+    struct wlr_scene_node *root = server->locked ? &server->lock_tree->node : &server->scene->tree.node;
+    struct wlr_scene_node *node = wlr_scene_node_at(root, lx, ly, sx, sy);
     if (!node || node->type != WLR_SCENE_NODE_BUFFER) {
         return NULL;
     }
@@ -489,7 +502,7 @@ static void process_cursor_motion(CWLServer *server, uint32_t time) {
         !wlr_layer_surface_v1_try_from_wlr_surface(wlr_surface_get_root_surface(surface))) {
         surface = NULL;
     }
-    if (!surface && server->expose) {
+    if (!surface && (server->expose || server->locked)) {
         cwl_server_set_cursor_name(server, "default");
         wlr_seat_pointer_clear_focus(server->seat);
         return;
@@ -536,6 +549,14 @@ static void cursor_button(struct wl_listener *listener, void *data) {
             cwl_title_bar_notify_button(server, pressed, false);
         }
         wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
+        return;
+    }
+    // Locked, a press is the lock screen's or no one's.
+    if (server->locked) {
+        double lsx, lsy;
+        struct wlr_surface *under = surface_at(server, server->cursor->x, server->cursor->y, &lsx, &lsy);
+        wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
+        cwl_lock_focus(server, under);
         return;
     }
     // During Exposé, a press picks a window, or nothing on the desktop;
@@ -809,6 +830,11 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
         goto fail;
     }
 
+    if (!cwl_lock_init(server)) {
+        wlr_log(WLR_ERROR, "Could not create the session lock global");
+        goto fail;
+    }
+
     // The window list the dock and menu bar read.
     server->foreign_toplevels = wlr_foreign_toplevel_manager_v1_create(server->display);
 
@@ -868,6 +894,7 @@ void cwl_server_destroy(CWLServer *server) {
         wl_list_remove(&server->new_input.link);
         wl_list_remove(&server->request_cursor.link);
         wl_list_remove(&server->request_set_selection.link);
+        cwl_lock_finish(server);
         cwl_screens_finish(server);
         if (server->text_input_ready) {
             cwl_text_input_finish(server);
@@ -984,8 +1011,9 @@ void cwl_server_clear_focus(CWLServer *server) {
         cwl_toplevel_handle_set_activated(previous, false);
         server->focused_toplevel = NULL;
     }
-    // A layer surface that took the keyboard keeps it.
-    if (!server->exclusive_layer) {
+    // A layer surface that took the keyboard keeps it, as the lock screen
+    // does.
+    if (!server->exclusive_layer && !server->locked) {
         wlr_seat_keyboard_notify_clear_focus(server->seat);
     }
 }
@@ -995,6 +1023,11 @@ CWLToplevel *cwl_server_focused_toplevel(CWLServer *server) {
 }
 
 void cwl_server_keyboard_enter(CWLServer *server, struct wlr_surface *surface) {
+    // Locked, the keyboard is the lock screen's; whoever is given it here
+    // has it once that unlocks.
+    if (server->locked) {
+        return;
+    }
     struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
     if (keyboard) {
         wlr_seat_keyboard_notify_enter(server->seat, surface, keyboard->keycodes, keyboard->num_keycodes, &keyboard->modifiers);
