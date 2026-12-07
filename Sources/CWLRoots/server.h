@@ -80,6 +80,12 @@ struct CWLServer {
     struct wl_list outputs;   // struct cwl_output.link
     struct wl_list toplevels; // CWLToplevel.link
     struct wl_list keyboards; // struct cwl_keyboard.link
+    /// The keymap every keyboard has, or NULL for the session's.
+    struct xkb_keymap *keymap;
+    /// How held keys repeat: keys a second, and milliseconds before the
+    /// first.
+    int32_t key_repeat_rate;
+    int32_t key_repeat_delay;
     struct wl_list appmenus;  // struct cwl_appmenu.link
 
     struct wlr_xdg_shell *xdg_shell;
