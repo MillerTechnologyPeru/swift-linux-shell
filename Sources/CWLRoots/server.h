@@ -109,6 +109,23 @@ struct CWLServer {
     /// the windows and the menu bar.
     struct wlr_scene_tree *x_unmanaged;
 
+    /// Text input (text_input.c): apps' text inputs, the one input method,
+    /// and the windows it shows by the text cursor.
+    struct wl_list text_inputs;   // struct cwl_text_input.link
+    struct wl_list input_popups;  // struct cwl_input_popup.link
+    struct wlr_input_method_v2 *input_method;
+    struct wlr_scene_tree *input_popup_tree;
+    bool text_input_ready;
+    struct wl_listener new_text_input;
+    struct wl_listener new_input_method;
+    struct wl_listener new_virtual_keyboard;
+    struct wl_listener text_input_focus_change;
+    struct wl_listener input_method_commit;
+    struct wl_listener input_method_grab_keyboard;
+    struct wl_listener input_method_grab_destroy;
+    struct wl_listener input_method_new_popup;
+    struct wl_listener input_method_destroy;
+
     struct wlr_xdg_shell *xdg_shell;
     struct wlr_layer_shell_v1 *layer_shell;
     struct wlr_seat *seat;
@@ -545,6 +562,19 @@ void cwl_toplevel_did_commit(CWLToplevel *toplevel);
 void cwl_toplevel_details_changed(CWLToplevel *toplevel);
 void cwl_toplevel_will_destroy(CWLToplevel *toplevel);
 
+// MARK: text_input.c
+
+struct wlr_input_method_keyboard_grab_v2;
+
+/// Makes the text-input, input-method and virtual-keyboard globals.
+bool cwl_text_input_init(CWLServer *server);
+void cwl_text_input_finish(CWLServer *server);
+
+/// The input method's hold on the keyboard, when a keyboard's keys are to
+/// go to it and not to the app: NULL with no input method, with one that
+/// leaves the keyboard alone, and for the input method's own keys.
+struct wlr_input_method_keyboard_grab_v2 *cwl_text_input_keyboard_grab(CWLServer *server, struct wlr_keyboard *keyboard);
+
 // MARK: xwayland.c
 
 /// Starts listening for X11 apps. Without wlroots' support, or without an
@@ -556,6 +586,9 @@ void cwl_xwayland_finish(CWLServer *server);
 void cwl_x_toplevel_configure(CWLToplevel *toplevel, int width, int height);
 
 // MARK: server.c
+
+/// Takes a keyboard, real or virtual, as one of the seat's.
+void cwl_server_add_keyboard(CWLServer *server, struct wlr_input_device *device);
 
 /// Recomputes the usable area and tells Swift if it changed.
 void cwl_server_update_usable_area(CWLServer *server);
