@@ -116,6 +116,10 @@ typedef struct CWLServerCallbacks {
     /// During Exposé, a key was pressed that no shortcut took: its XKB
     /// keysym.
     void (*expose_key)(void *context, uint32_t keysym);
+    /// A keyboard changed which of the keymap's layouts is typed in, as an
+    /// XKB option's keys do. Not called for `cwl_server_set_keyboard_layout`
+    /// or for a new keymap, which starts at its first layout.
+    void (*keyboard_layout_changed)(void *context, uint32_t index);
 } CWLServerCallbacks;
 
 /// The version of wlroots the shim was built against.
@@ -190,6 +194,10 @@ bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *va
 /// How held keys repeat: keys a second, or 0 for none, and the milliseconds
 /// a key is held before the first.
 void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay);
+
+/// Types in another of the keymap's layouts, counted from 0 in the order
+/// `cwl_server_set_keymap` was given them, on every keyboard.
+void cwl_server_set_keyboard_layout(CWLServer *server, uint32_t index);
 
 /// Whether the server runs on a VT with a seat session of its own, as the
 /// desktop session does, rather than nested or headless.
