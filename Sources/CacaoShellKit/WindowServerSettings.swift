@@ -1,0 +1,101 @@
+//
+//  WindowServerSettings.swift
+//  CacaoShellKit
+//
+
+/// The settings the window server acts on itself, as it has read them from
+/// the settings portal: the desktop's effects, the cursor theme, and the
+/// keyboard's layouts and key repeat. A value it hasn't read is `nil`.
+public struct WindowServerSettings: Equatable, Sendable {
+
+    public var effects: Bool?
+
+    public var cursorTheme: String?
+
+    public var cursorSize: Int32?
+
+    public var keyboardLayouts: [KeyboardLayout]?
+
+    public var keyboardOptions: [String]?
+
+    public var keyRepeats: Bool?
+
+    public var keyRepeatDelay: UInt32?
+
+    public var keyRepeatInterval: UInt32?
+
+    public init() { }
+
+    /// What a setting changes in the window server.
+    public enum Part: CaseIterable, Hashable, Sendable {
+        case effects
+        case cursor
+        case keymap
+        case keyRepeat
+    }
+
+    private static let interface = "org.gnome.desktop.interface"
+    private static let inputSources = "org.gnome.desktop.input-sources"
+    private static let keyboard = "org.gnome.desktop.peripherals.keyboard"
+
+    /// The portal's keys the window server reads.
+    public static let keys: [(namespace: String, key: String)] = [
+        (AppearanceSettings.cacaoNamespace, "effects"),
+        (interface, "cursor-theme"),
+        (interface, "cursor-size"),
+        (inputSources, "sources"),
+        (inputSources, "xkb-options"),
+        (keyboard, "repeat"),
+        (keyboard, "delay"),
+        (keyboard, "repeat-interval"),
+    ]
+
+    /// Takes a key's value, and returns what it changes. A key the window
+    /// server doesn't read, or a value of another type, changes nothing.
+    public mutating func take(_ value: PortalValue, namespace: String, key: String) -> Part? {
+        switch (namespace, key, value) {
+        case (AppearanceSettings.cacaoNamespace, "effects", let .bool(on)):
+            effects = on
+            return .effects
+        case (Self.interface, "cursor-theme", let .string(name)):
+            cursorTheme = name
+            return .cursor
+        case (Self.interface, "cursor-size", let .int32(size)):
+            cursorSize = size
+            return .cursor
+        case (Self.inputSources, "sources", let .stringPairs(sources)):
+            keyboardLayouts = KeyboardLayout.layouts(sources: sources)
+            return .keymap
+        case (Self.inputSources, "xkb-options", let .strings(options)):
+            keyboardOptions = options
+            return .keymap
+        case (Self.keyboard, "repeat", let .bool(on)):
+            keyRepeats = on
+            return .keyRepeat
+        case (Self.keyboard, "delay", let .uint32(milliseconds)):
+            keyRepeatDelay = milliseconds
+            return .keyRepeat
+        case (Self.keyboard, "repeat-interval", let .uint32(milliseconds)):
+            keyRepeatInterval = milliseconds
+            return .keyRepeat
+        default:
+            return nil
+        }
+    }
+
+    /// The names to make the keyboards' keymap from.
+    public var keymapNames: KeymapNames {
+        KeymapNames(layouts: keyboardLayouts ?? [], options: keyboardOptions ?? [])
+    }
+
+    /// How held keys repeat, with the settings' defaults for what hasn't
+    /// been read.
+    public var keyRepeat: KeyRepeat {
+        let defaults = AppearanceSettings()
+        return KeyRepeat(
+            repeats: keyRepeats ?? defaults.keyRepeat,
+            delay: keyRepeatDelay ?? defaults.keyRepeatDelay,
+            interval: keyRepeatInterval ?? defaults.keyRepeatInterval
+        )
+    }
+}
