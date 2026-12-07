@@ -145,3 +145,48 @@ import Testing
         #expect(parts == Set(WindowServerSettings.Part.allCases))
     }
 }
+
+@Suite struct KeyboardLayoutSelectionTests {
+
+    private let layouts = [KeyboardLayout(layout: "us"), KeyboardLayout(layout: "de", variant: "nodeadkeys"), KeyboardLayout(layout: "fr")]
+
+    @Test func nextGoesAround() {
+        var selection = KeyboardLayoutSelection(layouts: layouts)
+        #expect(selection.current == layouts[0])
+        #expect(selection.next == 1)
+        selection.index = 2
+        #expect(selection.next == 0)
+        // No other to go to.
+        #expect(KeyboardLayoutSelection(layouts: [layouts[0]]).next == nil)
+        #expect(KeyboardLayoutSelection().next == nil)
+        #expect(KeyboardLayoutSelection().current == nil)
+        #expect(!KeyboardLayoutSelection(layouts: [layouts[0]]).hasChoice)
+        // A number past the layouts is the first.
+        #expect(KeyboardLayoutSelection(layouts: layouts, index: 7).index == 0)
+    }
+
+    @Test func crossesTheBus() {
+        let selection = KeyboardLayoutSelection(layouts: layouts, index: 1)
+        #expect(KeyboardLayoutSelection(arguments: selection.arguments) == selection)
+        #expect(KeyboardLayoutSelection(arguments: KeyboardLayoutSelection().arguments) == KeyboardLayoutSelection())
+        #expect(selection.arguments.map { String($0.type) } == ["as", "u"])
+        #expect(KeyboardLayoutSelection(arguments: [.string("us"), .uint32(0)]) == nil)
+        #expect(KeyboardLayoutSelection(arguments: []) == nil)
+    }
+
+    @Test func titles() {
+        #expect(layouts[0].shortTitle == "US")
+        #expect(layouts[1].shortTitle == "DE")
+        #expect(layouts[1].title == "DE (nodeadkeys)")
+        #expect(layouts[2].title == "FR")
+    }
+
+    @Test func noMoreLayoutsThanAKeymapHas() {
+        let many = ["us", "de", "bad,name", "fr", "es", "it"].map { KeyboardLayout(layout: $0) }
+        #expect(KeyboardLayout.usable(many).map(\.layout) == ["us", "de", "fr", "es"])
+        #expect(KeymapNames(layouts: many, options: []).layout == "us,de,fr,es")
+        var settings = WindowServerSettings()
+        _ = settings.take(.stringPairs(many.map { .init("xkb", $0.sourceID) }), namespace: "org.gnome.desktop.input-sources", key: "sources")
+        #expect(settings.usableKeyboardLayouts.map(\.layout) == ["us", "de", "fr", "es"])
+    }
+}
