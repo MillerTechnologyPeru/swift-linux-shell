@@ -218,6 +218,7 @@ static void keyboard_key(struct wl_listener *listener, void *data) {
     struct cwl_keyboard *keyboard = wl_container_of(listener, keyboard, key);
     struct wlr_keyboard_key_event *event = data;
     CWLServer *server = keyboard->server;
+    cwl_idle_activity(server);
     if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED && handle_key(server, keyboard->wlr_keyboard, event->keycode)) {
         return;
     }
@@ -525,6 +526,7 @@ static void cursor_motion(struct wl_listener *listener, void *data) {
     CWLServer *server = wl_container_of(listener, server, cursor_motion);
     struct wlr_pointer_motion_event *event = data;
     wlr_cursor_move(server->cursor, &event->pointer->base, event->delta_x, event->delta_y);
+    cwl_idle_activity(server);
     process_cursor_motion(server, event->time_msec);
 }
 
@@ -532,12 +534,14 @@ static void cursor_motion_absolute(struct wl_listener *listener, void *data) {
     CWLServer *server = wl_container_of(listener, server, cursor_motion_absolute);
     struct wlr_pointer_motion_absolute_event *event = data;
     wlr_cursor_warp_absolute(server->cursor, &event->pointer->base, event->x, event->y);
+    cwl_idle_activity(server);
     process_cursor_motion(server, event->time_msec);
 }
 
 static void cursor_button(struct wl_listener *listener, void *data) {
     CWLServer *server = wl_container_of(listener, server, cursor_button);
     struct wlr_pointer_button_event *event = data;
+    cwl_idle_activity(server);
     if (event->state != WL_POINTER_BUTTON_STATE_PRESSED) {
         if (server->cursor_mode != CWL_CURSOR_PASSTHROUGH) {
             // The end of a move or resize.
@@ -623,6 +627,7 @@ static void cursor_button(struct wl_listener *listener, void *data) {
 static void cursor_axis(struct wl_listener *listener, void *data) {
     CWLServer *server = wl_container_of(listener, server, cursor_axis);
     struct wlr_pointer_axis_event *event = data;
+    cwl_idle_activity(server);
     wlr_seat_pointer_notify_axis(server->seat, event->time_msec, event->orientation, event->delta,
                                  event->delta_discrete, event->source, event->relative_direction);
 }
@@ -830,6 +835,10 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
         goto fail;
     }
 
+    if (!cwl_idle_init(server)) {
+        wlr_log(WLR_ERROR, "Could not create the idle globals");
+        goto fail;
+    }
     if (!cwl_lock_init(server)) {
         wlr_log(WLR_ERROR, "Could not create the session lock global");
         goto fail;
@@ -895,6 +904,7 @@ void cwl_server_destroy(CWLServer *server) {
         wl_list_remove(&server->request_cursor.link);
         wl_list_remove(&server->request_set_selection.link);
         cwl_lock_finish(server);
+        cwl_idle_finish(server);
         cwl_screens_finish(server);
         if (server->text_input_ready) {
             cwl_text_input_finish(server);
