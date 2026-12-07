@@ -46,6 +46,9 @@ let server = WindowServer(policy: makePolicy(for: formFactor))
 do {
     let socket = try server.start()
     log("Listening on WAYLAND_DISPLAY=\(socket)")
+    if let display = server.xDisplay {
+        log("X11 apps on DISPLAY=\(display)")
+    }
 } catch {
     log("\(error)")
     exit(EXIT_FAILURE)
@@ -58,6 +61,7 @@ if server.hasSeatSession {
     let update = Process()
     update.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     update.arguments = ["dbus-update-activation-environment", "--systemd", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"]
+        + (server.xDisplay == nil ? [] : ["DISPLAY"])
     do {
         try update.run()
         update.waitUntilExit()
