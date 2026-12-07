@@ -29,6 +29,7 @@ final class WindowServerService: Sendable {
     enum Call: Sendable {
         case logOut
         case forceQuit(appID: String)
+        case selectKeyboardLayout(Int)
     }
 
     private let events: AsyncStream<Event>.Continuation
@@ -135,6 +136,15 @@ final class WindowServerService: Sendable {
                     outputNames: KeyboardLayoutSelection.argumentNames
                 ) { _ in
                     await current.keyboard.arguments
+                },
+                .init(
+                    name: KeyboardLayoutSelection.selectKeyboardLayout,
+                    inputSignature: DBusSignature(rawValue: "u")!,
+                    inputNames: ["layout"]
+                ) { call in
+                    guard case let .uint32(index)? = call.arguments.first else { return [] }
+                    perform(.selectKeyboardLayout(Int(index)))
+                    return []
                 },
             ],
             signals: [
