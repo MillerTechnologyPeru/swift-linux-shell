@@ -238,6 +238,15 @@ static struct ctl_window *window_with_id(CTLClient *client, uint32_t id) {
     return NULL;
 }
 
+void *ctl_client_display(CTLClient *client) {
+    return client->display;
+}
+
+void *ctl_client_window_handle(CTLClient *client, uint32_t id) {
+    struct ctl_window *window = window_with_id(client, id);
+    return window ? window->handle : NULL;
+}
+
 void ctl_client_activate(CTLClient *client, uint32_t id) {
     struct ctl_window *window = window_with_id(client, id);
     if (!window || !client->seat) {
@@ -294,6 +303,8 @@ void ctl_client_disconnect(CTLClient *client) {
 
 CTLClient *ctl_client_connect(CTLCallbacks callbacks) { return NULL; }
 bool ctl_client_poll(CTLClient *client) { return false; }
+void *ctl_client_display(CTLClient *client) { return NULL; }
+void *ctl_client_window_handle(CTLClient *client, uint32_t id) { return NULL; }
 void ctl_client_activate(CTLClient *client, uint32_t id) {}
 void ctl_client_minimize(CTLClient *client, uint32_t id) {}
 void ctl_client_close(CTLClient *client, uint32_t id) {}
