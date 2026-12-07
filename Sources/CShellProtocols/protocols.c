@@ -9,6 +9,7 @@
 #if defined(__linux__)
 #include "protocol/appmenu-protocol.c"
 #include "protocol/cacao-dock-unstable-v1-protocol.c"
+#include "protocol/cacao-status-item-unstable-v1-protocol.c"
 // The dock protocol names windows by their window list handles, and
 // libwlroots keeps its definition of that interface to itself.
 #include "protocol/wlr-foreign-toplevel-management-unstable-v1-protocol.c"
