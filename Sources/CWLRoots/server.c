@@ -218,7 +218,20 @@ static void keyboard_key(struct wl_listener *listener, void *data) {
     struct cwl_keyboard *keyboard = wl_container_of(listener, keyboard, key);
     struct wlr_keyboard_key_event *event = data;
     CWLServer *server = keyboard->server;
+    // The key that turns the screens back on does only that: nobody saw
+    // where it would have been typed.
+    bool wakes = event->state == WL_KEYBOARD_KEY_STATE_PRESSED && !cwl_server_screens_are_on(server);
     cwl_idle_activity(server);
+    if (wakes) {
+        server->wake_key_held = true;
+        server->wake_key = event->keycode;
+        return;
+    }
+    if (server->wake_key_held && event->keycode == server->wake_key &&
+        event->state == WL_KEYBOARD_KEY_STATE_RELEASED) {
+        server->wake_key_held = false;
+        return;
+    }
     if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED && handle_key(server, keyboard->wlr_keyboard, event->keycode)) {
         return;
     }
