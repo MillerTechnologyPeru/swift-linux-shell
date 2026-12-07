@@ -96,6 +96,9 @@ struct Shortcut: Equatable {
             && hasSuper == isSuper && hasShift == shift && hasControl == control && hasAlt == alt
     }
 
+    /// XKB's space.
+    static let space: UInt32 = 0x20
+
     /// XKB's Escape.
     static let escape: UInt32 = 0xff1b
 
