@@ -10,7 +10,8 @@
 //
 //  Only the lock screen unlocks. If it goes away without doing so, as when
 //  it crashes, the session stays locked and black until another lock
-//  screen takes over and unlocks.
+//  screen takes over and unlocks, and Swift is told a second later, to
+//  have one started.
 //
 
 #include "CWLRoots.h"
@@ -217,6 +218,14 @@ static void lock_unlock(struct wl_listener *listener, void *data) {
     wlr_log(WLR_INFO, "The session is unlocked");
 }
 
+static int lock_gone(void *data) {
+    CWLServer *server = data;
+    if (server->locked && !server->lock && server->callbacks.lock_screen_gone) {
+        server->callbacks.lock_screen_gone(server->callbacks.context);
+    }
+    return 0;
+}
+
 static void lock_destroy(struct wl_listener *listener, void *data) {
     // The lock screen went away without unlocking: the session stays
     // locked, and black, until another one unlocks it.
@@ -225,6 +234,14 @@ static void lock_destroy(struct wl_listener *listener, void *data) {
     wlr_seat_keyboard_notify_clear_focus(server->seat);
     wlr_seat_pointer_clear_focus(server->seat);
     wlr_log(WLR_ERROR, "The lock screen went away; the session stays locked");
+    // Another is asked for, a little later so one that can't stay up
+    // isn't started over and over without a pause.
+    if (!server->lock_gone_timer) {
+        server->lock_gone_timer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), lock_gone, server);
+    }
+    if (server->lock_gone_timer) {
+        wl_event_source_timer_update(server->lock_gone_timer, 1000);
+    }
 }
 
 static void new_lock(struct wl_listener *listener, void *data) {
@@ -285,6 +302,10 @@ void cwl_lock_finish(CWLServer *server) {
     }
     server->lock_ready = false;
     wl_list_remove(&server->new_lock.link);
+    if (server->lock_gone_timer) {
+        wl_event_source_remove(server->lock_gone_timer);
+        server->lock_gone_timer = NULL;
+    }
     if (server->lock) {
         forget_lock(server);
     }
