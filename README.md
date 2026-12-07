@@ -19,6 +19,7 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CShellProtocols` | C target | Code generated from protocol XML by `Scripts/generate-protocols.sh` |
 | `CToplevelList` | C target | The dock's client of the compositor's window list (wlr-foreign-toplevel-management) |
 | `CDockClient` | C target | The dock's client of the private dock protocol: minimize targets and Exposé |
+| `CVolume` | C target | The menu bar's client of the sound server, over PulseAudio's protocol |
 
 - `Protocols/` holds the private dock protocol, and the third-party protocol XML the generated code comes from.
 - `Data/` holds the portal registration, the D-Bus service files, the session script and its entries, and the sway config for the fallback session.
@@ -28,13 +29,13 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 On Debian 13:
 
 ```sh
-sudo apt install libwlroots-0.18-dev libwayland-dev libxkbcommon-dev
+sudo apt install libwlroots-0.18-dev libwayland-dev libxkbcommon-dev libpulse-dev
 swift build
 ```
 
-SDL3 is needed for the menu bar and dock, as for Cacao. One wlroots release is pinned: 0.18.
+SDL3 is needed for the menu bar and dock, as for Cacao. The menu bar's volume needs PulseAudio's client library, and a sound server that speaks its protocol, such as PipeWire with pipewire-pulse. One wlroots release is pinned: 0.18.
 
-The Cacao session runs on `CacaoWindowServer` (`cacao-session`). Sway, the stand-in compositor from before it, stays as a fallback session, Cacao (sway), which runs `cacao-session --sway` with `Data/sway/config`. In the Cacao session, Control-Alt-F1 to F12 switch VTs. The session's shortcuts are the Mac's, with Super as Command: Super-Shift-Q asks to log out, Super-Alt-Shift-Q logs out without asking, and Super-Alt-Escape opens Force Quit. Control-Space types in the next keyboard layout when the settings have more than one. The menu bar's system menu has the same actions, and Sleep, Restart and Shut Down.
+The Cacao session runs on `CacaoWindowServer` (`cacao-session`). Sway, the stand-in compositor from before it, stays as a fallback session, Cacao (sway), which runs `cacao-session --sway` with `Data/sway/config`. In the Cacao session, Control-Alt-F1 to F12 switch VTs. The session's shortcuts are the Mac's, with Super as Command: Super-Shift-Q asks to log out, Super-Alt-Shift-Q logs out without asking, and Super-Alt-Escape opens Force Quit. Control-Space types in the next keyboard layout when the settings have more than one. The keyboard's volume keys change the volume. The menu bar's system menu has the same actions, and Sleep, Restart and Shut Down.
 
 The compositor can also be run nested in another Wayland or X11 session:
 
