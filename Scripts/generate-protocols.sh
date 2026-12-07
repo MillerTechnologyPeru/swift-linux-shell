@@ -44,7 +44,8 @@ mkdir -p "$DOCK"
 "$SCANNER" private-code "$ROOT/Protocols/ThirdParty/wlr-foreign-toplevel-management-unstable-v1.xml" "$OUT/protocol/wlr-foreign-toplevel-management-unstable-v1-protocol.c"
 
 # Interface code, and both headers.
-for xml in "$ROOT/Protocols/ThirdParty/appmenu.xml" "$ROOT/Protocols/cacao-dock-unstable-v1.xml"; do
+for xml in "$ROOT/Protocols/ThirdParty/appmenu.xml" "$ROOT/Protocols/cacao-dock-unstable-v1.xml" \
+    "$ROOT/Protocols/cacao-status-item-unstable-v1.xml"; do
     name=$(basename "$xml" .xml)
     "$SCANNER" server-header "$xml" "$OUT/include/$name-server-protocol.h"
     "$SCANNER" client-header "$xml" "$OUT/include/$name-client-protocol.h"
