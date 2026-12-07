@@ -108,11 +108,21 @@ public struct WindowServerSettings: Equatable, Sendable {
         KeymapNames(layouts: keyboardLayouts ?? [], options: keyboardOptions ?? [])
     }
 
-    /// Seconds without input until the screen locks, with the settings'
-    /// defaults for what hasn't been read; 0 for never.
+    /// Seconds without input until the screens turn off, with the
+    /// settings' default until it's read; 0 for never.
+    public var screenOffDelay: UInt32 {
+        idleDelay ?? AppearanceSettings().idleDelay
+    }
+
+    /// Whether the screen locks when the screens turn off, with the
+    /// settings' default until it's read.
+    public var locksWithScreenOff: Bool {
+        locksWhenIdle ?? AppearanceSettings().locksWhenIdle
+    }
+
+    /// Seconds without input until the screen locks; 0 for never.
     public var lockDelay: UInt32 {
-        let defaults = AppearanceSettings()
-        return (locksWhenIdle ?? defaults.locksWhenIdle) ? (idleDelay ?? defaults.idleDelay) : 0
+        locksWithScreenOff ? screenOffDelay : 0
     }
 
     /// How held keys repeat, with the settings' defaults for what hasn't
