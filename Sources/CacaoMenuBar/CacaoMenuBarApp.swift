@@ -298,8 +298,13 @@ struct StatusArea: View {
 
     @ObservedObject var statusItems = StatusItems.shared
 
+    @ObservedObject var menuBarItems = MenuBarItems.shared
+
     var body: some View {
         HStack(spacing: 14) {
+            ForEach(menuBarItems.items) { item in
+                MenuBarItemButton(item: item)
+            }
             ForEach(statusItems.items) { item in
                 StatusItemButton(item: item)
             }
@@ -329,6 +334,69 @@ struct Clock: View {
         formatter.setLocalizedDateFormatFromTemplate("EEE MMM d h:mm a")
         return formatter
     }()
+}
+
+/// An app's status item, shown through the desktop's own interface: the
+/// app's own drawing of it, as wide as it is, and its title. A click opens
+/// its menu, if that's what a click on it does, and otherwise is the app's
+/// to answer, with a window under the item or anything else; the app may
+/// also ask for the menu to open.
+struct MenuBarItemButton: View {
+
+    let item: MenuBarItems.Item
+
+    @ObservedObject var menuBarItems = MenuBarItems.shared
+
+    /// Where the item is in the bar's window.
+    @State private var frame = CGRect.zero
+
+    var body: some View {
+        Button {
+            menuBarItems.click(item, button: .primary, frame: frame)
+        } label: {
+            label
+        }
+        .buttonStyle(.plain)
+        .onSecondaryClick {
+            menuBarItems.click(item, button: .secondary, frame: frame)
+        }
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .global)
+        } action: { frame in
+            self.frame = frame
+        }
+        .menu(isPresented: isMenuOpen) {
+            if let menu = menuBarItems.menus[item.id] {
+                MenuItems(menu: menu, source: menuBarItems.source(for: item))
+            }
+        }
+        .help(item.entry.item.toolTip)
+    }
+
+    private var isMenuOpen: Binding<Bool> {
+        Binding {
+            menuBarItems.openMenu == item.id
+        } set: { isOpen in
+            if isOpen {
+                menuBarItems.openMenu = item.id
+            } else if menuBarItems.openMenu == item.id {
+                menuBarItems.openMenu = nil
+            }
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: 4) {
+            if let data = item.image, let image = item.entry.item.image {
+                Image(pngData: data, scale: image.scale)
+                    .renderingMode(image.isTemplate ? .template : .original)
+            }
+            if !item.entry.item.title.isEmpty {
+                Text(item.entry.item.title)
+                    .lineLimit(1)
+            }
+        }
+    }
 }
 
 /// Another app's status item. Until Cacao can look up icon theme names, it
