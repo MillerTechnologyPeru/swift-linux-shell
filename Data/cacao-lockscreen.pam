@@ -1,0 +1,2 @@
+# The Cacao lock screen asks who someone is as logging in at a console does.
+auth include login
