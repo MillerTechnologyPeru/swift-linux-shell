@@ -277,7 +277,7 @@ struct StatusArea: View {
             .menuStyle(.borderlessButton)
             KeyboardStatus()
             NetworkStatus()
-            Image(systemName: "speaker.wave.2")
+            VolumeStatus()
             BatteryStatus()
             Clock()
         }
