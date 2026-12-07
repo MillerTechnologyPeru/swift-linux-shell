@@ -91,6 +91,14 @@ final class WindowServer {
                 Unmanaged<WindowServer>.fromOpaque(context).takeUnretainedValue().usableAreaChanged(area)
             }
         }
+        callbacks.screens_changed = { context, arranged in
+            guard let context else { return }
+            nonisolated(unsafe) let unsafeContext = context
+            MainActor.assumeIsolated {
+                let context = unsafeContext
+                Unmanaged<WindowServer>.fromOpaque(context).takeUnretainedValue().screensChanged(arranged: arranged)
+            }
+        }
         callbacks.key_shortcut = { context, modifiers, keysym in
             guard let context else { return false }
             nonisolated(unsafe) let unsafeContext = context
@@ -640,6 +648,44 @@ final class WindowServer {
         usableArea = area
         log("Usable area: \(area.width)×\(area.height) at \(area.x),\(area.y)")
         policy.usableAreaChanged(area, server: self)
+    }
+
+    // MARK: Screens
+
+    /// The screens as they're arranged, in the order they were found.
+    var screens: [ScreenPlacement] {
+        guard let server else { return [] }
+        return (0 ..< cwl_server_screen_count(server)).compactMap { index in
+            let screen = cwl_server_screen_at(server, index)
+            guard let name = screen.name else { return nil }
+            return ScreenPlacement(name: String(cString: name), x: Int(screen.box.x), y: Int(screen.box.y), scale: Double(screen.scale))
+        }
+    }
+
+    /// An app arranged the screens, which is kept for the next time these
+    /// screens are the ones there are. Or a screen came or went, and what
+    /// was kept for the ones there are now is put back.
+    private func screensChanged(arranged: Bool) {
+        let screens = screens
+        guard !screens.isEmpty else { return }
+        if arranged {
+            var arrangements = ScreenArrangements.load() ?? ScreenArrangements()
+            guard arrangements.placements(for: screens.map(\.name)) != screens else { return }
+            arrangements.keep(screens)
+            log("Screens arranged: " + screens.map(\.description).joined(separator: ", "))
+            do {
+                try arrangements.save()
+            } catch {
+                log("Could not save the screens' arrangement: \(error)")
+            }
+        } else if let kept = ScreenArrangements.load()?.placements(for: screens.map(\.name)), kept != screens, let server {
+            cwl_server_begin_arranging_screens(server)
+            for screen in kept {
+                _ = cwl_server_place_screen(server, screen.name, Int32(screen.x), Int32(screen.y), Float(screen.scale))
+            }
+            cwl_server_end_arranging_screens(server)
+            log("Screens put back: " + kept.map(\.description).joined(separator: ", "))
+        }
     }
 
     private func exposeRequested(_ mode: DockProtocol.ExposeMode, appID: String?) {
