@@ -42,6 +42,12 @@ public struct KeyboardLayout: Codable, Equatable, Hashable, Sendable {
         sources.compactMap { $0.first == "xkb" ? KeyboardLayout(sourceID: $0.second) : nil }
     }
 
+    /// The layouts of a list a keymap can have: those with names XKB could
+    /// have, and no more than its four.
+    public static func usable(_ layouts: [KeyboardLayout]) -> [KeyboardLayout] {
+        Array(layouts.filter(\.isValid).prefix(4))
+    }
+
     /// Whether a string has only what XKB's names are made of.
     static func isName(_ name: String) -> Bool {
         name.utf8.allSatisfy { byte in
@@ -79,9 +85,10 @@ public struct KeymapNames: Equatable, Hashable, Sendable {
 
     /// The names for the settings' layouts and options. Without layouts
     /// the session's are kept, and without options the session's are.
-    /// Layouts and options XKB couldn't have are left out.
+    /// Layouts and options XKB couldn't have are left out, and layouts
+    /// past XKB's four.
     public init(layouts: [KeyboardLayout], options: [String]) {
-        let layouts = layouts.filter(\.isValid)
+        let layouts = KeyboardLayout.usable(layouts)
         if !layouts.isEmpty {
             layout = layouts.map(\.layout).joined(separator: ",")
             variant = layouts.map(\.variant).joined(separator: ",")
