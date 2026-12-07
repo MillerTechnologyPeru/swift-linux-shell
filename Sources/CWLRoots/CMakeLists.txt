@@ -21,6 +21,7 @@ add_library(CWLRoots STATIC
   shadow.c
   snapshot.c
   spaces.c
+  status_item.c
   text_input.c
   titlebar.c
   toplevel.c
