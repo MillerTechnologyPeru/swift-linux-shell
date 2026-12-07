@@ -12,6 +12,7 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CacaoMenuBar` | Executable | The menu bar, and the status bar in tablet and phone modes |
 | `CacaoDock` | Executable | The dock, the app grid and launcher entries |
 | `CacaoSettings` | Executable | The settings daemon and portal backend |
+| `CacaoLockScreen` | Executable | The lock screen: it locks the session, and unlocks it for the user's password |
 | `CacaoShellKit` | Library | Form factor, desktop entries, D-Bus names and settings, and the Swift side of the dock protocol |
 | `CacaoDrawing` | Library | The desktop's own drawings: SVG paths read into shapes, drawn to pixels, and written as Xcursor files. It needs only Foundation |
 | `CacaoCursorTheme` | Executable | A build tool that makes the Cacao cursor theme from `Data/cursors` |
@@ -20,22 +21,23 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CToplevelList` | C target | The dock's client of the compositor's window list (wlr-foreign-toplevel-management) |
 | `CDockClient` | C target | The dock's client of the private dock protocol: minimize targets, Exposé and pictures of windows |
 | `CVolume` | C target | The menu bar's client of the sound server, over PulseAudio's protocol |
+| `CPAM` | C target | The lock screen's check of a password, through PAM |
 
 - `Protocols/` holds the private dock protocol, and the third-party protocol XML the generated code comes from.
-- `Data/` holds the portal registration, the D-Bus service files, the session script and its entries, and the sway config for the fallback session.
+- `Data/` holds the portal registration, the D-Bus service files, the session script and its entries, the lock screen's PAM service, and the sway config for the fallback session.
 
 ## Building
 
 On Debian 13:
 
 ```sh
-sudo apt install libwlroots-0.18-dev libwayland-dev libxkbcommon-dev libpulse-dev
+sudo apt install libwlroots-0.18-dev libwayland-dev libxkbcommon-dev libpulse-dev libpam0g-dev
 swift build
 ```
 
 SDL3 is needed for the menu bar and dock, as for Cacao. The menu bar's volume needs PulseAudio's client library, and a sound server that speaks its protocol, such as PipeWire with pipewire-pulse. X11 apps need wlroots built with XWayland, as Debian's is, and `Xwayland` installed; without them the compositor runs Wayland apps only. One wlroots release is pinned: 0.18.
 
-The Cacao session runs on `CacaoWindowServer` (`cacao-session`). Sway, the stand-in compositor from before it, stays as a fallback session, Cacao (sway), which runs `cacao-session --sway` with `Data/sway/config`. In the Cacao session, Control-Alt-F1 to F12 switch VTs. The session's shortcuts are the Mac's, with Super as Command: Super-Shift-Q asks to log out, Super-Alt-Shift-Q logs out without asking, and Super-Alt-Escape opens Force Quit. Control-Space types in the next keyboard layout when the settings have more than one. The keyboard's volume keys change the volume. The menu bar's system menu has the same actions, and Sleep, Restart and Shut Down.
+The Cacao session runs on `CacaoWindowServer` (`cacao-session`). Sway, the stand-in compositor from before it, stays as a fallback session, Cacao (sway), which runs `cacao-session --sway` with `Data/sway/config`. In the Cacao session, Control-Alt-F1 to F12 switch VTs. The session's shortcuts are the Mac's, with Super as Command: Super-Shift-Q asks to log out, Super-Alt-Shift-Q logs out without asking, Control-Super-Q locks the screen, and Super-Alt-Escape opens Force Quit. Control-Space types in the next keyboard layout when the settings have more than one. The keyboard's volume keys change the volume. The menu bar's system menu has the same actions, and Sleep, Restart and Shut Down.
 
 The compositor can also be run nested in another Wayland or X11 session:
 
