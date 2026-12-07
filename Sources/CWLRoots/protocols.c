@@ -154,7 +154,11 @@ bool cwl_protocols_init(CWLServer *server) {
     wlr_viewporter_create(display);
     wlr_fractional_scale_manager_v1_create(display, 1);
     wlr_single_pixel_buffer_manager_v1_create(display);
+#if CWL_WLR_AT_LEAST(0, 19)
+    wlr_presentation_create(display, server->backend, 2);
+#else
     wlr_presentation_create(display, server->backend);
+#endif
     wlr_xdg_output_manager_v1_create(display, server->output_layout);
     wlr_screencopy_manager_v1_create(display);
     wlr_export_dmabuf_manager_v1_create(display);
