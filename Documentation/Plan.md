@@ -69,7 +69,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 ### Compositor
 
 - Built on the wlroots scene API through a thin C shim, with window policy (focus, stacking, placement) in Swift.
-- Speaks xdg-shell, layer-shell, xdg-decoration, the KDE appmenu protocol, a window list for the dock, xdg-activation, text-input, primary selection, fractional scale and cursor-shape. XWayland comes later.
+- Speaks xdg-shell, layer-shell, xdg-decoration, the KDE appmenu protocol, a window list for the dock, xdg-activation, text-input, primary selection, fractional scale and cursor-shape. X11 apps run through XWayland.
 - Draws title bars in the system style for apps that ask for server-side decorations. That covers Perry's Mac apps, Qt apps and SDL games.
 - Carries one private protocol for the dock: minimize target, window previews and the Exposé trigger.
 - Shadows, rounded corners and blur behind the dock and menu bar sit behind a switch. SceneFX is the candidate, since it replaces the scene API in place.
@@ -84,7 +84,8 @@ State on 2026-12-01:
 - **Dock protocol.** The compositor's end is written. Window previews always fail.
 - **Keyboard.** The compositor follows the settings service's keyboard layouts, XKB options and key repeat as they change, and starts with the session's (`XKB_DEFAULT_LAYOUT` and the like). Layouts that make no keymap leave the one there was. With more than one layout, Control-Space types in the next, and the menu bar shows the one typed in with a menu of them, which the compositor serves on its session interface. A layout changed by an XKB option's keys is followed too.
 - **Screens.** A new window opens on the screen the pointer is on. A window maximizes into the area left for windows on its own screen, goes full screen on its own screen, and is kept inside that screen's area when the area changes; its screen is the one its middle is on, or the nearest when that screen has gone. A menu is kept on the screen it opens on. The menu bar and the dock are on the first screen only, and Exposé and the slide between spaces are laid out for the first screen. Screens are side by side in the order they're found, with no way to arrange them yet.
-- **Left.** text-input, window previews, a menu bar on each screen and arranging screens, and XWayland. Shortcuts are matched by the letter the layout types, so a layout without Latin letters loses those with letters. The compositor has no tests.
+- **X11 apps.** wlroots runs an X server for them, started when the first one connects, and the session's `DISPLAY` names it. A window an X11 app leaves to its window manager is a window like any other: placed, moved, resized, maximized, minimized and closed the same way, in the dock and the menu bar under its class, with the title bar the compositor draws unless the app says it draws its own, as GTK apps do. Menus, tooltips and other windows that place themselves are shown where they ask, above the windows. Where wlroots was built without XWayland, or there's no `Xwayland` to run, there are simply no X11 apps. Not done: a title bar for a dialog is the same as any window's, a GTK window's invisible border for its shadow counts as part of its size, the clipboard is wlroots' own bridge and untested, and the distro image doesn't have `Xwayland` yet.
+- **Left.** text-input, window previews, and a menu bar on each screen and arranging screens. Shortcuts are matched by the letter the layout types, so a layout without Latin letters loses those with letters. The compositor has no tests.
 
 ### Menu bar
 
