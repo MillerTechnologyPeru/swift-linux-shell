@@ -120,14 +120,20 @@ import Testing
         var settings = WindowServerSettings()
         // Unread, the settings' defaults: five minutes.
         #expect(settings.lockDelay == 300)
+        #expect(settings.screenOffDelay == 300)
+        #expect(settings.locksWithScreenOff)
         #expect(settings.take(.uint32(60), namespace: "org.gnome.desktop.session", key: "idle-delay") == .idle)
         #expect(settings.lockDelay == 60)
         #expect(settings.take(.bool(false), namespace: "org.gnome.desktop.screensaver", key: "lock-enabled") == .idle)
         #expect(settings.lockDelay == 0)
+        // The screens still turn off.
+        #expect(settings.screenOffDelay == 60)
+        #expect(!settings.locksWithScreenOff)
         // Never idle is never locked.
         #expect(settings.take(.bool(true), namespace: "org.gnome.desktop.screensaver", key: "lock-enabled") == .idle)
         #expect(settings.take(.uint32(0), namespace: "org.gnome.desktop.session", key: "idle-delay") == .idle)
         #expect(settings.lockDelay == 0)
+        #expect(settings.screenOffDelay == 0)
     }
 
     @Test func leavesOtherKeysAndTypes() {
