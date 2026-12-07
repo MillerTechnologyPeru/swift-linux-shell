@@ -9,7 +9,7 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | Target | Kind | Contents |
 | --- | --- | --- |
 | `CacaoWindowServer` | Executable | The compositor: window policy in Swift over wlroots (Linux only) |
-| `CacaoMenuBar` | Executable | The menu bar, and the status bar in tablet and phone modes |
+| `CacaoMenuBar` | Executable | The menu bar, with apps' notifications and polkit's password dialog, and the status bar in tablet and phone modes |
 | `CacaoDock` | Executable | The dock, the app grid and launcher entries |
 | `CacaoSettings` | Executable | The settings daemon and portal backend |
 | `CacaoLockScreen` | Executable | The lock screen: it locks the session, and unlocks it for the user's password |
