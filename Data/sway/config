@@ -21,7 +21,7 @@ bindsym $mod+Shift+c reload
 
 # xdg-desktop-portal and D-Bus activated services need the session's
 # Wayland display and desktop name.
-exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE SDL_VIDEO_DRIVER
 
 # The shell
 exec CacaoSettings
