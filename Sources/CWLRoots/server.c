@@ -591,6 +591,13 @@ static void cursor_button(struct wl_listener *listener, void *data) {
             return;
         }
     }
+    // A press anywhere but in a status item's window closes it, as a press
+    // outside a menu closes the menu.
+    if (!wl_list_empty(&server->status_windows)) {
+        double px, py;
+        struct wlr_surface *pressed = surface_at(server, server->cursor->x, server->cursor->y, &px, &py);
+        cwl_status_windows_dismiss(server, pressed ? cwl_toplevel_from_surface(server, pressed) : NULL);
+    }
     // Just outside a window with the compositor's title bar, the press
     // resizes it, as the window would from its own edges.
     uint32_t border_edges;
@@ -738,6 +745,7 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     wl_list_init(&server->toplevels);
     wl_list_init(&server->keyboards);
     wl_list_init(&server->appmenus);
+    wl_list_init(&server->status_windows);
     wl_list_init(&server->minimize_targets);
     wl_list_init(&server->previews);
 
@@ -829,8 +837,8 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     server->request_set_selection.notify = seat_request_set_selection;
     wl_signal_add(&server->seat->events.request_set_selection, &server->request_set_selection);
 
-    if (!cwl_appmenu_init(server) || !cwl_dock_init(server)) {
-        wlr_log(WLR_ERROR, "Could not create the appmenu and dock globals");
+    if (!cwl_appmenu_init(server) || !cwl_dock_init(server) || !cwl_status_item_init(server)) {
+        wlr_log(WLR_ERROR, "Could not create the appmenu, dock and status item globals");
         goto fail;
     }
     if (!cwl_protocols_init(server)) {
