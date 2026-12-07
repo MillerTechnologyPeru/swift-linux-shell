@@ -12,6 +12,7 @@ add_library(CWLRoots STATIC
   capture.c
   dock.c
   expose.c
+  idle.c
   layer.c
   lock.c
   protocols.c
