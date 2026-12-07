@@ -22,6 +22,10 @@ protocol WindowPolicy: AnyObject {
     /// The user pressed a pointer button over a window.
     func windowClicked(_ window: Window, server: WindowServer)
 
+    /// A window became a status item's, or stopped being one, or its item
+    /// moved. See `Window.statusItemAnchor`.
+    func windowStatusItemChanged(_ window: Window, server: WindowServer)
+
     /// The menu bar or dock reserved a different area.
     func usableAreaChanged(_ area: CWLBox, server: WindowServer)
 
