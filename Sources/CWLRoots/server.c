@@ -16,6 +16,7 @@
 #include <unistd.h>
 #include <linux/input-event-codes.h>
 #include <wlr/version.h>
+#include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/xcursor.h>
 #include "server.h"
@@ -125,8 +126,37 @@ void cwl_server_update_usable_area(CWLServer *server) {
 
 // MARK: Keyboards
 
+/// Has every keyboard type in the server's layout, keeping the modifiers
+/// each has held.
+static void keyboards_use_layout(CWLServer *server) {
+    struct cwl_keyboard *keyboard;
+    wl_list_for_each(keyboard, &server->keyboards, link) {
+        struct wlr_keyboard_modifiers *modifiers = &keyboard->wlr_keyboard->modifiers;
+        if (modifiers->group != server->keyboard_layout) {
+            wlr_keyboard_notify_modifiers(keyboard->wlr_keyboard, modifiers->depressed, modifiers->latched,
+                                          modifiers->locked, server->keyboard_layout);
+        }
+    }
+}
+
+void cwl_server_set_keyboard_layout(CWLServer *server, uint32_t index) {
+    server->keyboard_layout = index;
+    keyboards_use_layout(server);
+}
+
 static void keyboard_modifiers(struct wl_listener *listener, void *data) {
     struct cwl_keyboard *keyboard = wl_container_of(listener, keyboard, modifiers);
+    // A keyboard that changed layout itself, as an XKB option's keys do,
+    // changes it for the others, and the shell hears.
+    CWLServer *server = keyboard->server;
+    uint32_t layout = keyboard->wlr_keyboard->modifiers.group;
+    if (layout != server->keyboard_layout) {
+        server->keyboard_layout = layout;
+        keyboards_use_layout(server);
+        if (server->callbacks.keyboard_layout_changed) {
+            server->callbacks.keyboard_layout_changed(server->callbacks.context, layout);
+        }
+    }
     wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
     wlr_seat_keyboard_notify_modifiers(keyboard->server->seat, &keyboard->wlr_keyboard->modifiers);
 }
@@ -207,6 +237,8 @@ bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *va
         xkb_keymap_unref(server->keymap);
     }
     server->keymap = keymap;
+    // A new keymap starts at its first layout.
+    server->keyboard_layout = 0;
     // The seat tells apps of its keyboard's new keymap.
     struct cwl_keyboard *keyboard;
     wl_list_for_each(keyboard, &server->keyboards, link) {
@@ -239,6 +271,9 @@ static void server_new_keyboard(CWLServer *server, struct wlr_input_device *devi
         }
     }
     wlr_keyboard_set_repeat_info(wlr_keyboard, server->key_repeat_rate, server->key_repeat_delay);
+    if (server->keyboard_layout != 0) {
+        wlr_keyboard_notify_modifiers(wlr_keyboard, 0, 0, 0, server->keyboard_layout);
+    }
 
     struct cwl_keyboard *keyboard = calloc(1, sizeof(*keyboard));
     keyboard->server = server;
@@ -797,6 +832,9 @@ void cwl_server_destroy(CWLServer *server) {
     if (server->wake_source) {
         wl_event_source_remove(server->wake_source);
     }
+    if (server->keyboard_return) {
+        wl_event_source_remove(server->keyboard_return);
+    }
     if (server->shadow_image) {
         wlr_buffer_drop(server->shadow_image);
     }
@@ -877,6 +915,7 @@ void cwl_server_clear_focus(CWLServer *server) {}
 void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t size) {}
 bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *variant, const char *options) { return false; }
 void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay) {}
+void cwl_server_set_keyboard_layout(CWLServer *server, uint32_t index) {}
 void cwl_toplevel_begin_move(CWLToplevel *toplevel) {}
 void cwl_toplevel_begin_resize(CWLToplevel *toplevel, CWLEdges edges) {}
 
