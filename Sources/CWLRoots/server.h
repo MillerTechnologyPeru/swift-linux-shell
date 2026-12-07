@@ -139,6 +139,8 @@ struct CWLServer {
     struct wlr_layer_surface_v1 *exclusive_layer;
 
     CWLBox usable_area;
+    /// Every output's usable area as Swift was last told of them, hashed.
+    uint32_t usable_areas_hash;
     const char *socket;
 
     struct wl_listener new_output;
