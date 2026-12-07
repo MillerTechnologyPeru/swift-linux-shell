@@ -48,6 +48,13 @@ final class KeptLaunchers: ObservableObject {
         changed()
     }
 
+    /// Moves a launcher to the place another has.
+    func move(_ entry: DesktopEntry, toPlaceOf other: DesktopEntry) {
+        guard entry.id != other.id else { return }
+        launchers.move(entry.id, toPlaceOf: other.id)
+        changed()
+    }
+
     private func changed() {
         entries = launchers.entries(among: Launchers.installed)
         do {
