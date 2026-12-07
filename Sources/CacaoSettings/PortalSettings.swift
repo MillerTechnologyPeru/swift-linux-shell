@@ -180,6 +180,10 @@ struct PortalSettings {
             settings.keyRepeatDelay = milliseconds
         case ("org.gnome.desktop.peripherals.keyboard", "repeat-interval", let .uint32(milliseconds)):
             settings.keyRepeatInterval = milliseconds
+        case ("org.gnome.desktop.session", "idle-delay", let .uint32(seconds)):
+            settings.idleDelay = seconds
+        case ("org.gnome.desktop.screensaver", "lock-enabled", let .boolean(on)):
+            settings.locksWhenIdle = on
         case (AppearanceSettings.cacaoNamespace, "effects", let .boolean(on)),
              ("org.gnome.desktop.interface", "enable-animations", let .boolean(on)):
             settings.effects = on
