@@ -42,6 +42,10 @@ public enum WindowServerActions {
         /// The Force Quit window, for Option-Command-Escape.
         case forceQuit = "force-quit"
 
+        /// The lock screen, for Control-Command-Q. The menu bar starts
+        /// it, as its own system menu does.
+        case lockScreen = "lock-screen"
+
         /// The keyboard's volume keys: louder, quieter, and mute or sound
         /// again. The menu bar changes the volume, having the sound
         /// server's connection.
