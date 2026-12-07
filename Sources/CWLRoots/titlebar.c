@@ -107,6 +107,11 @@ bool cwl_toplevel_wants_title_bar(CWLToplevel *toplevel) {
             toplevel->xwayland_surface->decorations == WLR_XWAYLAND_SURFACE_DECORATIONS_ALL;
     }
 #endif
+    // A status item's window hangs from the menu bar, with no bar of its own.
+    struct wlr_surface *surface = cwl_toplevel_surface(toplevel);
+    if (surface && cwl_status_window_for_surface(toplevel->server, surface)) {
+        return false;
+    }
     struct cwl_decoration *decoration = toplevel->decoration;
     return decoration && decoration->decoration->scheduled_mode == WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 }
