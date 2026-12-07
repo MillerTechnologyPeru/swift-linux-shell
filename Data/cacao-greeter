@@ -1,0 +1,34 @@
+#!/bin/sh
+# Runs the login screen as greetd's greeter, in a window server of its own
+# that ends when the login screen does. In greetd's config.toml:
+#
+#   [default_session]
+#   command = "cacao-greeter"
+#   user = "greeter"
+
+export XDG_CURRENT_DESKTOP=Cacao
+export XDG_SESSION_TYPE=wayland
+
+# The desktop's own cursors, where they're installed.
+if [ -z "$XCURSOR_THEME" ]; then
+    for icons in /usr/local/share/icons /usr/share/icons; do
+        if [ -d "$icons/Cacao/cursors" ]; then
+            export XCURSOR_THEME=Cacao
+            if [ "$icons" = /usr/local/share/icons ] && [ -z "$XCURSOR_PATH" ]; then
+                export XCURSOR_PATH="/usr/local/share/icons:/usr/share/icons:/usr/share/pixmaps"
+            fi
+            break
+        fi
+    done
+fi
+
+# The login screen is on the window server's Wayland display. SDL would
+# take the X server the window server also offers, where the window server
+# lacks a protocol SDL likes Wayland to have, and X has no layers to cover
+# the screen with.
+export SDL_VIDEO_DRIVER=wayland,x11
+
+# The window server runs the login screen once its display is up, from a
+# shell whose parent it is: when the login screen exits, logged in or not,
+# the window server is told to end, and greetd goes on.
+exec CacaoWindowServer -s 'CacaoLogin; kill $PPID' "$@"
