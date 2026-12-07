@@ -57,11 +57,13 @@ do {
 if server.hasSeatSession {
     // Services D-Bus starts, such as xdg-desktop-portal, need the session's
     // display and desktop name before anything asks for them, as the title
-    // bars' appearance does next.
+    // bars' appearance does next. The file chooser, which Files draws, also
+    // needs the session's choice of Wayland over the X server.
     let update = Process()
     update.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     update.arguments = ["dbus-update-activation-environment", "--systemd", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"]
         + (server.xDisplay == nil ? [] : ["DISPLAY"])
+        + (ProcessInfo.processInfo.environment["SDL_VIDEO_DRIVER"] == nil ? [] : ["SDL_VIDEO_DRIVER"])
     do {
         try update.run()
         update.waitUntilExit()
