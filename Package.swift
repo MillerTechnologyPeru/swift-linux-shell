@@ -122,6 +122,11 @@ let package = Package(
                     name: "CacaoSDL",
                     package: "Cacao"
                 ),
+                // Apps' dock menus.
+                .product(
+                    name: "CacaoDBusMenu",
+                    package: "Cacao"
+                ),
                 // The compositor's window list, polled from the app's loop.
                 .target(
                     name: "CToplevelList",
