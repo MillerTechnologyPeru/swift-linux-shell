@@ -76,6 +76,13 @@ struct CacaoMenuBarApp: App {
         .defaultSize(width: 440, height: 250)
         .windowLayer(.overlay, edges: [], keyboardInteractivity: .exclusive, namespace: "cacao-dialog")
 
+        // A Wi-Fi network's password, from the network's menu.
+        Window("Wi-Fi Password", id: WiFi.passwordWindowID) {
+            WiFiPasswordDialog()
+        }
+        .defaultSize(width: 440, height: 230)
+        .windowLayer(.overlay, edges: [], keyboardInteractivity: .exclusive, namespace: "cacao-dialog")
+
         Window("About This Computer", id: SystemActions.aboutWindowID) {
             AboutView()
         }
@@ -145,6 +152,13 @@ struct MenuBarView: View {
             authentication.dismissWindow = dismissWindow
             Task {
                 await authentication.start()
+            }
+            // And joins Wi-Fi networks.
+            let wifi = WiFi.shared
+            wifi.openWindow = openWindow
+            wifi.dismissWindow = dismissWindow
+            Task {
+                await wifi.start()
             }
         }
     }
