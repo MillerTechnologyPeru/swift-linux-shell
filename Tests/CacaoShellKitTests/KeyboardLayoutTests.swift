@@ -116,6 +116,20 @@ import Testing
         #expect(settings.keyRepeat == KeyRepeat(rate: 25, delay: 250))
     }
 
+    @Test func locksAfterTheIdleDelayUnlessLockingIsOff() {
+        var settings = WindowServerSettings()
+        // Unread, the settings' defaults: five minutes.
+        #expect(settings.lockDelay == 300)
+        #expect(settings.take(.uint32(60), namespace: "org.gnome.desktop.session", key: "idle-delay") == .idle)
+        #expect(settings.lockDelay == 60)
+        #expect(settings.take(.bool(false), namespace: "org.gnome.desktop.screensaver", key: "lock-enabled") == .idle)
+        #expect(settings.lockDelay == 0)
+        // Never idle is never locked.
+        #expect(settings.take(.bool(true), namespace: "org.gnome.desktop.screensaver", key: "lock-enabled") == .idle)
+        #expect(settings.take(.uint32(0), namespace: "org.gnome.desktop.session", key: "idle-delay") == .idle)
+        #expect(settings.lockDelay == 0)
+    }
+
     @Test func leavesOtherKeysAndTypes() {
         var settings = WindowServerSettings()
         #expect(settings.take(.string("prefer-dark"), namespace: "org.gnome.desktop.interface", key: "color-scheme") == nil)
