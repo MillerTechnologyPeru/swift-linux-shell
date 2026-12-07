@@ -8,7 +8,9 @@ target_link_libraries(CacaoDock PRIVATE
   CacaoShellKit
   CacaoDrawing
   Cacao
-  CacaoSDL)
+  CacaoSDL
+  CacaoDBusMenu
+  DBus)
 
 # The compositor's window list, polled from the app's loop, and minimize
 # targets and Exposé over the dock protocol.
