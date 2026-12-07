@@ -267,6 +267,10 @@ void cwl_server_end_arranging_screens(CWLServer *server);
 /// there's no screen by the name.
 bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale);
 
+/// Whether the session is locked: a lock screen asked, over
+/// ext-session-lock, and hasn't unlocked since.
+bool cwl_server_is_locked(CWLServer *server);
+
 /// The window with keyboard focus, or NULL.
 CWLToplevel *cwl_server_focused_toplevel(CWLServer *server);
 
