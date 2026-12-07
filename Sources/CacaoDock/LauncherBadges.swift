@@ -43,6 +43,7 @@ final class LauncherBadges: ObservableObject {
             let updates = try await launcherEntries.start()
             for await entries in updates {
                 self.entries = entries
+                DockMenus.shared.follow(entries, on: connection)
             }
         } catch {
             print("[CacaoDock] Apps' badges aren't available: \(error)")
