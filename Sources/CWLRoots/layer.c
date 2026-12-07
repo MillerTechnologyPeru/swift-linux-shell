@@ -110,7 +110,43 @@ static void layer_surface_new_popup(struct wl_listener *listener, void *data) {
     // A popup, such as a menu bar's menu, once the layer shell made it the
     // surface's.
     struct cwl_layer_surface *surface = wl_container_of(listener, surface, new_popup);
-    cwl_popup_create(surface->server, data, surface->scene->tree);
+    CWLServer *server = surface->server;
+    cwl_popup_create(server, data, surface->scene->tree);
+    // The menu's keys are its surface's, as when the surface was clicked:
+    // the keyboard may have gone back to a window since, as it does when
+    // one menu closes before the next opens. A menu holds the keyboard for
+    // itself, so the seat is told directly.
+    struct wlr_layer_surface_v1 *layer = surface->layer_surface;
+    if (layer->current.keyboard_interactive != ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE &&
+        !server->exclusive_layer && server->seat->keyboard_state.focused_surface != layer->surface) {
+        struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(server->seat);
+        if (keyboard) {
+            wlr_seat_keyboard_enter(server->seat, layer->surface, keyboard->keycodes, keyboard->num_keycodes,
+                                    &keyboard->modifiers);
+        } else {
+            wlr_seat_keyboard_enter(server->seat, layer->surface, NULL, 0, NULL);
+        }
+    }
+}
+
+static void return_keyboard(void *data) {
+    CWLServer *server = data;
+    server->keyboard_return = NULL;
+    struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
+    struct wlr_layer_surface_v1 *layer = focused ? wlr_layer_surface_v1_try_from_wlr_surface(focused) : NULL;
+    // Not from a surface with another menu open, nor from one that has the
+    // keyboard to itself.
+    if (!layer || server->exclusive_layer || !wl_list_empty(&layer->popups) || !server->focused_toplevel) {
+        return;
+    }
+    cwl_server_keyboard_enter(server, server->focused_toplevel->xdg_toplevel->base->surface);
+}
+
+void cwl_server_return_keyboard_later(CWLServer *server) {
+    // Later, because the menu still holds the keyboard as it goes.
+    if (!server->keyboard_return) {
+        server->keyboard_return = wl_event_loop_add_idle(wl_display_get_event_loop(server->display), return_keyboard, server);
+    }
 }
 
 void cwl_handle_new_layer_surface(struct wl_listener *listener, void *data) {
