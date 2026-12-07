@@ -1,0 +1,145 @@
+//
+//  idle.c
+//  swift-linux-shell
+//
+//  Idleness: how long since anyone pressed a key or moved the pointer.
+//  Apps hear over ext-idle-notify, as swayidle and the like do, and hold
+//  it off over idle-inhibit, as a video player does while it plays. Swift
+//  is told after a while of its own choosing, to lock the screen.
+//
+
+#include "CWLRoots.h"
+
+#if defined(__linux__)
+
+#include <stdlib.h>
+#include <wlr/types/wlr_idle_inhibit_v1.h>
+#include <wlr/types/wlr_idle_notify_v1.h>
+#include <wlr/types/wlr_layer_shell_v1.h>
+#include <wlr/types/wlr_session_lock_v1.h>
+#include "server.h"
+
+/// An app's hold on idleness.
+struct cwl_idle_inhibitor {
+    CWLServer *server;
+    struct wlr_idle_inhibitor_v1 *inhibitor;
+    struct wl_listener destroy;
+};
+
+/// Whether an app holds idleness off: one with a surface that's shown
+/// and asked for it. The shell's own surfaces don't count, in a layer of
+/// the screen or the lock screen's, since they're always there.
+static bool is_inhibited(CWLServer *server) {
+    struct wlr_idle_inhibitor_v1 *inhibitor;
+    wl_list_for_each(inhibitor, &server->idle_inhibit->inhibitors, link) {
+        struct wlr_surface *surface = wlr_surface_get_root_surface(inhibitor->surface);
+        if (!surface->mapped ||
+            wlr_layer_surface_v1_try_from_wlr_surface(surface) ||
+            wlr_session_lock_surface_v1_try_from_wlr_surface(surface)) {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
+/// Starts the wait over, or ends it with no timeout.
+static void rearm(CWLServer *server) {
+    if (server->idle_timer) {
+        wl_event_source_timer_update(server->idle_timer, (int)server->idle_timeout * 1000);
+    }
+}
+
+static int idle_timeout(void *data) {
+    CWLServer *server = data;
+    // An app holding idleness off holds this off too; it's looked at again
+    // when the time has passed once more.
+    bool inhibited = is_inhibited(server);
+    wlr_idle_notifier_v1_set_inhibited(server->idle_notifier, inhibited);
+    if (inhibited) {
+        rearm(server);
+        return 0;
+    }
+    // Told once, until someone is back.
+    if (!server->idle && server->callbacks.idle) {
+        server->idle = true;
+        server->callbacks.idle(server->callbacks.context);
+    }
+    return 0;
+}
+
+void cwl_idle_activity(CWLServer *server) {
+    if (!server->idle_notifier) {
+        return;
+    }
+    wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
+    server->idle = false;
+    rearm(server);
+}
+
+void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds) {
+    server->idle_timeout = seconds;
+    server->idle = false;
+    rearm(server);
+}
+
+// MARK: Inhibitors
+
+static void inhibitor_destroy(struct wl_listener *listener, void *data) {
+    struct cwl_idle_inhibitor *inhibitor = wl_container_of(listener, inhibitor, destroy);
+    CWLServer *server = inhibitor->server;
+    wl_list_remove(&inhibitor->destroy.link);
+    // Out of the list before the others are looked at.
+    wl_list_remove(&inhibitor->inhibitor->link);
+    wl_list_init(&inhibitor->inhibitor->link);
+    free(inhibitor);
+    wlr_idle_notifier_v1_set_inhibited(server->idle_notifier, is_inhibited(server));
+}
+
+static void new_inhibitor(struct wl_listener *listener, void *data) {
+    CWLServer *server = wl_container_of(listener, server, new_idle_inhibitor);
+    struct wlr_idle_inhibitor_v1 *wlr_inhibitor = data;
+    struct cwl_idle_inhibitor *inhibitor = calloc(1, sizeof(*inhibitor));
+    if (!inhibitor) {
+        return;
+    }
+    inhibitor->server = server;
+    inhibitor->inhibitor = wlr_inhibitor;
+    inhibitor->destroy.notify = inhibitor_destroy;
+    wl_signal_add(&wlr_inhibitor->events.destroy, &inhibitor->destroy);
+    // A surface that isn't shown yet, or has no role yet, is looked at
+    // again when the time is up.
+    wlr_idle_notifier_v1_set_inhibited(server->idle_notifier, is_inhibited(server));
+}
+
+// MARK: Starting
+
+bool cwl_idle_init(CWLServer *server) {
+    server->idle_notifier = wlr_idle_notifier_v1_create(server->display);
+    server->idle_inhibit = wlr_idle_inhibit_v1_create(server->display);
+    server->idle_timer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), idle_timeout, server);
+    if (!server->idle_notifier || !server->idle_inhibit || !server->idle_timer) {
+        return false;
+    }
+    server->new_idle_inhibitor.notify = new_inhibitor;
+    wl_signal_add(&server->idle_inhibit->events.new_inhibitor, &server->new_idle_inhibitor);
+    server->idle_ready = true;
+    return true;
+}
+
+void cwl_idle_finish(CWLServer *server) {
+    if (server->idle_timer) {
+        wl_event_source_remove(server->idle_timer);
+        server->idle_timer = NULL;
+    }
+    if (server->idle_ready) {
+        server->idle_ready = false;
+        wl_list_remove(&server->new_idle_inhibitor.link);
+    }
+}
+
+#else
+
+void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds) {}
+
+#endif
