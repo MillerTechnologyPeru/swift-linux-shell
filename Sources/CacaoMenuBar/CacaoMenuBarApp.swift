@@ -399,8 +399,8 @@ struct MenuBarItemButton: View {
     }
 }
 
-/// Another app's status item. Until Cacao can look up icon theme names, it
-/// shows the item's name. A click opens its menu when the item is a menu,
+/// Another app's status item: its icon, where it sends one as pixels, and
+/// otherwise its name, until Cacao can look up icon theme names. A click opens its menu when the item is a menu,
 /// as a Mac app's status item with a menu is, and activates it otherwise;
 /// an item that isn't a menu but has one opens it as a context menu.
 struct StatusItemButton: View {
@@ -437,14 +437,35 @@ struct StatusItemButton: View {
         .help(item.toolTip ?? item.displayName)
     }
 
+    /// The item's icon as pixels: the one for attention while it asks for
+    /// it, if it has one.
+    private var icon: StatusItem.Pixmap? {
+        if item.status == .needsAttention, let attention = item.attentionIconPixmap {
+            return attention
+        }
+        return item.iconPixmap
+    }
+
     private var label: some View {
         HStack(spacing: 4) {
-            if item.status == .needsAttention {
-                Image(systemName: "exclamationmark.circle.fill")
+            if let pixmap = icon {
+                // Drawn as tall as the bar's symbols, whatever its size.
+                Image(
+                    pixels: Data(pixmap.premultipliedRGBA),
+                    width: pixmap.width,
+                    height: pixmap.height,
+                    bytesPerRow: pixmap.width * 4,
+                    scale: CGFloat(pixmap.height) / CGFloat(StatusItem.iconHeight)
+                )
+            } else {
+                if item.status == .needsAttention {
+                    Image(systemName: "exclamationmark.circle.fill")
+                }
+                Text(item.displayName)
+                    .lineLimit(1)
             }
-            Text(item.displayName)
-                .lineLimit(1)
         }
-        .frame(maxWidth: 120)
+        // A name is cut short; an icon is as wide as it is.
+        .frame(maxWidth: icon == nil ? 120 : nil)
     }
 }
