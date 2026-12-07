@@ -81,11 +81,13 @@
 
     <request name="get_preview">
       <description summary="ask for a picture of a window">
-        Creates a preview of one window, named by its ext-foreign-toplevel-list
-        identifier, scaled to fit within the given size.
+        Creates a preview of one window, scaled to fit within the given size
+        and never drawn larger than the window is. The window is named by
+        its zwlr_foreign_toplevel_handle_v1, from the window list on the same
+        connection.
       </description>
       <arg name="id" type="new_id" interface="zcacao_dock_preview_v1"/>
-      <arg name="toplevel_identifier" type="string"/>
+      <arg name="toplevel" type="object" interface="zwlr_foreign_toplevel_handle_v1"/>
       <arg name="max_width" type="int"/>
       <arg name="max_height" type="int"/>
     </request>
@@ -93,10 +95,14 @@
 
   <interface name="zcacao_dock_preview_v1" version="1">
     <description summary="a picture of one window">
-      The compositor first sends buffer with the size and format it will draw.
-      The client then sends copy with a wl_shm buffer of that size, and the
-      compositor answers with ready or failed. After either, the object can
-      only be destroyed.
+      The compositor first sends buffer with the size and format it will draw,
+      or failed. The client then sends copy with a wl_shm buffer of that
+      size, and the compositor answers with ready or failed. After either,
+      the object can only be destroyed.
+
+      The picture is the window's frame: its content, with the title bar if
+      the compositor draws one, and without its shadow. Pixels have
+      premultiplied alpha.
     </description>
 
     <request name="destroy" type="destructor"/>
@@ -120,8 +126,8 @@
 
     <event name="failed">
       <description summary="no picture could be made">
-        The window is gone, the buffer did not match, or previews are not
-        supported yet.
+        The window is gone or has nothing to show, or the buffer did not
+        match.
       </description>
     </event>
   </interface>
