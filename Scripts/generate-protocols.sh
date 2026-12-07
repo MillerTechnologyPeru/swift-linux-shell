@@ -38,6 +38,11 @@ mkdir -p "$DOCK"
 "$SCANNER" client-header "$ROOT/Protocols/cacao-dock-unstable-v1.xml" "$DOCK/cacao-dock-unstable-v1-client-protocol.h"
 "$SCANNER" private-code "$ROOT/Protocols/cacao-dock-unstable-v1.xml" "$DOCK/cacao-dock-unstable-v1-protocol.c"
 
+# The dock protocol names a window by its handle in the window list, so the
+# compositor needs that interface's definition, which libwlroots keeps to
+# itself.
+"$SCANNER" private-code "$ROOT/Protocols/ThirdParty/wlr-foreign-toplevel-management-unstable-v1.xml" "$OUT/protocol/wlr-foreign-toplevel-management-unstable-v1-protocol.c"
+
 # Interface code, and both headers.
 for xml in "$ROOT/Protocols/ThirdParty/appmenu.xml" "$ROOT/Protocols/cacao-dock-unstable-v1.xml"; do
     name=$(basename "$xml" .xml)
