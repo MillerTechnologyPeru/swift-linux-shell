@@ -283,6 +283,11 @@ bool cwl_server_is_locked(CWLServer *server);
 /// never, as at first.
 void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds);
 
+/// Turns every screen off, or back on. They also come back on with the
+/// next key or pointer move.
+void cwl_server_set_screens_on(CWLServer *server, bool on);
+bool cwl_server_screens_are_on(CWLServer *server);
+
 /// The window with keyboard focus, or NULL.
 CWLToplevel *cwl_server_focused_toplevel(CWLServer *server);
 
