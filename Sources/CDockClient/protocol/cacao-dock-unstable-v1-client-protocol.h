@@ -57,6 +57,7 @@ struct wl_buffer;
 struct wl_surface;
 struct zcacao_dock_manager_v1;
 struct zcacao_dock_preview_v1;
+struct zwlr_foreign_toplevel_handle_v1;
 
 #ifndef ZCACAO_DOCK_MANAGER_V1_INTERFACE
 #define ZCACAO_DOCK_MANAGER_V1_INTERFACE
@@ -81,20 +82,28 @@ extern const struct wl_interface zcacao_dock_manager_v1_interface;
  * @page page_iface_zcacao_dock_preview_v1 zcacao_dock_preview_v1
  * @section page_iface_zcacao_dock_preview_v1_desc Description
  *
- * The compositor first sends buffer with the size and format it will draw.
- * The client then sends copy with a wl_shm buffer of that size, and the
- * compositor answers with ready or failed. After either, the object can
- * only be destroyed.
+ * The compositor first sends buffer with the size and format it will draw,
+ * or failed. The client then sends copy with a wl_shm buffer of that
+ * size, and the compositor answers with ready or failed. After either,
+ * the object can only be destroyed.
+ *
+ * The picture is the window's frame: its content, with the title bar if
+ * the compositor draws one, and without its shadow. Pixels have
+ * premultiplied alpha.
  * @section page_iface_zcacao_dock_preview_v1_api API
  * See @ref iface_zcacao_dock_preview_v1.
  */
 /**
  * @defgroup iface_zcacao_dock_preview_v1 The zcacao_dock_preview_v1 interface
  *
- * The compositor first sends buffer with the size and format it will draw.
- * The client then sends copy with a wl_shm buffer of that size, and the
- * compositor answers with ready or failed. After either, the object can
- * only be destroyed.
+ * The compositor first sends buffer with the size and format it will draw,
+ * or failed. The client then sends copy with a wl_shm buffer of that
+ * size, and the compositor answers with ready or failed. After either,
+ * the object can only be destroyed.
+ *
+ * The picture is the window's frame: its content, with the title bar if
+ * the compositor draws one, and without its shadow. Pixels have
+ * premultiplied alpha.
  */
 extern const struct wl_interface zcacao_dock_preview_v1_interface;
 #endif
@@ -218,16 +227,18 @@ zcacao_dock_manager_v1_show_expose(struct zcacao_dock_manager_v1 *zcacao_dock_ma
 /**
  * @ingroup iface_zcacao_dock_manager_v1
  *
- * Creates a preview of one window, named by its ext-foreign-toplevel-list
- * identifier, scaled to fit within the given size.
+ * Creates a preview of one window, scaled to fit within the given size
+ * and never drawn larger than the window is. The window is named by
+ * its zwlr_foreign_toplevel_handle_v1, from the window list on the same
+ * connection.
  */
 static inline struct zcacao_dock_preview_v1 *
-zcacao_dock_manager_v1_get_preview(struct zcacao_dock_manager_v1 *zcacao_dock_manager_v1, const char *toplevel_identifier, int32_t max_width, int32_t max_height)
+zcacao_dock_manager_v1_get_preview(struct zcacao_dock_manager_v1 *zcacao_dock_manager_v1, struct zwlr_foreign_toplevel_handle_v1 *toplevel, int32_t max_width, int32_t max_height)
 {
 	struct wl_proxy *id;
 
 	id = wl_proxy_marshal_flags((struct wl_proxy *) zcacao_dock_manager_v1,
-			 ZCACAO_DOCK_MANAGER_V1_GET_PREVIEW, &zcacao_dock_preview_v1_interface, wl_proxy_get_version((struct wl_proxy *) zcacao_dock_manager_v1), 0, NULL, toplevel_identifier, max_width, max_height);
+			 ZCACAO_DOCK_MANAGER_V1_GET_PREVIEW, &zcacao_dock_preview_v1_interface, wl_proxy_get_version((struct wl_proxy *) zcacao_dock_manager_v1), 0, NULL, toplevel, max_width, max_height);
 
 	return (struct zcacao_dock_preview_v1 *) id;
 }
@@ -259,8 +270,8 @@ struct zcacao_dock_preview_v1_listener {
 	/**
 	 * no picture could be made
 	 *
-	 * The window is gone, the buffer did not match, or previews are
-	 * not supported yet.
+	 * The window is gone or has nothing to show, or the buffer did
+	 * not match.
 	 */
 	void (*failed)(void *data,
 		       struct zcacao_dock_preview_v1 *zcacao_dock_preview_v1);
