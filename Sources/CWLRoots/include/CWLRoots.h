@@ -97,7 +97,9 @@ typedef struct CWLServerCallbacks {
     /// The dock, or another app through xdg-activation, asked for the
     /// window to come forward and take focus.
     void (*toplevel_requested_activation)(void *context, CWLToplevel *toplevel);
-    /// A key was pressed with modifiers held, for the shell's own shortcuts.
+    /// A key was pressed with Control, Alt or Super held, or one of the
+    /// keyboard's keys for the computer, such as the volume keys, with or
+    /// without: for the shell's own shortcuts.
     /// `keysym` is the XKB keysym, in lowercase. Return true to take the
     /// key; false sends it to the focused window. Switching VTs never gets
     /// here.
