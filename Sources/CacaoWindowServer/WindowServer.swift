@@ -110,6 +110,13 @@ final class WindowServer {
                 server.requestShellAction(.lockScreen)
             }
         }
+        callbacks.idle = { context in
+            guard let context else { return }
+            nonisolated(unsafe) let unsafeContext = context
+            MainActor.assumeIsolated {
+                Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue().idle()
+            }
+        }
         callbacks.key_shortcut = { context, modifiers, keysym in
             guard let context else { return false }
             nonisolated(unsafe) let unsafeContext = context
@@ -347,6 +354,8 @@ final class WindowServer {
             setKeymap(settings.keymapNames, layouts: settings.usableKeyboardLayouts)
         case .keyRepeat:
             setKeyRepeat(settings.keyRepeat)
+        case .idle:
+            setLockDelay(settings.lockDelay)
         }
     }
 
@@ -423,6 +432,25 @@ final class WindowServer {
         // A new keymap starts at its first layout.
         keyboardLayouts = KeyboardLayoutSelection(layouts: layouts)
         log("Keyboard layout \(description)")
+    }
+
+    /// Seconds without input until the screen locks, as last given to the
+    /// server: never, until the settings are read.
+    private var lockDelay: UInt32 = 0
+
+    private func setLockDelay(_ seconds: UInt32) {
+        guard let server, seconds != lockDelay else { return }
+        lockDelay = seconds
+        log(seconds == 0 ? "The screen doesn't lock when idle" : "The screen locks after \(seconds) seconds idle")
+        cwl_server_set_idle_timeout(server, seconds)
+    }
+
+    /// No one has been at the keyboard or the pointer for a while: the
+    /// shell starts the lock screen, unless the session is locked already.
+    private func idle() {
+        guard let server, !cwl_server_is_locked(server) else { return }
+        log("Idle; locking the screen")
+        requestShellAction(.lockScreen)
     }
 
     /// How keys repeat, as last given to the server: its own default at
