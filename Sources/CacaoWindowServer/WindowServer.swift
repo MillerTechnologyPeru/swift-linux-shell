@@ -157,6 +157,13 @@ final class WindowServer {
                 server.policy.exposeChose(window, server: server)
             }
         }
+        callbacks.keyboard_layout_changed = { context, index in
+            guard let context else { return }
+            nonisolated(unsafe) let unsafeContext = context
+            MainActor.assumeIsolated {
+                Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue().keyboardLayoutChanged(Int(index))
+            }
+        }
         callbacks.expose_key = { context, keysym in
             guard let context else { return }
             nonisolated(unsafe) let unsafeContext = context
@@ -318,7 +325,7 @@ final class WindowServer {
         case .cursor:
             setCursorTheme(settings.cursorTheme, size: settings.cursorSize)
         case .keymap:
-            setKeymap(settings.keymapNames)
+            setKeymap(settings.keymapNames, layouts: settings.usableKeyboardLayouts)
         case .keyRepeat:
             setKeyRepeat(settings.keyRepeat)
         }
@@ -354,7 +361,37 @@ final class WindowServer {
     /// until the settings name layouts or options.
     private var keymapNames = KeymapNames()
 
-    private func setKeymap(_ names: KeymapNames) {
+    /// The settings' layouts, which the keymap has, and the one typed in.
+    private var keyboardLayouts = KeyboardLayoutSelection() {
+        didSet {
+            guard keyboardLayouts != oldValue else { return }
+            service.update(keyboardLayouts)
+        }
+    }
+
+    /// Types in another of the keymap's layouts, for the menu bar.
+    func selectKeyboardLayout(_ index: Int) {
+        guard let server, keyboardLayouts.layouts.indices.contains(index), index != keyboardLayouts.index else { return }
+        cwl_server_set_keyboard_layout(server, UInt32(index))
+        keyboardLayouts.index = index
+        log("Typing in \(keyboardLayouts.layouts[index].sourceID)")
+    }
+
+    /// Types in the layout after this one, for the shortcut. False when
+    /// there's no other, and the key is the app's.
+    func selectNextKeyboardLayout() -> Bool {
+        guard let next = keyboardLayouts.next else { return false }
+        selectKeyboardLayout(next)
+        return true
+    }
+
+    /// A keyboard changed layout itself, as an XKB option's keys do.
+    private func keyboardLayoutChanged(_ index: Int) {
+        guard keyboardLayouts.layouts.indices.contains(index) else { return }
+        keyboardLayouts.index = index
+    }
+
+    private func setKeymap(_ names: KeymapNames, layouts: [KeyboardLayout]) {
         guard let server, names != keymapNames else { return }
         let description = [names.layout ?? "the session's", names.variant.flatMap { $0.allSatisfy { $0 == "," } ? nil : "variant \($0)" }, names.options.map { "options \($0)" }]
             .compactMap { $0 }
@@ -364,6 +401,8 @@ final class WindowServer {
             return
         }
         keymapNames = names
+        // A new keymap starts at its first layout.
+        keyboardLayouts = KeyboardLayoutSelection(layouts: layouts)
         log("Keyboard layout \(description)")
     }
 
@@ -439,6 +478,9 @@ final class WindowServer {
             logOut()
         case let .forceQuit(appID):
             forceQuit(appID: appID)
+        default:
+            // Calls added after these, until they're handled.
+            break
         }
     }
 
