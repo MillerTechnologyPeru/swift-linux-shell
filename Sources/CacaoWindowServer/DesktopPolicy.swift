@@ -28,6 +28,12 @@ final class DesktopPolicy: WindowPolicy {
     /// The last press on a title bar, to tell a double click.
     private var lastTitleBarPress: (window: ObjectIdentifier, time: Date)?
 
+    /// The last press a window asked to be moved by, and whether it was
+    /// maximized then: a window that draws its own title bar asks to be
+    /// moved at each press on it, so a second one soon after is a double
+    /// click there.
+    private var lastMoveRequest: (window: ObjectIdentifier, time: Date, wasMaximized: Bool)?
+
     /// How soon a second press on a title bar is a double click.
     let doubleClickInterval: TimeInterval = 0.4
 
@@ -317,6 +323,19 @@ final class DesktopPolicy: WindowPolicy {
 
     func windowRequestedMove(_ window: Window, server: WindowServer) {
         guard !window.isFullscreen else { return }
+        let now = Date()
+        if let last = lastMoveRequest, last.window == ObjectIdentifier(window),
+           now.timeIntervalSince(last.time) < doubleClickInterval {
+            // A double click on a title bar the window draws zooms, as one
+            // on the compositor's does. A maximized window was restored by
+            // the first press, which is the zoom already.
+            lastMoveRequest = nil
+            if !last.wasMaximized {
+                windowRequestedMaximize(window, true, server: server)
+            }
+            return
+        }
+        lastMoveRequest = (ObjectIdentifier(window), now, window.isMaximized)
         if window.isMaximized {
             // Dragging a maximized window restores its size first.
             restore(window)
