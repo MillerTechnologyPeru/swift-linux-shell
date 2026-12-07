@@ -35,6 +35,12 @@ case "$1" in
 --start-shell)
     # The window server has already given D-Bus activated services the
     # session's Wayland display and desktop name.
+    #
+    # The shell and the apps it starts are on the Wayland display. SDL
+    # would take the X server the window server also offers, where the
+    # window server lacks a protocol SDL likes Wayland to have, and X has
+    # no layers for the menu bar and the dock. X stays the second choice.
+    export SDL_VIDEO_DRIVER=wayland,x11
     CacaoSettings &
     # The desktop's wallpaper and icons, from Files (swift-linux-core-apps).
     files --desktop &
