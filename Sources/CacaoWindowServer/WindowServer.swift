@@ -260,12 +260,13 @@ final class WindowServer {
         }
     }
 
-    // MARK: Effects
+    // MARK: Settings
 
-    /// Follows the desktop's effects setting from the settings portal:
-    /// window shadows, for now. Until it's read, effects take the machine's
-    /// default.
-    func followEffects() {
+    /// Follows the settings the window server acts on itself, from the
+    /// settings portal: the desktop's effects (window shadows, for now), and
+    /// the cursor theme and its size. Until they're read, effects take the
+    /// machine's default and cursors are the session's.
+    func followSettings() {
         if let server {
             cwl_server_set_effects(server, AppearanceSettings.defaultEffects)
         }
@@ -278,21 +279,53 @@ final class WindowServer {
                 member: DBusMember(rawValue: "SettingChanged")!,
                 path: ShellDBus.portalPath
             )
-            if let effects = await Self.readEffects(on: connection) {
+            if case let .boolean(effects)? = await Self.readSetting(AppearanceSettings.cacaoNamespace, "effects", on: connection) {
                 queue.async { WindowServer.current?.setEffects(effects) }
+            }
+            var cursorTheme: String?
+            var cursorSize: Int32?
+            if case let .string(name)? = await Self.readSetting(Self.interfaceNamespace, "cursor-theme", on: connection) {
+                cursorTheme = name
+            }
+            if case let .int32(size)? = await Self.readSetting(Self.interfaceNamespace, "cursor-size", on: connection) {
+                cursorSize = size
+            }
+            if cursorTheme != nil || cursorSize != nil {
+                queue.async { [cursorTheme, cursorSize] in
+                    WindowServer.current?.setCursorTheme(cursorTheme, size: cursorSize)
+                }
             }
             guard let changes else { return }
             for await message in changes {
                 guard message.arguments.count == 3,
                       case let .string(namespace) = message.arguments[0],
-                      case let .string(key) = message.arguments[1],
-                      namespace == AppearanceSettings.cacaoNamespace, key == "effects",
-                      let effects = Self.bool(message.arguments[2])
+                      case let .string(key) = message.arguments[1]
                 else { continue }
-                queue.async { WindowServer.current?.setEffects(effects) }
+                switch (namespace, key, Self.unwrapped(message.arguments[2])) {
+                case (AppearanceSettings.cacaoNamespace, "effects", let .boolean(effects)):
+                    queue.async { WindowServer.current?.setEffects(effects) }
+                    continue
+                case (Self.interfaceNamespace, "cursor-theme", let .string(name)):
+                    cursorTheme = name
+                case (Self.interfaceNamespace, "cursor-size", let .int32(size)):
+                    cursorSize = size
+                default:
+                    continue
+                }
+                queue.async { [cursorTheme, cursorSize] in
+                    WindowServer.current?.setCursorTheme(cursorTheme, size: cursorSize)
+                }
             }
         }
     }
+
+    func followEffects() {
+        followSettings()
+    }
+
+    /// Where the portal has the cursor theme and its size, as GTK apps
+    /// expect.
+    private nonisolated static let interfaceNamespace = "org.gnome.desktop.interface"
 
     private func setEffects(_ effects: Bool) {
         guard let server else { return }
@@ -300,31 +333,53 @@ final class WindowServer {
         cwl_server_set_effects(server, effects)
     }
 
-    /// The effects setting through the portal: `ReadOne`, or `Read` from
-    /// older portals.
-    private nonisolated static func readEffects(on connection: DBusConnection) async -> Bool? {
-        let arguments: [DBusMessageArgument] = [.string(AppearanceSettings.cacaoNamespace), .string("effects")]
+    /// The cursor theme and size last given to the server, or `nil` while
+    /// they're still the session's.
+    private var cursorTheme: (theme: String?, size: UInt32)?
+
+    /// Draws cursors from the settings' theme at the settings' size. A
+    /// theme that isn't installed leaves the session's.
+    private func setCursorTheme(_ name: String?, size: Int32?) {
+        guard let server else { return }
+        let resolved = CursorTheme.resolved(theme: name, size: size)
+        if let name, resolved.theme != name {
+            log("The cursor theme \(name) isn't installed")
+        }
+        // The server starts with the session's, so those aren't loaded again.
+        let current = cursorTheme ?? CursorTheme.resolved(theme: nil, size: nil)
+        guard resolved != current else { return }
+        cursorTheme = resolved
+        log("Cursor theme \(resolved.theme ?? "default") at \(resolved.size)")
+        cwl_server_set_cursor_theme(server, resolved.theme, resolved.size)
+    }
+
+    /// A setting through the portal, out of its variants: `ReadOne`, or
+    /// `Read` from older portals.
+    private nonisolated static func readSetting(
+        _ namespace: String,
+        _ key: String,
+        on connection: DBusConnection
+    ) async -> DBusMessageArgument? {
         for method in ["ReadOne", "Read"] {
             if let reply = try? await connection.callMethod(
                 destination: ShellDBus.portalName,
                 path: ShellDBus.portalPath,
                 interface: ShellDBus.portalSettingsInterface,
                 method: DBusMember(rawValue: method)!,
-                arguments: arguments
-            ), let value = reply.first.flatMap(bool) {
-                return value
+                arguments: [.string(namespace), .string(key)]
+            ), let value = reply.first {
+                return unwrapped(value)
             }
         }
         return nil
     }
 
-    /// A boolean, inside any number of variants.
-    private nonisolated static func bool(_ argument: DBusMessageArgument) -> Bool? {
-        switch argument {
-        case let .boolean(value): value
-        case let .variant(variant): bool(variant.element)
-        default: nil
+    /// A value, out of any number of variants.
+    private nonisolated static func unwrapped(_ argument: DBusMessageArgument) -> DBusMessageArgument {
+        if case let .variant(variant) = argument {
+            return unwrapped(variant.element)
         }
+        return argument
     }
 
     private func appearanceChanged(_ appearance: Appearance) {
