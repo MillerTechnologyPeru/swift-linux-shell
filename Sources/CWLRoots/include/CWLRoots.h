@@ -205,6 +205,10 @@ void cwl_server_set_keyboard_layout(CWLServer *server, uint32_t index);
 /// desktop session does, rather than nested or headless.
 bool cwl_server_has_seat_session(CWLServer *server);
 
+/// The X server's display, which X11 apps find in `DISPLAY`, once the
+/// server has started. NULL where X11 apps can't run.
+const char *cwl_server_x_display(CWLServer *server);
+
 /// Has the event loop call the `woken` callback soon. Safe from any thread,
 /// unlike the rest of the shim.
 void cwl_server_wake(CWLServer *server);
