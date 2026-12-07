@@ -323,6 +323,27 @@ Each phase ends with a test that can be run by hand. Perry work starts in phase 
 
 Until distro integration, the exit tests run in a Debian 13 VM. Each phase's state is as of 2026-12-01, and says what is written, not whether its exit test has passed.
 
+**Rerun of 2026-12-07.** The exit tests of phases 1 to 8 were run again in the VM, which phase 9's exit asks for. All eight pass, two of them only after a fix the rerun called for. The session had no display: sway for phases 1 to 3 and CacaoWindowServer for 4 to 8, each started by `cacao-session`, driven by a virtual pointer and keyboard, and read from screenshots, the compositors' window lists and the logs. The Cacao apps were `CacaoDemo` and Contacts, the Mac app a small AppKit program built with the macOS 11 SDK's deployment target and run by Perry, and the GNOME apps Calculator and Text Editor from Flatpak.
+
+| Phase | Result | What was seen |
+|---|---|---|
+| 1 | Passes, after a fix | The menu bar is a layer on the top edge and sway's workspace starts 28 points down. The session bus tests pass. CI's CMake job builds the four executables. |
+| 2 | Passes | `CacaoDemo` moved by its title bar and narrowed by its edge under sway, in light and in dark; it also moves under CacaoWindowServer. |
+| 3 | Passes, after the same fix | The menu bar, the dock and the desktop are up; Calculator and Clocks launch from the dock, and their icons switch between them. |
+| 4 | Passes | The Mac app's File menu and `CacaoDemo`'s Catalog menu open in the bar and their items act in the app. The Mac window has no menu bar of its own. |
+| 5 | Passes | Dark and back to light reached `CacaoDemo`, the Mac app and Flatpak's Calculator, with the same processes before and after. |
+| 6 | Passes, after a fix | Import in Contacts, Open in the Mac app and Open in Flatpak's Text Editor all show Files' chooser. |
+| 7 | Passes | No sway in the session. The Mac window has the system's title bar and moves by it, and the window server's log names each focused window's menu as the bar changes. |
+| 8 | Passes | With effects off the shadows go, and the dock still launches and switches apps, windows still move, and menus still act. |
+
+What the rerun found:
+
+- **Under sway the shell was on sway's X server**, where the menu bar and the dock are ordinary windows and reserve nothing: SDL passes over sway's Wayland display for want of a protocol it likes, and only the window server's branch of `cacao-session` told it otherwise. The script now says so for both, which phases 1 and 3 needed.
+- **The file chooser came up blank.** xdg-desktop-portal starts Files' chooser through D-Bus, which gave it the display but not the session's choice of Wayland, so it drew on the X server and showed nothing. The window server and sway's config now hand that choice to the services D-Bus starts, which phase 6 needed.
+- **CI's package jobs had failed at their test step** since the polkit agent's helper tests, on a file still open for writing on Linux and on a path macOS lacks. The tests are fixed; the run for that fix had not finished when this was written.
+- **The window server hands its display to D-Bus only with a seat**, so with no display the test session did that step itself, and had the D-Bus service files an install puts in place. An installed session on real hardware is phase 10's test.
+- **Effects were turned off through the settings service.** The switch in the Settings app is still to come, as phase 8's state says.
+
 1. **Foundations.** The shell repo scaffold, PureSwift/DBus wired into Cacao and Perry, layer-shell surfaces in `CacaoHost`, `app_id`, and the style token module.
     - Exit: a Cacao window anchors to the top edge under sway and reserves its space, a Swift test calls a method on the session bus, and the shell repo builds its four executables in CI.
     - State: written. CI builds the package on macOS and Linux, and the CMake build on Linux.
@@ -349,7 +370,7 @@ Until distro integration, the exit tests run in a Debian 13 VM. Each phase's sta
     - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. Left: blur, rounded corners, the effects switch in the Settings app, and what remains of Perry's dock, status items and notifications.
 9. **Desktop completion.** Login and lock screen, a polkit agent, and network, Bluetooth and power controls in the menu bar and settings.
     - Exit: the desktop session needs none of the distro's stand-in tools, and every exit test from phases 1 to 8 still passes.
-    - State: written. The lock screen is written, and the compositor locks the session for it; the menu bar is the polkit agent and has the power modes, Wi-Fi and Bluetooth. The login screen is written, for greetd. The Settings app in swift-linux-core-apps has Wi-Fi, Bluetooth with pairing, and Power: the battery, the power mode, and when the screens turn off and lock. With that, everything the phase lists is written. Not yet shown: Wi-Fi and Bluetooth against real hardware, which the VM has none of, greetd itself, and a rerun of every exit test from phases 1 to 8, which the phase's exit asks for. The system menu already has Sleep, Restart, Shut Down and Log Out, and the menu bar shows the battery and the network without controlling them.
+    - State: written. The lock screen is written, and the compositor locks the session for it; the menu bar is the polkit agent and has the power modes, Wi-Fi and Bluetooth. The login screen is written, for greetd. The Settings app in swift-linux-core-apps has Wi-Fi, Bluetooth with pairing, and Power: the battery, the power mode, and when the screens turn off and lock. With that, everything the phase lists is written. The exit tests of phases 1 to 8 were run again on 2026-12-07 and pass, as the note above the phases records. Not yet shown: Wi-Fi and Bluetooth against real hardware, which the VM has none of, and greetd itself. The system menu already has Sleep, Restart, Shut Down and Log Out, and the menu bar shows the battery and the network without controlling them.
 10. **Distro integration.** Packages for the shell, PureSwift/DBus and the built-in apps, a current Cacao package, a session bus and xdg-desktop-portal in the image, the session entry, the elementary icon package with its PNGs rendered at build time, and a pass on the iBook G4 with effects off.
     - Exit: the image boots to the Cacao session, every exit test from phases 1 to 9 passes on it, and the session is usable on the iBook G4.
     - State: not started. The distro has packages for Cacao and Perry only, and boots to sway.
