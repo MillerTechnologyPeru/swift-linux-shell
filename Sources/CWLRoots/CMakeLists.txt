@@ -17,6 +17,7 @@ add_library(CWLRoots STATIC
   shadow.c
   snapshot.c
   spaces.c
+  text_input.c
   titlebar.c
   toplevel.c
   xwayland.c)
