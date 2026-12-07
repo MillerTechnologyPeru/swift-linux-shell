@@ -62,3 +62,49 @@ import Testing
         #expect(fileURL.path == "/home/user/.config/cacao/dock.json")
     }
 }
+
+@Suite struct LauncherDragTests {
+
+    @Test func movesToAnothersPlace() {
+        var launchers = DockLaunchers(ids: ["a", "b", "c", "d"])
+        launchers.move("a", toPlaceOf: "c")
+        #expect(launchers.ids == ["b", "c", "a", "d"])
+        launchers.move("d", toPlaceOf: "b")
+        #expect(launchers.ids == ["d", "b", "c", "a"])
+        launchers.move("b", toPlaceOf: "b")
+        launchers.move("b", toPlaceOf: "missing")
+        launchers.move("missing", toPlaceOf: "b")
+        #expect(launchers.ids == ["d", "b", "c", "a"])
+    }
+
+    @Test func landsOnTheNearestPlace() {
+        var drag = LauncherDrag(index: 1, count: 4, slot: 64)
+        #expect(drag.target == 1)
+        drag.translation = 31
+        #expect(drag.target == 1)
+        drag.translation = 33
+        #expect(drag.target == 2)
+        drag.translation = 130
+        #expect(drag.target == 3)
+        drag.translation = -40
+        #expect(drag.target == 0)
+    }
+
+    @Test func staysInTheDock() {
+        var drag = LauncherDrag(index: 1, count: 4, slot: 64, translation: 1000)
+        #expect(drag.target == 3)
+        #expect(drag.offset(at: 1) == 128)
+        drag.translation = -1000
+        #expect(drag.target == 0)
+        #expect(drag.offset(at: 1) == -64)
+    }
+
+    @Test func theOnesPassedStepAside() {
+        var drag = LauncherDrag(index: 1, count: 5, slot: 64, translation: 130)
+        #expect((0..<5).map(drag.offset(at:)) == [0, 130, -64, -64, 0])
+        drag = LauncherDrag(index: 3, count: 5, slot: 64, translation: -120)
+        #expect((0..<5).map(drag.offset(at:)) == [0, 64, 64, -120, 0])
+        drag.translation = 5
+        #expect((0..<5).map(drag.offset(at:)) == [0, 0, 0, 5, 0])
+    }
+}
