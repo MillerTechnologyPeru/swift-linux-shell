@@ -348,9 +348,12 @@ final class SystemActions {
             openWindow?(value: SessionAction.logOut)
         case .forceQuit:
             openWindow?(id: Self.forceQuitWindowID)
-        default:
-            // Actions added after these, until they're handled.
-            break
+        case .volumeUp:
+            Volume.shared.step(up: true)
+        case .volumeDown:
+            Volume.shared.step(up: false)
+        case .volumeMute:
+            Volume.shared.toggleMute()
         }
     }
 
