@@ -196,7 +196,7 @@ final class AppMenus: ObservableObject {
     var appDescription: AppDescription? {
         guard let appID, let appName else { return nil }
         let entry = installed.first { $0.matches(appID: appID) }
-        return AppDescription(appID: appID, name: appName, summary: entry?.comment ?? entry?.genericName)
+        return AppDescription(appID: appID, name: appName, summary: entry?.comment ?? entry?.genericName, icon: entry?.icon)
     }
 
     /// An app's name: its desktop entry's, else the last part of its app_id.
