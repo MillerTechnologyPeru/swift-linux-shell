@@ -58,7 +58,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | Component | Where it lives | State on 2026-12-01 |
 | --- | --- | --- |
 | Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, blur or rounded corners. |
-| Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state, and the keyboard's layout can be chosen. Volume is not built. |
+| Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state, and the keyboard's layout and the volume can be changed. |
 | Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme, and the trash doesn't open. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
@@ -98,7 +98,8 @@ State on 2026-12-01:
 - **Written.** The layer surface, the focused app's menus from dbusmenu, the default app menu with About and Quit, the StatusNotifierItem host with the items' menus, the clock, and notification banners from the bar's own `org.freedesktop.Notifications` server. A system menu at the left has About This Computer, Force Quit, Sleep, Restart, Shut Down and Log Out.
 - **Focus.** Under CacaoWindowServer it comes from the compositor's session interface. Under sway it comes from the window list, and the menu is found by `app_id`.
 - **Battery and network.** The battery comes from UPower's display device and the network from NetworkManager, both on the system bus. Each is a symbol with a menu that says what it shows: the charge, the power source and the time left, or the connection, the Wi-Fi network's name and its signal. A computer with no battery shows no battery, and without NetworkManager there is no network symbol.
-- **Left.** Status items show their names until Cacao has icon themes. Keyboard layouts are listed by XKB's names, such as DE, not by their names in words. The volume symbol is a picture with no function. The network menu only reports: choosing a Wi-Fi network and turning Wi-Fi off are phase 9.
+- **Volume.** The speaker shows the volume of the output sound plays from, and clicking it shows a slider and a switch for mute. The keyboard's volume keys change it, sent on from the compositor. It comes from the sound server over PulseAudio's protocol, which PipeWire speaks, through the C target `CVolume`. Without a sound server there is no speaker.
+- **Left.** Status items show their names until Cacao has icon themes. Keyboard layouts are listed by XKB's names, such as DE, not by their names in words. The volume's popover stays open when the desktop is clicked, until the speaker is clicked again: a bar menu closes, so this is Cacao's popovers. The volume is one output's, the one sound plays from, with no choice of output or input, and the menu bar doesn't look for the sound server again once it has gone. The network menu only reports: choosing a Wi-Fi network and turning Wi-Fi off are phase 9.
 
 ### Dock
 
