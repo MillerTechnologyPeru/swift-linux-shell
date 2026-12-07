@@ -12,6 +12,7 @@ import PackageDescription
 /// - `CacaoDock`: the dock, the app grid and launcher entries.
 /// - `CacaoSettings`: the settings daemon and portal backend.
 /// - `CacaoLockScreen`: the lock screen.
+/// - `CacaoLogin`: the login screen, greetd's greeter.
 /// - `CacaoCursorTheme`: makes the cursor theme from its drawings, when
 ///   the shell is built.
 /// - `CacaoShellKit`: what the four share: form factor, desktop entries,
@@ -52,6 +53,10 @@ let package = Package(
         .executable(
             name: "CacaoLockScreen",
             targets: ["CacaoLockScreen"]
+        ),
+        .executable(
+            name: "CacaoLogin",
+            targets: ["CacaoLogin"]
         ),
         .executable(
             name: "CacaoCursorTheme",
@@ -183,6 +188,22 @@ let package = Package(
                 .product(
                     name: "CacaoSDL",
                     package: "Cacao"
+                )
+            ],
+            exclude: ["CMakeLists.txt"]
+        ),
+        .executableTarget(
+            name: "CacaoLogin",
+            dependencies: [
+                // greetd, and who and what to log in to.
+                "CacaoShellKit",
+                .product(
+                    name: "CacaoSDL",
+                    package: "Cacao"
+                ),
+                .product(
+                    name: "DBus",
+                    package: "DBus"
                 )
             ],
             exclude: ["CMakeLists.txt"]
