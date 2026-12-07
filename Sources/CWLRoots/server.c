@@ -93,7 +93,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
     // Show the cursor from the start, before the pointer first moves: an
     // output shows it only once it has moved, so warp it, to the middle of
     // the first screen.
-    wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, "default");
+    cwl_server_set_cursor_name(server, "default");
     if (wl_list_length(&server->outputs) == 1) {
         struct wlr_box box;
         wlr_output_layout_get_box(server->output_layout, wlr_output, &box);
@@ -251,6 +251,34 @@ static struct wlr_surface *surface_at(CWLServer *server, double lx, double ly, d
     return scene_surface ? scene_surface->surface : NULL;
 }
 
+// MARK: Cursor theme
+
+void cwl_server_set_cursor_name(CWLServer *server, const char *name) {
+    server->cursor_name = name;
+    wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, name);
+}
+
+/// A cursor size a theme can be asked for, or the usual 24.
+static uint32_t cursor_size_or_default(long size) {
+    return size >= 8 && size <= 512 ? (uint32_t)size : 24;
+}
+
+void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t size) {
+    struct wlr_xcursor_manager *manager = wlr_xcursor_manager_create(
+        theme != NULL && theme[0] != '\0' ? theme : NULL, cursor_size_or_default(size));
+    if (!manager) {
+        return;
+    }
+    // The cursor on screen holds the theme it came from, so it's drawn from
+    // the new one before the old one goes. A cursor an app draws holds none.
+    struct wlr_xcursor_manager *old = server->cursor_manager;
+    server->cursor_manager = manager;
+    if (server->cursor_name) {
+        wlr_cursor_set_xcursor(server->cursor, manager, server->cursor_name);
+    }
+    wlr_xcursor_manager_destroy(old);
+}
+
 // MARK: Interactive move and resize
 
 void cwl_server_end_grab(CWLServer *server) {
@@ -353,7 +381,7 @@ static void process_cursor_motion(CWLServer *server, uint32_t time) {
         surface = NULL;
     }
     if (!surface && server->expose) {
-        wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, "default");
+        cwl_server_set_cursor_name(server, "default");
         wlr_seat_pointer_clear_focus(server->seat);
         return;
     }
@@ -363,7 +391,7 @@ static void process_cursor_motion(CWLServer *server, uint32_t time) {
         uint32_t edges;
         const char *cursor = cwl_frame_border_at(server, server->cursor->x, server->cursor->y, &edges)
             ? wlr_xcursor_get_resize_name(edges) : "default";
-        wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, cursor);
+        cwl_server_set_cursor_name(server, cursor);
         wlr_seat_pointer_clear_focus(server->seat);
         return;
     }
@@ -478,6 +506,7 @@ static void seat_request_cursor(struct wl_listener *listener, void *data) {
     CWLServer *server = wl_container_of(listener, server, request_cursor);
     struct wlr_seat_pointer_request_set_cursor_event *event = data;
     if (server->seat->pointer_state.focused_client == event->seat_client) {
+        server->cursor_name = NULL;
         wlr_cursor_set_surface(server->cursor, event->surface, event->hotspot_x, event->hotspot_y);
     }
 }
@@ -614,12 +643,9 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     // and without them the system's default theme is used.
     const char *cursor_theme = getenv("XCURSOR_THEME");
     const char *cursor_size_text = getenv("XCURSOR_SIZE");
-    long cursor_size = cursor_size_text != NULL ? strtol(cursor_size_text, NULL, 10) : 0;
-    if (cursor_size < 8 || cursor_size > 512) {
-        cursor_size = 24;
-    }
     server->cursor_manager = wlr_xcursor_manager_create(
-        cursor_theme != NULL && cursor_theme[0] != '\0' ? cursor_theme : NULL, (uint32_t)cursor_size);
+        cursor_theme != NULL && cursor_theme[0] != '\0' ? cursor_theme : NULL,
+        cursor_size_or_default(cursor_size_text != NULL ? strtol(cursor_size_text, NULL, 10) : 0));
     server->cursor_motion.notify = cursor_motion;
     wl_signal_add(&server->cursor->events.motion, &server->cursor_motion);
     server->cursor_motion_absolute.notify = cursor_motion_absolute;
@@ -800,6 +826,7 @@ bool cwl_server_has_seat_session(CWLServer *server) { return false; }
 CWLToplevel *cwl_server_focused_toplevel(CWLServer *server) { return NULL; }
 CWLBox cwl_server_output_box(CWLServer *server) { return (CWLBox){ 0 }; }
 void cwl_server_clear_focus(CWLServer *server) {}
+void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t size) {}
 void cwl_toplevel_begin_move(CWLToplevel *toplevel) {}
 void cwl_toplevel_begin_resize(CWLToplevel *toplevel, CWLEdges edges) {}
 
