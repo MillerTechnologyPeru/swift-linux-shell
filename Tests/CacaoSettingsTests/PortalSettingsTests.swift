@@ -93,6 +93,8 @@ struct PortalSettingsTests {
                 "org.gnome.desktop.wm.preferences",
                 "org.gnome.desktop.input-sources",
                 "org.gnome.desktop.peripherals.keyboard",
+                "org.gnome.desktop.session",
+                "org.gnome.desktop.screensaver",
             ])
         }
     }
