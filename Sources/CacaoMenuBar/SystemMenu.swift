@@ -348,6 +348,9 @@ final class SystemActions {
             openWindow?(value: SessionAction.logOut)
         case .forceQuit:
             openWindow?(id: Self.forceQuitWindowID)
+        default:
+            // Actions added after these, until they're handled.
+            break
         }
     }
 
