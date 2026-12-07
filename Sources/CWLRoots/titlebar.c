@@ -77,7 +77,7 @@ struct wlr_buffer *cwl_pixel_buffer_create(const void *pixels, int32_t width, in
 
 void cwl_toplevel_content_offset(CWLToplevel *toplevel, int *x, int *y) {
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geometry);
+    cwl_toplevel_content_box(toplevel, &geometry);
     *x = geometry.x;
     *y = geometry.y + (toplevel->title_bar ? toplevel->title_bar_height : 0);
 }
@@ -86,7 +86,7 @@ void cwl_toplevel_layout_frame(CWLToplevel *toplevel) {
     // The title bar sits where the content's visible top was, and the
     // content moves down below it.
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geometry);
+    cwl_toplevel_content_box(toplevel, &geometry);
     int bar = 0;
     if (toplevel->title_bar) {
         bar = toplevel->title_bar_height;
@@ -95,9 +95,18 @@ void cwl_toplevel_layout_frame(CWLToplevel *toplevel) {
     wlr_scene_node_set_position(&toplevel->content_tree->node, 0, bar);
     // The shadow follows the frame's height.
     cwl_toplevel_update_shadow(toplevel);
+    cwl_toplevel_moved(toplevel);
 }
 
 bool cwl_toplevel_wants_title_bar(CWLToplevel *toplevel) {
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        // An X11 window is framed by its window manager, unless it says it
+        // frames itself, and not while it's full screen.
+        return !toplevel->fullscreen &&
+            toplevel->xwayland_surface->decorations == WLR_XWAYLAND_SURFACE_DECORATIONS_ALL;
+    }
+#endif
     struct cwl_decoration *decoration = toplevel->decoration;
     return decoration && decoration->decoration->scheduled_mode == WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 }
@@ -170,18 +179,17 @@ CWLToplevel *cwl_frame_border_at(CWLServer *server, double lx, double ly, uint32
     // order, the most recently raised first.
     CWLToplevel *toplevel;
     wl_list_for_each(toplevel, &server->toplevels, link) {
-        struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
         // Shown, with its space and every tree above it.
         int frame_x, frame_y;
         if (!toplevel->mapped || !toplevel->title_bar ||
             !wlr_scene_node_coords(&toplevel->scene_tree->node, &frame_x, &frame_y) ||
-            xdg->current.maximized || xdg->current.fullscreen) {
+            cwl_toplevel_fills_screen(toplevel)) {
             continue;
         }
         int x, y;
         wlr_scene_node_coords(&toplevel->title_bar->node, &x, &y);
         struct wlr_box geometry;
-        wlr_xdg_surface_get_geometry(xdg->base, &geometry);
+        cwl_toplevel_content_box(toplevel, &geometry);
         int width = geometry.width;
         int height = geometry.height + toplevel->title_bar_height;
         if (lx < x - resize_border || lx >= x + width + resize_border ||
