@@ -21,6 +21,9 @@ struct AppDescription: Equatable, Sendable {
     /// What the app is or does: its desktop entry's comment, else its
     /// generic name.
     var summary: String?
+
+    /// The app's icon: a name in the icon theme, or a file's path.
+    var icon: String?
 }
 
 /// The app the About window is showing.
@@ -47,13 +50,19 @@ struct AboutAppView: View {
 
     @ObservedObject var about = AboutApp.shared
 
+    @ObservedObject var icons = Icons.shared
+
     @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         VStack(spacing: 8) {
-            // Icon themes come with Cacao's icon theme lookup.
-            Image(systemName: "macwindow")
-                .font(.system(size: 48))
+            if let icon = icons.icon(named: about.app?.icon, size: 64) {
+                Image(pngData: icon.png, scale: icon.scale)
+            } else {
+                // An app with no icon in the theme.
+                Image(systemName: "macwindow")
+                    .font(.system(size: 48))
+            }
             Text(about.app?.name ?? "")
                 .font(.title)
                 .lineLimit(1)
