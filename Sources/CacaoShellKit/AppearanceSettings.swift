@@ -36,6 +36,22 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
     /// animations. Off by default on PowerPC, whose GPUs are too slow.
     public var effects: Bool
 
+    /// The keyboard's layouts, the first being the one typed in. With none,
+    /// the layout is the session's: `XKB_DEFAULT_LAYOUT`, or the system's.
+    public var keyboardLayouts: [KeyboardLayout]
+
+    /// XKB options, such as `compose:ralt`. With none, the session's.
+    public var keyboardOptions: [String]
+
+    /// Whether a held key repeats.
+    public var keyRepeat: Bool
+
+    /// Milliseconds a key is held before it repeats.
+    public var keyRepeatDelay: UInt32
+
+    /// Milliseconds between a held key's repeats.
+    public var keyRepeatInterval: UInt32
+
     /// Effects' default for this machine.
     public static var defaultEffects: Bool {
         #if arch(powerpc) || arch(powerpc64)
@@ -56,7 +72,12 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         cursorTheme: String = "Cacao",
         cursorSize: Int32 = 24,
         formFactors: [String: FormFactor] = [:],
-        effects: Bool = AppearanceSettings.defaultEffects
+        effects: Bool = AppearanceSettings.defaultEffects,
+        keyboardLayouts: [KeyboardLayout] = [],
+        keyboardOptions: [String] = [],
+        keyRepeat: Bool = true,
+        keyRepeatDelay: UInt32 = 600,
+        keyRepeatInterval: UInt32 = 40
     ) {
         self.colorScheme = colorScheme
         self.accentColor = accentColor
@@ -69,6 +90,11 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         self.cursorSize = cursorSize
         self.formFactors = formFactors
         self.effects = effects
+        self.keyboardLayouts = keyboardLayouts
+        self.keyboardOptions = keyboardOptions
+        self.keyRepeat = keyRepeat
+        self.keyRepeatDelay = keyRepeatDelay
+        self.keyRepeatInterval = keyRepeatInterval
     }
 
     /// Reads saved settings. A key the file doesn't have, as when it was
@@ -87,6 +113,11 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         cursorSize = try container.decodeIfPresent(Int32.self, forKey: .cursorSize) ?? defaults.cursorSize
         formFactors = try container.decodeIfPresent([String: FormFactor].self, forKey: .formFactors) ?? defaults.formFactors
         effects = try container.decodeIfPresent(Bool.self, forKey: .effects) ?? defaults.effects
+        keyboardLayouts = try container.decodeIfPresent([KeyboardLayout].self, forKey: .keyboardLayouts) ?? defaults.keyboardLayouts
+        keyboardOptions = try container.decodeIfPresent([String].self, forKey: .keyboardOptions) ?? defaults.keyboardOptions
+        keyRepeat = try container.decodeIfPresent(Bool.self, forKey: .keyRepeat) ?? defaults.keyRepeat
+        keyRepeatDelay = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatDelay) ?? defaults.keyRepeatDelay
+        keyRepeatInterval = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatInterval) ?? defaults.keyRepeatInterval
     }
 }
 
@@ -133,7 +164,8 @@ public extension AppearanceSettings {
     ///
     /// `org.freedesktop.appearance` is the standard namespace. The
     /// `org.gnome.*` ones answer the reads GTK makes through the portal in a
-    /// Flatpak, so no GSettings store is needed.
+    /// Flatpak, so no GSettings store is needed. The keyboard's are GNOME's
+    /// too, which the window server follows.
     var portalValues: [String: [String: PortalValue]] {
         [
             "org.freedesktop.appearance": [
@@ -153,6 +185,15 @@ public extension AppearanceSettings {
             ],
             "org.gnome.desktop.wm.preferences": [
                 "button-layout": .string(buttonLayout),
+            ],
+            "org.gnome.desktop.input-sources": [
+                "sources": .stringPairs(keyboardLayouts.map { .init("xkb", $0.sourceID) }),
+                "xkb-options": .strings(keyboardOptions),
+            ],
+            "org.gnome.desktop.peripherals.keyboard": [
+                "repeat": .bool(keyRepeat),
+                "delay": .uint32(keyRepeatDelay),
+                "repeat-interval": .uint32(keyRepeatInterval),
             ],
             // The desktop's own: effects, which the window server follows.
             Self.cacaoNamespace: [
@@ -215,4 +256,19 @@ public enum PortalValue: Equatable, Hashable, Sendable {
     case bool(Bool)
     /// An accent color: `(ddd)`.
     case color(Double, Double, Double)
+    /// A list of strings: `as`.
+    case strings([String])
+    /// A list of pairs of strings, as GNOME's input sources are: `a(ss)`.
+    case stringPairs([StringPair])
+
+    public struct StringPair: Equatable, Hashable, Sendable {
+
+        public var first: String
+        public var second: String
+
+        public init(_ first: String, _ second: String) {
+            self.first = first
+            self.second = second
+        }
+    }
 }
