@@ -523,9 +523,27 @@ final class WindowServer {
         cwl_server_show_space(server, Int32(space))
     }
 
-    /// The whole of the screen, for full-screen windows.
-    var outputBox: CWLBox {
-        server.map(cwl_server_output_box) ?? CWLBox()
+    /// The whole of the screen a window is on, for full-screen windows:
+    /// the screen its middle is on, or the nearest to it.
+    func outputBox(of window: Window) -> CWLBox {
+        let middle = Self.middle(of: window.geometry)
+        return server.map { cwl_server_output_box_at($0, middle.x, middle.y) } ?? CWLBox()
+    }
+
+    /// The area left for windows on the screen a window is on.
+    func usableArea(of window: Window) -> CWLBox {
+        let middle = Self.middle(of: window.geometry)
+        return server.map { cwl_server_usable_area_at($0, middle.x, middle.y) } ?? usableArea
+    }
+
+    /// The area left for windows on the screen the pointer is on, where new
+    /// windows open.
+    var pointerUsableArea: CWLBox {
+        server.map(cwl_server_pointer_usable_area) ?? usableArea
+    }
+
+    private static func middle(of box: CWLBox) -> (x: Int32, y: Int32) {
+        (box.x + box.width / 2, box.y + box.height / 2)
     }
 
     /// Hands a request for a known, mapped window to the policy.
