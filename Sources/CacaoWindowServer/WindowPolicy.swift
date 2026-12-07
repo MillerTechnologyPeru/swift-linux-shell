@@ -110,6 +110,11 @@ struct Shortcut: Equatable {
 
     /// XKB's F3.
     static let f3: UInt32 = 0xffc0
+
+    /// XKB's volume keys.
+    static let volumeDown: UInt32 = 0x1008ff11
+    static let volumeMute: UInt32 = 0x1008ff12
+    static let volumeUp: UInt32 = 0x1008ff13
 }
 
 @MainActor
