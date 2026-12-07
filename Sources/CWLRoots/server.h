@@ -87,6 +87,9 @@ struct CWLServer {
     struct wlr_seat *seat;
     struct wlr_cursor *cursor;
     struct wlr_xcursor_manager *cursor_manager;
+    /// The cursor shown from the desktop's theme, or NULL while an app draws
+    /// its own. Drawn again when the theme changes.
+    const char *cursor_name;
     struct wl_global *appmenu_global;
     struct wl_global *dock_global;
     /// Each space's windows and fullscreen windows, in the windows and
@@ -413,6 +416,10 @@ void cwl_server_update_layer_focus(CWLServer *server);
 
 /// Ends an interactive move or resize, as when its window goes.
 void cwl_server_end_grab(CWLServer *server);
+
+/// Shows a cursor from the desktop's theme. The name must outlive the
+/// server, as the names of cursor shapes and of resize edges do.
+void cwl_server_set_cursor_name(CWLServer *server, const char *name);
 
 /// Tells the window list which window is active.
 void cwl_toplevel_handle_set_activated(CWLToplevel *toplevel, bool activated);
