@@ -174,6 +174,12 @@ void cwl_toplevel_set_space(CWLToplevel *toplevel, int32_t space);
 /// Turns the desktop's effects on or off: window shadows, for now.
 void cwl_server_set_effects(CWLServer *server, bool effects);
 
+/// Changes the cursor theme and its size, and draws the cursor on screen
+/// from it. NULL is the system's default theme, and a size no theme has is
+/// the usual 24. Until this is called the theme and size are the session's:
+/// `XCURSOR_THEME` and `XCURSOR_SIZE`.
+void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t size);
+
 /// Whether the server runs on a VT with a seat session of its own, as the
 /// desktop session does, rather than nested or headless.
 bool cwl_server_has_seat_session(CWLServer *server);
