@@ -21,6 +21,9 @@ public extension PortalValue {
         case let .color(red, green, blue):
             // Three doubles always make a valid structure.
             return .struct(DBusMessageArgument.Structure([.double(red), .double(green), .double(blue)])!)
+        default:
+            // Kinds of value added after these, until they're sent.
+            return .string("")
         }
     }
 
