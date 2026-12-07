@@ -1,8 +1,9 @@
 # The thin C shim over wlroots. Linked into the compositor, so it isn't
-# installed. One wlroots release is pinned: 0.18.
+# installed. wlroots 0.20 or 0.18 builds it; the calls that differ are behind
+# CWL_WLR_AT_LEAST in server.h.
 
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.18)
+pkg_search_module(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.20 wlroots-0.18)
 pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 
