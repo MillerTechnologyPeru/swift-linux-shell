@@ -58,6 +58,7 @@ static void output_destroy(struct wl_listener *listener, void *data) {
     wl_list_remove(&output->link);
     free(output);
     cwl_server_update_usable_area(server);
+    cwl_screens_changed(server, false);
 }
 
 static void server_new_output(struct wl_listener *listener, void *data) {
@@ -105,6 +106,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
     }
 
     cwl_output_arrange_layers(output);
+    // An arrangement kept for these screens can be put back.
+    cwl_screens_changed(server, false);
 }
 
 void cwl_server_update_usable_area(CWLServer *server) {
@@ -801,6 +804,10 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
         goto fail;
     }
     server->text_input_ready = true;
+    if (!cwl_screens_init(server)) {
+        wlr_log(WLR_ERROR, "Could not create the output management globals");
+        goto fail;
+    }
 
     // The window list the dock and menu bar read.
     server->foreign_toplevels = wlr_foreign_toplevel_manager_v1_create(server->display);
@@ -861,6 +868,7 @@ void cwl_server_destroy(CWLServer *server) {
         wl_list_remove(&server->new_input.link);
         wl_list_remove(&server->request_cursor.link);
         wl_list_remove(&server->request_set_selection.link);
+        cwl_screens_finish(server);
         if (server->text_input_ready) {
             cwl_text_input_finish(server);
         }
