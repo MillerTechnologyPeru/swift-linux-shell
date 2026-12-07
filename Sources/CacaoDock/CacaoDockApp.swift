@@ -72,6 +72,19 @@ enum Launchers {
         }
     }
 
+    /// Shows the trash in Files, which takes `--trash` for it. A Files
+    /// from before it knew the option opens its usual window.
+    static func openTrash() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["files", "--trash"]
+        do {
+            try process.run()
+        } catch {
+            print("[CacaoDock] Could not open the trash: \(error)")
+        }
+    }
+
     /// Focuses an app's window, or minimizes it if it already has focus,
     /// as a dock does.
     @MainActor
@@ -229,7 +242,13 @@ struct DockView: View {
                 .buttonStyle(.plain)
                 .help(window.title ?? "")
             }
-            LauncherIcon(systemName: "trash", title: "Trash", drawing: .trash)
+            Button {
+                Launchers.openTrash()
+            } label: {
+                LauncherIcon(systemName: "trash", title: "Trash", drawing: .trash)
+            }
+            .buttonStyle(.plain)
+            .help("Trash")
         }
         .padding(Self.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
