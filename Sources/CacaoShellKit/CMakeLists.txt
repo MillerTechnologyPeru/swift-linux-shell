@@ -8,3 +8,7 @@ cacao_shell_add_library(CacaoShellKit ${sources})
 # Its public API uses DBus's types.
 target_link_libraries(CacaoShellKit PUBLIC
   DBus)
+
+# Apps' and status items' icons, from the icon theme.
+target_link_libraries(CacaoShellKit PRIVATE
+  CacaoIconTheme)
