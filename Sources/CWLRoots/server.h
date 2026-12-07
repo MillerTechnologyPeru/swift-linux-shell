@@ -137,6 +137,7 @@ struct CWLServer {
     /// Which of the keymap's layouts every keyboard types in.
     uint32_t keyboard_layout;
     struct wl_list appmenus;  // struct cwl_appmenu.link
+    struct wl_list status_windows;  // struct cwl_status_window.link
 
     struct wlr_compositor *compositor;
     /// The X server for X11 apps, started when the first one connects, or
@@ -175,6 +176,8 @@ struct CWLServer {
     const char *cursor_name;
     struct wl_global *appmenu_global;
     struct wl_global *dock_global;
+    struct wl_global *status_item_global;
+    struct wl_listener status_item_focus_change;
     /// Each space's windows and fullscreen windows, in the windows and
     /// fullscreen layers; only the current space's are shown.
     struct wlr_scene_tree *space_windows[CWL_SPACE_COUNT];
@@ -372,6 +375,17 @@ struct cwl_appmenu {
     struct wl_listener surface_destroy;
 };
 
+/// A window an app made its status item's, through the status item
+/// protocol: placed under the item's rectangle in the menu bar.
+struct cwl_status_window {
+    struct wl_list link;
+    CWLServer *server;
+    struct wl_resource *resource;
+    struct wlr_surface *surface;
+    struct wlr_box anchor;
+    struct wl_listener surface_destroy;
+};
+
 // MARK: toplevel.c
 
 void cwl_handle_new_toplevel(struct wl_listener *listener, void *data);
@@ -557,6 +571,29 @@ bool cwl_appmenu_init(CWLServer *server);
 
 /// The appmenu object for a surface, or NULL.
 struct cwl_appmenu *cwl_appmenu_for_surface(CWLServer *server, struct wlr_surface *surface);
+
+// MARK: status_item.c
+
+bool cwl_status_item_init(CWLServer *server);
+
+/// The status item window a surface is, or NULL.
+static inline struct cwl_status_window *cwl_status_window_for_surface(CWLServer *server, struct wlr_surface *surface) {
+    struct cwl_status_window *window;
+    wl_list_for_each(window, &server->status_windows, link) {
+        if (window->surface == surface) {
+            return window;
+        }
+    }
+    return NULL;
+}
+
+/// Tells status items' windows the user went somewhere else: every one but
+/// `keep`'s, which may be NULL.
+void cwl_status_windows_dismiss(CWLServer *server, CWLToplevel *keep);
+
+/// Puts the window in the window list, or takes it out: a status item's
+/// window isn't listed.
+void cwl_toplevel_update_handle(CWLToplevel *toplevel);
 
 // MARK: protocols.c
 
