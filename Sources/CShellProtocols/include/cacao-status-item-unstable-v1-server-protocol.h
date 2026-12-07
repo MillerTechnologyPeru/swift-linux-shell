@@ -22,7 +22,7 @@ struct wl_resource;
  *
  * A private protocol of the Cacao desktop, for apps with status items in
  * its menu bar. The item itself is on D-Bus (org.pureswift.Cacao.StatusItems);
- * a click there tells the app where the item is on the screens. This
+ * a click there tells the app where the item is on its screen. This
  * carries what D-Bus can't: which of the app's windows opens under the
  * item.
  *
@@ -143,8 +143,9 @@ struct zcacao_status_item_manager_v1_interface {
 	 * the compositor places it under the item's rectangle, centered on
 	 * it and kept on its screen, in front of other windows, with no
 	 * title bar, and doesn't list it among the app's windows. The
-	 * rectangle is in points from the top left of the screens, as the
-	 * menu bar gives it with a click.
+	 * rectangle is in points from the top left of the item's screen,
+	 * as the menu bar gives it with a click. There's a menu bar on
+	 * every screen: the item's is the one the user last pressed on.
 	 *
 	 * Asked before the window is first shown, it's placed when it
 	 * shows. A surface has at most one of these.
@@ -185,7 +186,8 @@ struct zcacao_status_item_window_v1_interface {
 	/**
 	 * move the window under another rectangle
 	 *
-	 * The item moved, or the window is another item's now.
+	 * The item moved, or the window is another item's now. The
+	 * rectangle is as get_window's.
 	 */
 	void (*set_anchor)(struct wl_client *client,
 			   struct wl_resource *resource,
