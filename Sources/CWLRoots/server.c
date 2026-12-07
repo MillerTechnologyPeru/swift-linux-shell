@@ -568,6 +568,9 @@ static void cursor_button(struct wl_listener *listener, void *data) {
         wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
         return;
     }
+    // A status item's place is told from the screen it was clicked on.
+    server->status_item_press_x = server->cursor->x;
+    server->status_item_press_y = server->cursor->y;
     // Locked, a press is the lock screen's or no one's.
     if (server->locked) {
         double lsx, lsy;
