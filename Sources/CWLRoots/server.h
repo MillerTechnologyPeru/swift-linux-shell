@@ -86,6 +86,8 @@ struct CWLServer {
     /// first.
     int32_t key_repeat_rate;
     int32_t key_repeat_delay;
+    /// Which of the keymap's layouts every keyboard types in.
+    uint32_t keyboard_layout;
     struct wl_list appmenus;  // struct cwl_appmenu.link
 
     struct wlr_xdg_shell *xdg_shell;
@@ -159,6 +161,9 @@ struct CWLServer {
     /// Written from any thread to have the event loop call `woken`.
     int wake_fd;
     struct wl_event_source *wake_source;
+    /// Waiting to give the keyboard back to the focused window, once a
+    /// layer surface's menu has closed. See `cwl_server_return_keyboard_later`.
+    struct wl_event_source *keyboard_return;
 
     /// Whether `cwl_protocols_init` added its listeners.
     bool protocols_ready;
@@ -419,6 +424,11 @@ void cwl_server_keyboard_enter(CWLServer *server, struct wlr_surface *surface);
 /// Gives the keyboard to the topmost layer surface that asks for it alone,
 /// or, when none does any longer, back to the focused window.
 void cwl_server_update_layer_focus(CWLServer *server);
+
+/// Gives the keyboard back to the focused window soon, if a layer surface
+/// that took it when clicked, such as the menu bar, still has it and has no
+/// menu open by then. Called as a layer surface's popup goes.
+void cwl_server_return_keyboard_later(CWLServer *server);
 
 /// Ends an interactive move or resize, as when its window goes.
 void cwl_server_end_grab(CWLServer *server);
