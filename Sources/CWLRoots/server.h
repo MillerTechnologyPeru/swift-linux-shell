@@ -11,6 +11,13 @@
 #if defined(__linux__)
 
 #include <wayland-server-core.h>
+#include <wlr/version.h>
+
+// wlroots 0.18 (Debian 13) and 0.20 (Buildroot) are both supported. The
+// calls that changed between them are behind this.
+#define CWL_WLR_AT_LEAST(major, minor) \
+    (WLR_VERSION_NUM >= (((major) << 16) | ((minor) << 8)))
+
 #include <wlr/backend.h>
 #include <wlr/backend/session.h>
 #include <wlr/render/allocator.h>
