@@ -39,7 +39,7 @@ void cwl_server_update_layer_focus(CWLServer *server) {
     if (exclusive) {
         cwl_server_keyboard_enter(server, exclusive->surface);
     } else if (server->focused_toplevel) {
-        cwl_server_keyboard_enter(server, server->focused_toplevel->xdg_toplevel->base->surface);
+        cwl_server_keyboard_enter(server, cwl_toplevel_surface(server->focused_toplevel));
     } else {
         wlr_seat_keyboard_notify_clear_focus(server->seat);
     }
@@ -139,7 +139,7 @@ static void return_keyboard(void *data) {
     if (!layer || server->exclusive_layer || !wl_list_empty(&layer->popups) || !server->focused_toplevel) {
         return;
     }
-    cwl_server_keyboard_enter(server, server->focused_toplevel->xdg_toplevel->base->surface);
+    cwl_server_keyboard_enter(server, cwl_toplevel_surface(server->focused_toplevel));
 }
 
 void cwl_server_return_keyboard_later(CWLServer *server) {
