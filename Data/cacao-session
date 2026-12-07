@@ -10,6 +10,12 @@ export XDG_CURRENT_DESKTOP=Cacao
 export XDG_SESSION_DESKTOP=cacao
 export XDG_SESSION_TYPE=wayland
 
+# The shell, the apps it starts and the services D-Bus starts are on the
+# Wayland display. SDL would take the compositor's X server where the
+# compositor lacks a protocol SDL likes Wayland to have, and X has no layers
+# for the menu bar and the dock. X stays the second choice.
+export SDL_VIDEO_DRIVER=wayland,x11
+
 # The desktop's own cursors, where they're installed, for the window server
 # and for apps that load a cursor theme themselves. Themes aren't looked for
 # under /usr/local unless the path says so.
@@ -35,12 +41,6 @@ case "$1" in
 --start-shell)
     # The window server has already given D-Bus activated services the
     # session's Wayland display and desktop name.
-    #
-    # The shell and the apps it starts are on the Wayland display. SDL
-    # would take the X server the window server also offers, where the
-    # window server lacks a protocol SDL likes Wayland to have, and X has
-    # no layers for the menu bar and the dock. X stays the second choice.
-    export SDL_VIDEO_DRIVER=wayland,x11
     CacaoSettings &
     # The desktop's wallpaper and icons, from Files (swift-linux-core-apps).
     files --desktop &
