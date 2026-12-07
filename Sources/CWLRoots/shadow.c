@@ -80,14 +80,13 @@ void cwl_toplevel_update_shadow(CWLToplevel *toplevel) {
     if (!toplevel->shadow) {
         return;
     }
-    struct wlr_xdg_toplevel *xdg = toplevel->xdg_toplevel;
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(xdg->base, &geometry);
+    cwl_toplevel_content_box(toplevel, &geometry);
     int width = geometry.width;
     int height = geometry.height + (toplevel->title_bar ? toplevel->title_bar_height : 0);
     // A maximized or fullscreen window has nothing beside it to shade.
     bool visible = server->effects && toplevel->mapped && width > 0 && height > 0 &&
-        !xdg->current.maximized && !xdg->current.fullscreen;
+        !cwl_toplevel_fills_screen(toplevel);
     if (visible && !server->shadow_image) {
         server->shadow_image = shadow_image_create();
     }
