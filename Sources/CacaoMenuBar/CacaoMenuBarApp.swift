@@ -69,6 +69,13 @@ struct CacaoMenuBarApp: App {
             namespace: "cacao-notification"
         )
 
+        // A password asked for an app, as the session's polkit agent.
+        Window("Authentication", id: Authentication.windowID) {
+            AuthenticationDialog()
+        }
+        .defaultSize(width: 440, height: 250)
+        .windowLayer(.overlay, edges: [], keyboardInteractivity: .exclusive, namespace: "cacao-dialog")
+
         Window("About This Computer", id: SystemActions.aboutWindowID) {
             AboutView()
         }
@@ -131,6 +138,13 @@ struct MenuBarView: View {
             notifications.dismissWindow = dismissWindow
             Task {
                 await notifications.start()
+            }
+            // And asks for the passwords polkit wants.
+            let authentication = Authentication.shared
+            authentication.openWindow = openWindow
+            authentication.dismissWindow = dismissWindow
+            Task {
+                await authentication.start()
             }
         }
     }
