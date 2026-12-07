@@ -373,7 +373,7 @@ void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t 
 void cwl_server_end_grab(CWLServer *server) {
     // A window being resized is told when it ends, unless it's going.
     if (server->cursor_mode == CWL_CURSOR_RESIZE && server->grabbed && server->grabbed->mapped) {
-        wlr_xdg_toplevel_set_resizing(server->grabbed->xdg_toplevel, false);
+        cwl_toplevel_set_resizing(server->grabbed, false);
     }
     server->cursor_mode = CWL_CURSOR_PASSTHROUGH;
     server->grabbed = NULL;
@@ -384,6 +384,7 @@ static void process_cursor_move(CWLServer *server) {
     wlr_scene_node_set_position(&toplevel->scene_tree->node,
                                 server->cursor->x - server->grab_x,
                                 server->cursor->y - server->grab_y);
+    cwl_toplevel_moved(toplevel);
 }
 
 static void process_cursor_resize(CWLServer *server) {
@@ -415,7 +416,7 @@ static void process_cursor_resize(CWLServer *server) {
     int offset_x, offset_y;
     cwl_toplevel_content_offset(toplevel, &offset_x, &offset_y);
     wlr_scene_node_set_position(&toplevel->scene_tree->node, left - offset_x, top - offset_y);
-    wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, right - left, bottom - top);
+    cwl_toplevel_configure_content(toplevel, right - left, bottom - top);
 }
 
 static void begin_grab(CWLToplevel *toplevel, enum cwl_cursor_mode mode, uint32_t edges) {
@@ -430,7 +431,7 @@ static void begin_grab(CWLToplevel *toplevel, enum cwl_cursor_mode mode, uint32_
     }
     // The content is resized; a title bar follows its top edge.
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, &geometry);
+    cwl_toplevel_content_box(toplevel, &geometry);
     int offset_x, offset_y;
     cwl_toplevel_content_offset(toplevel, &offset_x, &offset_y);
     double border_x = (node->x + offset_x) + ((edges & WLR_EDGE_RIGHT) ? geometry.width : 0);
@@ -441,7 +442,7 @@ static void begin_grab(CWLToplevel *toplevel, enum cwl_cursor_mode mode, uint32_
     server->grab_box.x = node->x + offset_x;
     server->grab_box.y = node->y + offset_y;
     server->resize_edges = edges;
-    wlr_xdg_toplevel_set_resizing(toplevel->xdg_toplevel, true);
+    cwl_toplevel_set_resizing(toplevel, true);
 }
 
 void cwl_toplevel_begin_move(CWLToplevel *toplevel) {
@@ -641,6 +642,19 @@ void cwl_server_wake(CWLServer *server) {
 
 void cwl_toplevel_kill(CWLToplevel *toplevel) {
     // Force Quit: the process, not just its window.
+#if CWL_XWAYLAND
+    if (toplevel->xwayland_surface) {
+        // Every X11 app is the X server's one Wayland client, so the app
+        // is found by what its window says.
+        pid_t x_pid = toplevel->xwayland_surface->pid;
+        if (x_pid > 0 && x_pid != getpid()) {
+            kill(x_pid, SIGKILL);
+        } else {
+            wlr_xwayland_surface_close(toplevel->xwayland_surface);
+        }
+        return;
+    }
+#endif
     struct wl_client *client = wl_resource_get_client(toplevel->xdg_toplevel->resource);
     pid_t pid = 0;
     wl_client_get_credentials(client, &pid, NULL, NULL);
@@ -694,7 +708,7 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
         goto fail;
     }
 
-    wlr_compositor_create(server->display, 5, server->renderer);
+    server->compositor = wlr_compositor_create(server->display, 5, server->renderer);
     wlr_subcompositor_create(server->display);
     wlr_data_device_manager_create(server->display);
 
@@ -710,6 +724,7 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     server->windows = wlr_scene_tree_create(&server->scene->tree);
     server->layers[ZWLR_LAYER_SHELL_V1_LAYER_TOP] = wlr_scene_tree_create(&server->scene->tree);
     server->fullscreen = wlr_scene_tree_create(&server->scene->tree);
+    server->x_unmanaged = wlr_scene_tree_create(&server->scene->tree);
     server->layers[ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY] = wlr_scene_tree_create(&server->scene->tree);
     if (!cwl_spaces_init(server)) {
         wlr_log(WLR_ERROR, "Could not create the spaces");
@@ -791,6 +806,8 @@ const char *cwl_server_start(CWLServer *server) {
     }
     setenv("WAYLAND_DISPLAY", socket, true);
     server->socket = socket;
+    // X11 apps find their display in the environment too.
+    cwl_xwayland_init(server);
     return socket;
 }
 
@@ -807,6 +824,7 @@ void cwl_server_destroy(CWLServer *server) {
         return;
     }
     if (server->display) {
+        cwl_xwayland_finish(server);
         wl_display_destroy_clients(server->display);
     }
     if (server->scene) {
@@ -930,7 +948,7 @@ CWLBox cwl_server_pointer_usable_area(CWLServer *server) {
 void cwl_server_clear_focus(CWLServer *server) {
     CWLToplevel *previous = server->focused_toplevel;
     if (previous) {
-        wlr_xdg_toplevel_set_activated(previous->xdg_toplevel, false);
+        cwl_toplevel_set_activated(previous, false);
         cwl_toplevel_handle_set_activated(previous, false);
         server->focused_toplevel = NULL;
     }
