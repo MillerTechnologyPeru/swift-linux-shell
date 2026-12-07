@@ -13,6 +13,7 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CacaoDock` | Executable | The dock, the app grid and launcher entries |
 | `CacaoSettings` | Executable | The settings daemon and portal backend |
 | `CacaoLockScreen` | Executable | The lock screen: it locks the session, and unlocks it for the user's password |
+| `CacaoLogin` | Executable | The login screen: greetd's greeter, run through `cacao-greeter` |
 | `CacaoShellKit` | Library | Form factor, desktop entries, D-Bus names and settings, and the Swift side of the dock protocol |
 | `CacaoDrawing` | Library | The desktop's own drawings: SVG paths read into shapes, drawn to pixels, and written as Xcursor files. It needs only Foundation |
 | `CacaoCursorTheme` | Executable | A build tool that makes the Cacao cursor theme from `Data/cursors` |
@@ -24,7 +25,7 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CPAM` | C target | The lock screen's check of a password, through PAM |
 
 - `Protocols/` holds the private dock protocol, and the third-party protocol XML the generated code comes from.
-- `Data/` holds the portal registration, the D-Bus service files, the session script and its entries, the lock screen's PAM service, and the sway config for the fallback session.
+- `Data/` holds the portal registration, the D-Bus service files, the session script and its entries, the login screen's script for greetd, the lock screen's PAM service, and the sway config for the fallback session.
 
 ## Building
 
@@ -38,6 +39,16 @@ swift build
 SDL3 is needed for the menu bar and dock, as for Cacao. The menu bar's volume needs PulseAudio's client library, and a sound server that speaks its protocol, such as PipeWire with pipewire-pulse. X11 apps need wlroots built with XWayland, as Debian's is, and `Xwayland` installed; without them the compositor runs Wayland apps only. One wlroots release is pinned: 0.18.
 
 The Cacao session runs on `CacaoWindowServer` (`cacao-session`). Sway, the stand-in compositor from before it, stays as a fallback session, Cacao (sway), which runs `cacao-session --sway` with `Data/sway/config`. In the Cacao session, Control-Alt-F1 to F12 switch VTs. The session's shortcuts are the Mac's, with Super as Command: Super-Shift-Q asks to log out, Super-Alt-Shift-Q logs out without asking, Control-Super-Q locks the screen, and Super-Alt-Escape opens Force Quit. Control-Space types in the next keyboard layout when the settings have more than one. The keyboard's volume keys change the volume. The screens turn off and lock after the settings' idle delay, five minutes at first, and come back on with a key or the pointer; the screen also locks before the system menu's Sleep. The menu bar's system menu has the same actions, and Sleep, Restart and Shut Down.
+
+Logging in is through [greetd](https://sr.ht/~kennylevinsen/greetd/), with `CacaoLogin` as its greeter. In greetd's `config.toml`:
+
+```toml
+[default_session]
+command = "cacao-greeter"
+user = "greeter"
+```
+
+`cacao-greeter` runs the login screen in a window server of its own, which ends once someone has logged in. The login screen offers the sessions in `/usr/share/wayland-sessions` and `/usr/local/share/wayland-sessions`.
 
 The compositor can also be run nested in another Wayland or X11 session:
 
