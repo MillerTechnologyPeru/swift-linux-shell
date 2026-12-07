@@ -83,7 +83,8 @@ State on 2026-12-01:
 - **Effects.** The shim draws window shadows itself, and the effects setting turns them off. Rounded corners and blur are not built, and SceneFX has not been tried.
 - **Dock protocol.** The compositor's end is written. Window previews always fail.
 - **Keyboard.** The compositor follows the settings service's keyboard layouts, XKB options and key repeat as they change, and starts with the session's (`XKB_DEFAULT_LAYOUT` and the like). Layouts that make no keymap leave the one there was. With more than one layout, Control-Space types in the next, and the menu bar shows the one typed in with a menu of them, which the compositor serves on its session interface. A layout changed by an XKB option's keys is followed too.
-- **Left.** text-input, window previews, placing windows on more than the first screen, and XWayland. Shortcuts are matched by the letter the layout types, so a layout without Latin letters loses those with letters. The compositor has no tests.
+- **Screens.** A new window opens on the screen the pointer is on. A window maximizes into the area left for windows on its own screen, goes full screen on its own screen, and is kept inside that screen's area when the area changes; its screen is the one its middle is on, or the nearest when that screen has gone. A menu is kept on the screen it opens on. The menu bar and the dock are on the first screen only, and Exposé and the slide between spaces are laid out for the first screen. Screens are side by side in the order they're found, with no way to arrange them yet.
+- **Left.** text-input, window previews, a menu bar on each screen and arranging screens, and XWayland. Shortcuts are matched by the letter the layout types, so a layout without Latin letters loses those with letters. The compositor has no tests.
 
 ### Menu bar
 
