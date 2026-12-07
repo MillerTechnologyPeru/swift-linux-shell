@@ -37,10 +37,27 @@ static void window_destroy(struct wl_client *client, struct wl_resource *resourc
     wl_resource_destroy(resource);
 }
 
+/// An item's rectangle in the layout. An app has it from the menu bar, in
+/// the bar's own screen from its top left, and there's a bar on every
+/// screen: the item is on the one the pointer last pressed on, or else the
+/// one the pointer is on.
+static struct wlr_box anchor_in_layout(CWLServer *server, int32_t x, int32_t y, int32_t width, int32_t height) {
+    struct wlr_output *output = wlr_output_layout_output_at(server->output_layout,
+        server->status_item_press_x, server->status_item_press_y);
+    if (!output) {
+        output = wlr_output_layout_output_at(server->output_layout, server->cursor->x, server->cursor->y);
+    }
+    struct wlr_box screen = { 0 };
+    if (output) {
+        wlr_output_layout_get_box(server->output_layout, output, &screen);
+    }
+    return (struct wlr_box){ screen.x + x, screen.y + y, width, height };
+}
+
 static void window_set_anchor(struct wl_client *client, struct wl_resource *resource,
                               int32_t x, int32_t y, int32_t width, int32_t height) {
     struct cwl_status_window *window = wl_resource_get_user_data(resource);
-    window->anchor = (struct wlr_box){ x, y, width, height };
+    window->anchor = anchor_in_layout(window->server, x, y, width, height);
     status_window_notify(window->server, window->surface);
 }
 
@@ -100,7 +117,7 @@ static void manager_get_window(struct wl_client *client, struct wl_resource *res
     }
     window->server = server;
     window->surface = surface;
-    window->anchor = (struct wlr_box){ x, y, width, height };
+    window->anchor = anchor_in_layout(server, x, y, width, height);
     window->surface_destroy.notify = window_surface_destroy;
     wl_signal_add(&surface->events.destroy, &window->surface_destroy);
     wl_resource_set_implementation(window->resource, &window_implementation, window, window_resource_destroy);
