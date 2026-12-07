@@ -107,17 +107,25 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 }
 
 void cwl_server_update_usable_area(CWLServer *server) {
-    // Window placement uses the first output for now.
+    // The first output's is the one the shell's own surfaces are on. A
+    // change to any output's is told, since windows are on all of them.
     CWLBox area = { 0 };
-    if (!wl_list_empty(&server->outputs)) {
-        struct cwl_output *output = wl_container_of(server->outputs.next, output, link);
+    uint32_t hash = 2166136261u;
+    struct cwl_output *output;
+    wl_list_for_each(output, &server->outputs, link) {
         struct wlr_box usable = output->usable_area;
-        area = (CWLBox){ usable.x, usable.y, usable.width, usable.height };
+        if (output->link.prev == &server->outputs) {
+            area = (CWLBox){ usable.x, usable.y, usable.width, usable.height };
+        }
+        int32_t values[4] = { usable.x, usable.y, usable.width, usable.height };
+        for (int i = 0; i < 4; i++) {
+            hash = (hash ^ (uint32_t)values[i]) * 16777619u;
+        }
     }
-    if (area.x == server->usable_area.x && area.y == server->usable_area.y &&
-        area.width == server->usable_area.width && area.height == server->usable_area.height) {
+    if (hash == server->usable_areas_hash) {
         return;
     }
+    server->usable_areas_hash = hash;
     server->usable_area = area;
     if (server->callbacks.usable_area_changed) {
         server->callbacks.usable_area_changed(server->callbacks.context, area);
@@ -874,6 +882,51 @@ CWLBox cwl_server_output_box(CWLServer *server) {
     return (CWLBox){ box.x, box.y, box.width, box.height };
 }
 
+/// The output a point is on, or the nearest to it. NULL with no outputs.
+static struct cwl_output *output_at(CWLServer *server, double x, double y) {
+    struct cwl_output *nearest = NULL;
+    double nearest_distance = 0;
+    struct cwl_output *output;
+    wl_list_for_each(output, &server->outputs, link) {
+        struct wlr_box box;
+        wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
+        if (wlr_box_empty(&box)) {
+            continue;
+        }
+        double closest_x, closest_y;
+        wlr_box_closest_point(&box, x, y, &closest_x, &closest_y);
+        double distance = (closest_x - x) * (closest_x - x) + (closest_y - y) * (closest_y - y);
+        if (!nearest || distance < nearest_distance) {
+            nearest = output;
+            nearest_distance = distance;
+        }
+    }
+    return nearest;
+}
+
+CWLBox cwl_server_usable_area_at(CWLServer *server, int32_t x, int32_t y) {
+    struct cwl_output *output = output_at(server, x, y);
+    if (!output) {
+        return (CWLBox){ 0 };
+    }
+    struct wlr_box usable = output->usable_area;
+    return (CWLBox){ usable.x, usable.y, usable.width, usable.height };
+}
+
+CWLBox cwl_server_output_box_at(CWLServer *server, int32_t x, int32_t y) {
+    struct cwl_output *output = output_at(server, x, y);
+    if (!output) {
+        return (CWLBox){ 0 };
+    }
+    struct wlr_box box;
+    wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
+    return (CWLBox){ box.x, box.y, box.width, box.height };
+}
+
+CWLBox cwl_server_pointer_usable_area(CWLServer *server) {
+    return cwl_server_usable_area_at(server, (int32_t)server->cursor->x, (int32_t)server->cursor->y);
+}
+
 void cwl_server_clear_focus(CWLServer *server) {
     CWLToplevel *previous = server->focused_toplevel;
     if (previous) {
@@ -914,6 +967,9 @@ CWLBox cwl_server_usable_area(CWLServer *server) { return (CWLBox){ 0 }; }
 bool cwl_server_has_seat_session(CWLServer *server) { return false; }
 CWLToplevel *cwl_server_focused_toplevel(CWLServer *server) { return NULL; }
 CWLBox cwl_server_output_box(CWLServer *server) { return (CWLBox){ 0 }; }
+CWLBox cwl_server_usable_area_at(CWLServer *server, int32_t x, int32_t y) { return (CWLBox){ 0 }; }
+CWLBox cwl_server_output_box_at(CWLServer *server, int32_t x, int32_t y) { return (CWLBox){ 0 }; }
+CWLBox cwl_server_pointer_usable_area(CWLServer *server) { return (CWLBox){ 0 }; }
 void cwl_server_clear_focus(CWLServer *server) {}
 void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t size) {}
 bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *variant, const char *options) { return false; }
