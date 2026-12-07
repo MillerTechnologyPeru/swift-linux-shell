@@ -11,6 +11,7 @@ import PackageDescription
 ///   modes.
 /// - `CacaoDock`: the dock, the app grid and launcher entries.
 /// - `CacaoSettings`: the settings daemon and portal backend.
+/// - `CacaoLockScreen`: the lock screen.
 /// - `CacaoCursorTheme`: makes the cursor theme from its drawings, when
 ///   the shell is built.
 /// - `CacaoShellKit`: what the four share: form factor, desktop entries,
@@ -22,6 +23,7 @@ import PackageDescription
 /// - `CToplevelList`: the dock's client of the compositor's window list.
 /// - `CDockClient`: the dock's client of the private dock protocol.
 /// - `CVolume`: the menu bar's client of the sound server.
+/// - `CPAM`: the lock screen's check of a password, through PAM.
 ///
 /// The compositor and its C targets build on Linux only. One wlroots
 /// release is pinned: 0.18.
@@ -46,6 +48,10 @@ let package = Package(
         .executable(
             name: "CacaoSettings",
             targets: ["CacaoSettings"]
+        ),
+        .executable(
+            name: "CacaoLockScreen",
+            targets: ["CacaoLockScreen"]
         ),
         .executable(
             name: "CacaoCursorTheme",
@@ -169,6 +175,27 @@ let package = Package(
                 .linkedLibrary("pulse", .when(platforms: [.linux]))
             ]
         ),
+        .executableTarget(
+            name: "CacaoLockScreen",
+            dependencies: [
+                // Whether a password is the user's.
+                "CPAM",
+                .product(
+                    name: "CacaoSDL",
+                    package: "Cacao"
+                )
+            ],
+            exclude: ["CMakeLists.txt"]
+        ),
+        // The lock screen's check of a password, through PAM. Elsewhere
+        // than Linux it compiles to stubs.
+        .target(
+            name: "CPAM",
+            exclude: ["CMakeLists.txt"],
+            linkerSettings: [
+                .linkedLibrary("pam", .when(platforms: [.linux]))
+            ]
+        ),
         // The dock's client of wlr-foreign-toplevel-management. Elsewhere
         // than Linux it compiles to stubs.
         .target(
@@ -225,6 +252,12 @@ let package = Package(
                     name: "DBus",
                     package: "DBus"
                 )
+            ]
+        ),
+        .testTarget(
+            name: "CPAMTests",
+            dependencies: [
+                "CPAM"
             ]
         ),
         .testTarget(
