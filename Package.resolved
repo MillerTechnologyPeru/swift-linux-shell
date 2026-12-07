@@ -1,5 +1,5 @@
 {
-  "originHash" : "665c40fd1239aa595f4cbc2cd9a3024a1082badd58ff094052dd88d5c5df4184",
+  "originHash" : "c091b2a178f426a4c26c2886f83959456e885fa741cdeacdb5a1b37b8f32d5c1",
   "pins" : [
     {
       "identity" : "cacao",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/PureSwift/Cacao.git",
       "state" : {
         "branch" : "develop",
-        "revision" : "7da44d09ff5d035f993d6e2b7b4c0af6aa65dda7"
+        "revision" : "db93b823bb06f9c162d645fb17093f461897610f"
       }
     },
     {
@@ -62,6 +62,15 @@
       "state" : {
         "revision" : "5f74e4d29c614911dcba497cc049e0c7a05a198d",
         "version" : "0.7.0"
+      }
+    },
+    {
+      "identity" : "swift-argument-parser",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-argument-parser.git",
+      "state" : {
+        "revision" : "6a52f3251125d74daf04fcbd5e6f08a75d074382",
+        "version" : "1.8.2"
       }
     },
     {
