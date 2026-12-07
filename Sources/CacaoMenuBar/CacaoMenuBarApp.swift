@@ -399,8 +399,8 @@ struct MenuBarItemButton: View {
     }
 }
 
-/// Another app's status item: its icon, where it sends one as pixels, and
-/// otherwise its name, until Cacao can look up icon theme names. A click opens its menu when the item is a menu,
+/// Another app's status item: its icon, from the icon theme where it names
+/// one that's there, or as the pixels it sends, and otherwise its name. A click opens its menu when the item is a menu,
 /// as a Mac app's status item with a menu is, and activates it otherwise;
 /// an item that isn't a menu but has one opens it as a context menu.
 struct StatusItemButton: View {
@@ -408,6 +408,8 @@ struct StatusItemButton: View {
     let item: StatusItem
 
     @ObservedObject var statusItems = StatusItems.shared
+
+    @ObservedObject var icons = Icons.shared
 
     var body: some View {
         if let menu = statusItems.menus[item.id], item.itemIsMenu {
@@ -446,9 +448,18 @@ struct StatusItemButton: View {
         return item.iconPixmap
     }
 
+    /// The icon the item names, from the icon theme or the item's own
+    /// folder.
+    private var themed: ThemedIcon? {
+        icons.icon(named: item.iconName, size: StatusItem.iconHeight, folder: item.iconThemePath)
+    }
+
     private var label: some View {
         HStack(spacing: 4) {
-            if let pixmap = icon {
+            if let themed {
+                Image(pngData: themed.png, scale: themed.scale)
+                    .renderingMode(themed.isSymbolic ? .template : .original)
+            } else if let pixmap = icon {
                 // Drawn as tall as the bar's symbols, whatever its size.
                 Image(
                     pixels: Data(pixmap.premultipliedRGBA),
@@ -466,6 +477,6 @@ struct StatusItemButton: View {
             }
         }
         // A name is cut short; an icon is as wide as it is.
-        .frame(maxWidth: icon == nil ? 120 : nil)
+        .frame(maxWidth: themed == nil && icon == nil ? 120 : nil)
     }
 }
