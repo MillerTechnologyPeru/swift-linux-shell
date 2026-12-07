@@ -83,6 +83,11 @@ public struct WindowServerSettings: Equatable, Sendable {
         }
     }
 
+    /// The layouts the keymap has, in its order.
+    public var usableKeyboardLayouts: [KeyboardLayout] {
+        KeyboardLayout.usable(keyboardLayouts ?? [])
+    }
+
     /// The names to make the keyboards' keymap from.
     public var keymapNames: KeymapNames {
         KeymapNames(layouts: keyboardLayouts ?? [], options: keyboardOptions ?? [])
