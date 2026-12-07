@@ -133,7 +133,7 @@ static void seat_request_set_cursor_shape(struct wl_listener *listener, void *da
         server->seat->pointer_state.focused_client != event->seat_client) {
         return;
     }
-    wlr_cursor_set_xcursor(server->cursor, server->cursor_manager, wlr_cursor_shape_v1_name(event->shape));
+    cwl_server_set_cursor_name(server, wlr_cursor_shape_v1_name(event->shape));
 }
 
 // MARK: Virtual pointers
