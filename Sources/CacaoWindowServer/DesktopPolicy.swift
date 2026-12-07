@@ -32,11 +32,20 @@ final class DesktopPolicy: WindowPolicy {
     let doubleClickInterval: TimeInterval = 0.4
 
     func windowMapped(_ window: Window, server: WindowServer) {
-        if !window.isPlaced {
+        if let anchor = window.statusItemAnchor {
+            place(window, under: anchor, server: server)
+            window.isPlaced = true
+        } else if !window.isPlaced {
             place(window, in: server.pointerUsableArea)
             window.isPlaced = true
         }
         server.focus(window)
+    }
+
+    func windowStatusItemChanged(_ window: Window, server: WindowServer) {
+        window.updateTitleBar()
+        guard window.isMapped, let anchor = window.statusItemAnchor else { return }
+        place(window, under: anchor, server: server)
     }
 
     func windowUnmapped(_ window: Window, server: WindowServer) {
@@ -394,6 +403,26 @@ final class DesktopPolicy: WindowPolicy {
         } else {
             server.clearFocus()
         }
+    }
+
+    /// Puts a status item's window right under the item, centered on it and
+    /// kept on the item's screen.
+    private func place(_ window: Window, under anchor: CWLBox, server: WindowServer) {
+        let frame = Self.frame(of: window.geometry, under: anchor, in: server.screenBox(containing: anchor))
+        window.move(x: frame.x, y: frame.y)
+    }
+
+    /// Where a window of a size goes under a status item: centered on the
+    /// item, as far as the screen's sides let it be.
+    static func frame(of size: CWLBox, under anchor: CWLBox, in screen: CWLBox?) -> CWLBox {
+        var x = anchor.x + (anchor.width - size.width) / 2
+        let y = anchor.y + anchor.height
+        if let screen {
+            let margin: Int32 = 4
+            x = min(x, screen.x + screen.width - size.width - margin)
+            x = max(x, screen.x + margin)
+        }
+        return CWLBox(x: x, y: y, width: size.width, height: size.height)
     }
 
     private func place(_ window: Window, in area: CWLBox) {
