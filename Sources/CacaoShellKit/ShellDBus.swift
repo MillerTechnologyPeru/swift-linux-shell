@@ -104,6 +104,14 @@ public enum ShellDBus {
     public static let upowerDeviceInterface = DBusInterface(rawValue: "org.freedesktop.UPower.Device")!
     public static let upowerDisplayDevicePath = DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices/DisplayDevice")!
 
+    /// Bluetooth, from BlueZ on the system bus: its adapters and devices
+    /// are objects under the root, listed by its object manager.
+    public static let bluezName = DBusBusName(rawValue: "org.bluez")!
+    public static let bluezRootPath = DBusObjectPath(rawValue: "/")!
+    public static let objectManagerInterface = DBusInterface(rawValue: "org.freedesktop.DBus.ObjectManager")!
+    public static let bluezAdapterInterface = DBusInterface(rawValue: "org.bluez.Adapter1")!
+    public static let bluezDeviceInterface = DBusInterface(rawValue: "org.bluez.Device1")!
+
     /// The power mode, from power-profiles-daemon on the system bus, under
     /// the name every version of it has.
     public static let powerProfilesName = DBusBusName(rawValue: "net.hadess.PowerProfiles")!
