@@ -66,10 +66,10 @@ if server.hasSeatSession {
     }
 }
 
-// The desktop's look, for the title bars the window server draws, and its
-// effects.
+// The desktop's look, for the title bars the window server draws, and the
+// settings it acts on itself: effects and the cursor theme.
 server.followAppearance()
-server.followEffects()
+server.followSettings()
 
 if let startupCommand {
     // WAYLAND_DISPLAY is already set, so the command connects to this server.
