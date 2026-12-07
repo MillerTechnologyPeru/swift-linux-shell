@@ -478,9 +478,8 @@ final class WindowServer {
             logOut()
         case let .forceQuit(appID):
             forceQuit(appID: appID)
-        default:
-            // Calls added after these, until they're handled.
-            break
+        case let .selectKeyboardLayout(index):
+            selectKeyboardLayout(index)
         }
     }
 
