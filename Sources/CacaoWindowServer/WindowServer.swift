@@ -355,7 +355,7 @@ final class WindowServer {
         case .keyRepeat:
             setKeyRepeat(settings.keyRepeat)
         case .idle:
-            setLockDelay(settings.lockDelay)
+            setIdle(delay: settings.screenOffDelay, locks: settings.locksWithScreenOff)
         }
     }
 
@@ -434,23 +434,36 @@ final class WindowServer {
         log("Keyboard layout \(description)")
     }
 
-    /// Seconds without input until the screen locks, as last given to the
-    /// server: never, until the settings are read.
-    private var lockDelay: UInt32 = 0
+    /// Seconds without input until the screens turn off, as last given to
+    /// the server: never, until the settings are read.
+    private var idleDelay: UInt32 = 0
 
-    private func setLockDelay(_ seconds: UInt32) {
-        guard let server, seconds != lockDelay else { return }
-        lockDelay = seconds
-        log(seconds == 0 ? "The screen doesn't lock when idle" : "The screen locks after \(seconds) seconds idle")
+    /// Whether the screen locks then.
+    private var locksWhenIdle = false
+
+    private func setIdle(delay seconds: UInt32, locks: Bool) {
+        guard let server, seconds != idleDelay || locks != locksWhenIdle else { return }
+        idleDelay = seconds
+        locksWhenIdle = locks
+        if seconds == 0 {
+            log("The screens stay on when idle")
+        } else {
+            log("The screens turn off\(locks ? " and lock" : "") after \(seconds) seconds idle")
+        }
         cwl_server_set_idle_timeout(server, seconds)
     }
 
     /// No one has been at the keyboard or the pointer for a while: the
-    /// shell starts the lock screen, unless the session is locked already.
+    /// screens turn off, and the shell starts the lock screen if the
+    /// settings say to and the session isn't locked already. The lock
+    /// screen is there when the screens come back on.
     private func idle() {
-        guard let server, !cwl_server_is_locked(server) else { return }
-        log("Idle; locking the screen")
-        requestShellAction(.lockScreen)
+        guard let server else { return }
+        if locksWhenIdle, !cwl_server_is_locked(server) {
+            log("Idle; locking the screen")
+            requestShellAction(.lockScreen)
+        }
+        cwl_server_set_screens_on(server, false)
     }
 
     /// How keys repeat, as last given to the server: its own default at
