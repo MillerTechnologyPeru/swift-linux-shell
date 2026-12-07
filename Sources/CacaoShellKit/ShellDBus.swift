@@ -77,6 +77,25 @@ public enum ShellDBus {
     public static let windowServerInterface = DBusInterface(rawValue: "org.pureswift.Cacao.WindowServer1")!
     public static let windowServerPath = DBusObjectPath(rawValue: "/org/pureswift/Cacao/WindowServer")!
 
+    // MARK: Authentication
+
+    /// polkit on the system bus, which asks the session's agent for a
+    /// password when an app wants to do something that needs one. The menu
+    /// bar is that agent. See `AuthenticationAgent`.
+    public static let polkitName = DBusBusName(rawValue: "org.freedesktop.PolicyKit1")!
+    public static let polkitAuthorityInterface = DBusInterface(rawValue: "org.freedesktop.PolicyKit1.Authority")!
+    public static let polkitAuthorityPath = DBusObjectPath(rawValue: "/org/freedesktop/PolicyKit1/Authority")!
+    public static let polkitAgentInterface = DBusInterface(rawValue: "org.freedesktop.PolicyKit1.AuthenticationAgent")!
+
+    /// Where the menu bar serves the agent.
+    public static let polkitAgentPath = DBusObjectPath(rawValue: "/org/pureswift/Cacao/AuthenticationAgent")!
+
+    /// logind on the system bus, which knows the session a process is in.
+    public static let loginName = DBusBusName(rawValue: "org.freedesktop.login1")!
+    public static let loginManagerInterface = DBusInterface(rawValue: "org.freedesktop.login1.Manager")!
+    public static let loginManagerPath = DBusObjectPath(rawValue: "/org/freedesktop/login1")!
+    public static let loginSessionInterface = DBusInterface(rawValue: "org.freedesktop.login1.Session")!
+
     // MARK: System services
 
     /// The battery, from UPower on the system bus. The display device is
