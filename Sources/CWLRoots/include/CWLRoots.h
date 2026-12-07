@@ -85,6 +85,10 @@ typedef struct CWLServerCallbacks {
     /// session is still locked with none: another should be started, as
     /// nothing else can be reached.
     void (*lock_screen_gone)(void *context);
+    /// No one has pressed a key or moved the pointer for the time set
+    /// with `cwl_server_set_idle_timeout`, and no app holds idleness off.
+    /// Told once, until someone is back.
+    void (*idle)(void *context);
     /// The dock asked for Exposé. `app_id` is NULL unless the mode is
     /// CWLExposeModeAppWindows.
     void (*expose_requested)(void *context, CWLExposeMode mode, const char *app_id);
@@ -274,6 +278,10 @@ bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int
 /// Whether the session is locked: a lock screen asked, over
 /// ext-session-lock, and hasn't unlocked since.
 bool cwl_server_is_locked(CWLServer *server);
+
+/// How long without input until `idle` is called, in seconds; 0 for
+/// never, as at first.
+void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds);
 
 /// The window with keyboard focus, or NULL.
 CWLToplevel *cwl_server_focused_toplevel(CWLServer *server);
