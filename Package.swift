@@ -21,6 +21,7 @@ import PackageDescription
 /// - `CShellProtocols`: code generated from protocol XML.
 /// - `CToplevelList`: the dock's client of the compositor's window list.
 /// - `CDockClient`: the dock's client of the private dock protocol.
+/// - `CVolume`: the menu bar's client of the sound server.
 ///
 /// The compositor and its C targets build on Linux only. One wlroots
 /// release is pinned: 0.18.
@@ -101,6 +102,8 @@ let package = Package(
                     name: "CToplevelList",
                     condition: .when(platforms: [.linux])
                 ),
+                // The volume, from the sound server.
+                "CVolume",
                 .product(
                     name: "CacaoHost",
                     package: "Cacao",
@@ -150,6 +153,15 @@ let package = Package(
             exclude: ["protocol", "CMakeLists.txt"],
             linkerSettings: [
                 .linkedLibrary("wayland-client", .when(platforms: [.linux]))
+            ]
+        ),
+        // The menu bar's client of the sound server, over PulseAudio's
+        // protocol. Elsewhere than Linux it compiles to stubs.
+        .target(
+            name: "CVolume",
+            exclude: ["CMakeLists.txt"],
+            linkerSettings: [
+                .linkedLibrary("pulse", .when(platforms: [.linux]))
             ]
         ),
         // The dock's client of wlr-foreign-toplevel-management. Elsewhere
