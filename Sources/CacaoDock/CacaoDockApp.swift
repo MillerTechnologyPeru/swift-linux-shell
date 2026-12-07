@@ -10,7 +10,8 @@
 //  focuses the app's window, and apps without a launcher get icons of their
 //  own after the launchers. Under CacaoWindowServer, an app's windows
 //  minimize to its icon, and the icon's menu shows them in Exposé. The
-//  menu also keeps an app in the dock or removes it.
+//  menu also keeps an app in the dock or removes it. Minimized windows are
+//  shown as small pictures before the trash, and a click brings one back.
 //
 
 import CacaoDrawing
@@ -32,9 +33,10 @@ struct CacaoDockApp: App {
         }
         // Anchored to the bottom edge alone, so centered along it. A layer
         // surface keeps the size it opened with, so it has room for a few
-        // running apps without launchers, and the trash.
+        // running apps without launchers, some minimized windows, and the
+        // trash.
         .defaultSize(
-            width: DockView.width(iconCount: KeptLaunchers.shared.capacity + 1),
+            width: DockView.width(iconCount: KeptLaunchers.shared.capacity + DockView.minimizedSlots + 1),
             height: DockView.height
         )
         .windowLayer(
@@ -111,6 +113,10 @@ struct DockView: View {
     /// How many running apps without launchers get an icon.
     static let otherAppSlots = 4
 
+    /// How many minimized windows get a picture. The rest are still under
+    /// their apps' icons.
+    static let minimizedSlots = 3
+
     /// The width that fits some icons and the divider.
     static func width(iconCount: Int) -> CGFloat {
         let icons = CGFloat(iconCount)
@@ -130,6 +136,15 @@ struct DockView: View {
 
     /// Apps' own dock menus.
     @ObservedObject var menus = DockMenus.shared
+
+    /// Pictures of the minimized windows.
+    @ObservedObject var previews = WindowPreviews.shared
+
+    /// The minimized windows that have a picture, in the order they
+    /// opened, as many as there's room for.
+    var minimizedWindows: [RunningWindow] {
+        Array(running.windows.filter { $0.isMinimized && previews.images[$0.id] != nil }.prefix(Self.minimizedSlots))
+    }
 
     /// The launcher being dragged to a new place, by its desktop file ID.
     @State private var dragged: String?
@@ -202,12 +217,22 @@ struct DockView: View {
             }
             Divider()
                 .frame(width: Self.dividerWidth, height: 48)
+            ForEach(minimizedWindows) { window in
+                Button {
+                    running.activate(window)
+                } label: {
+                    MinimizedWindowIcon(title: window.title ?? "", image: previews.images[window.id])
+                }
+                .buttonStyle(.plain)
+                .help(window.title ?? "")
+            }
             LauncherIcon(systemName: "trash", title: "Trash", drawing: .trash)
         }
         .padding(Self.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: running.windows, initial: true) {
             DockLink.shared.setApps(openApps)
+            previews.follow(running.windows)
         }
     }
 
@@ -335,6 +360,37 @@ extension View {
         } else {
             self
         }
+    }
+}
+
+/// A minimized window in the dock: its picture, as large as fits where an
+/// icon would be, over its title.
+struct MinimizedWindowIcon: View {
+
+    let title: String
+
+    let image: Image?
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Group {
+                if let image {
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                }
+            }
+            .frame(width: 48, height: 48)
+            Text(title)
+                .font(.system(size: 9))
+                .lineLimit(1)
+            // Where an open app's mark is, so the picture lines up with the
+            // icons.
+            Circle()
+                .frame(width: 4, height: 4)
+                .opacity(0)
+        }
+        .frame(width: LauncherIcon.width)
     }
 }
 
