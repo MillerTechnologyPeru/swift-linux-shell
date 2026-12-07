@@ -231,7 +231,7 @@ State of the five additions on 2026-12-01:
 | --- | --- | --- |
 | Global menus | Done | The in-window bar, kept for other desktops, still writes shortcuts as Ctrl+ text |
 | Dock | Partial: `app_id`, a numeric badge and the urgent flag | The dock menu, badges that aren't numbers, and a desktop entry with an icon from the `.icns` |
-| Status items | Written, not yet run with a Mac app: items drawn by the app, clicks with their place, right clicks, `popUpStatusItemMenu:`, `sendActionOn:`, custom views and windows under the item | A run with a real menu bar app |
+| Status items | Run on 2026-12-07 in the VM with a small AppKit program, on Perry built from its `master`: items drawn by the app in the order it made them, a menu whose command changes the item's title, a window and a transient popover under the item that a second click or a click elsewhere closes, right clicks through `sendActionOn:`, and `popUpStatusItemMenu:`. Custom views are written and were not run. | A run with a shipping menu bar app |
 | Look and feel | Partial: live appearance and accent color | Controls reading the tokens, and unified toolbars |
 | Notifications | Partial: `UNUserNotificationCenter` | `NSUserNotificationCenter` |
 
