@@ -1,0 +1,4 @@
+module CVolume {
+    header "CVolume.h"
+    export *
+}
