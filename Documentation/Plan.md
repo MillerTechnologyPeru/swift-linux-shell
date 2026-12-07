@@ -57,7 +57,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 
 | Component | Where it lives | State on 2026-12-01 |
 | --- | --- | --- |
-| Compositor | Shell repo | Runs the session, with sway kept as a fallback. No text-input, blur or rounded corners. |
+| Compositor | Shell repo | Runs the session, with sway kept as a fallback. No blur or rounded corners. |
 | Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state, and the keyboard's layout and the volume can be changed. |
 | Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme, and the trash doesn't open. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
@@ -69,7 +69,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 ### Compositor
 
 - Built on the wlroots scene API through a thin C shim, with window policy (focus, stacking, placement) in Swift.
-- Speaks xdg-shell, layer-shell, xdg-decoration, the KDE appmenu protocol, a window list for the dock, xdg-activation, text-input, primary selection, fractional scale and cursor-shape. X11 apps run through XWayland.
+- Speaks xdg-shell, layer-shell, xdg-decoration, the KDE appmenu protocol, a window list for the dock, xdg-activation, text-input, input-method, virtual-keyboard, primary selection, fractional scale and cursor-shape. X11 apps run through XWayland.
 - Draws title bars in the system style for apps that ask for server-side decorations. That covers Perry's Mac apps, Qt apps and SDL games.
 - Carries one private protocol for the dock: minimize target, window previews and the Exposé trigger.
 - Shadows, rounded corners and blur behind the dock and menu bar sit behind a switch. SceneFX is the candidate, since it replaces the scene API in place.
@@ -85,7 +85,8 @@ State on 2026-12-01:
 - **Keyboard.** The compositor follows the settings service's keyboard layouts, XKB options and key repeat as they change, and starts with the session's (`XKB_DEFAULT_LAYOUT` and the like). Layouts that make no keymap leave the one there was. With more than one layout, Control-Space types in the next, and the menu bar shows the one typed in with a menu of them, which the compositor serves on its session interface. A layout changed by an XKB option's keys is followed too.
 - **Screens.** A new window opens on the screen the pointer is on. A window maximizes into the area left for windows on its own screen, goes full screen on its own screen, and is kept inside that screen's area when the area changes; its screen is the one its middle is on, or the nearest when that screen has gone. A menu is kept on the screen it opens on. The menu bar and the dock are on the first screen only, and Exposé and the slide between spaces are laid out for the first screen. Screens are side by side in the order they're found, with no way to arrange them yet.
 - **X11 apps.** wlroots runs an X server for them, started when the first one connects, and the session's `DISPLAY` names it. A window an X11 app leaves to its window manager is a window like any other: placed, moved, resized, maximized, minimized and closed the same way, in the dock and the menu bar under its class, with the title bar the compositor draws unless the app says it draws its own, as GTK apps do. One that opens full screen, maximized, or at the size of the screen as xterm's `-maximized` does, opens full screen or maximized. Menus, tooltips and other windows that place themselves are shown where they ask, above the windows. Where wlroots was built without XWayland, or there's no `Xwayland` to run, there are simply no X11 apps. Not done: a title bar for a dialog is the same as any window's, a GTK window's invisible border for its shadow counts as part of its size, the clipboard is wlroots' own bridge and untested, and the distro image doesn't have `Xwayland` yet.
-- **Left.** text-input, window previews, and a menu bar on each screen and arranging screens. Shortcuts are matched by the letter the layout types, so a layout without Latin letters loses those with letters. The compositor has no tests.
+- **Text input.** The compositor carries text between the focused app's text field and an input method: fcitx5, ibus or an on-screen keyboard, over text-input-v3 and input-method-v2. The input method learns when a field is in use, with the text around the cursor and what kind of field it is; what it composes shows in the app as it's typed, and what it inserts arrives as text. Its own window, the list of candidates, is shown under the text cursor, above the windows. One that takes the keyboard gets the keys an app would have, after the compositor's own shortcuts, and the keys it sends back through a virtual keyboard go to the app. Any app can add a virtual keyboard, which types as a real one does. With no input method running, nothing changes and apps aren't told there is one. Tried with a stand-in input method and foot; not with fcitx5 or ibus, which the distro doesn't have, and only one input method runs at a time. Not done: text-input-v1 and v2, which Chromium and older apps speak, and X11 apps, which need the input method's own X bridge.
+- **Left.** window previews, and a menu bar on each screen and arranging screens. Shortcuts are matched by the letter the layout types, so a layout without Latin letters loses those with letters. The compositor has no tests.
 
 ### Menu bar
 
@@ -331,7 +332,7 @@ Until distro integration, the exit tests run in a Debian 13 VM. Each phase's sta
     - State: written. Left: the split view and thumbnails.
 7. **Compositor.** Replaces sway: xdg-shell, layer-shell, server-side title bars, appmenu, the window list and the dock protocol.
     - Exit: the full session runs with no sway, Mac windows get system title bars, and the menu bar follows focus through the appmenu protocol.
-    - State: written. Left: window previews and text-input.
+    - State: written. Left: window previews.
 8. **Polish.** Shadows and blur, the minimize animation, Exposé and Spaces, notifications, dock badges and Perry status items.
     - Exit: effects can be turned off from settings, and the session stays usable with them off.
     - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. Left: blur, rounded corners, the effects switch in the Settings app, and what remains of Perry's dock, status items and notifications.
