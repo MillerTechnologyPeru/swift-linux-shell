@@ -267,7 +267,7 @@ void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay) {
     }
 }
 
-static void server_new_keyboard(CWLServer *server, struct wlr_input_device *device) {
+void cwl_server_add_keyboard(CWLServer *server, struct wlr_input_device *device) {
     struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
     // The layout is the settings', or the session's, from the XKB_DEFAULT_*
@@ -305,7 +305,7 @@ static void server_new_input(struct wl_listener *listener, void *data) {
     struct wlr_input_device *device = data;
     switch (device->type) {
     case WLR_INPUT_DEVICE_KEYBOARD:
-        server_new_keyboard(server, device);
+        cwl_server_add_keyboard(server, device);
         break;
     case WLR_INPUT_DEVICE_POINTER:
         wlr_cursor_attach_input_device(server->cursor, device);
