@@ -406,6 +406,10 @@ void cwl_toplevel_finish_animation(CWLToplevel *toplevel);
 /// Keeps a running animation's scale after the window commits.
 void cwl_toplevel_animation_committed(CWLToplevel *toplevel);
 
+/// Puts the window's nodes back as they were while an animation runs, to
+/// read them. `cwl_toplevel_animation_committed` scales them again.
+void cwl_toplevel_animation_pause(CWLToplevel *toplevel);
+
 /// Drops a running animation without putting anything back, as when the
 /// window is destroyed.
 void cwl_toplevel_cancel_animation(CWLToplevel *toplevel);
@@ -518,6 +522,17 @@ void cwl_protocols_finish(CWLServer *server);
 
 /// Sends a window its decoration mode, once it can be sent.
 void cwl_decoration_apply(struct cwl_decoration *decoration);
+
+// MARK: capture.c
+
+/// The size of a picture of the window's frame that fits in a size, no
+/// larger than the frame is. False for a window with no frame.
+bool cwl_toplevel_capture_size(CWLToplevel *toplevel, int max_width, int max_height, int *width, int *height);
+
+/// Draws the window's frame, its title bar and content without its shadow,
+/// scaled into pixels: ARGB8888 with premultiplied alpha, `stride` bytes a
+/// row. The window can be hidden, as a minimized one is.
+bool cwl_toplevel_capture(CWLToplevel *toplevel, uint8_t *pixels, int width, int height, size_t stride);
 
 // MARK: dock.c
 
