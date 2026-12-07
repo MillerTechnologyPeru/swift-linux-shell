@@ -200,7 +200,7 @@ struct NetworkStatus: View {
 }
 
 /// A line of a status menu that says something and does nothing.
-private struct StatusLine: View {
+struct StatusLine: View {
 
     let text: String
 
