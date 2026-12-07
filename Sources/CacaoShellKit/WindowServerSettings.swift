@@ -4,8 +4,8 @@
 //
 
 /// The settings the window server acts on itself, as it has read them from
-/// the settings portal: the desktop's effects, the cursor theme, and the
-/// keyboard's layouts and key repeat. A value it hasn't read is `nil`.
+/// the settings portal: the desktop's effects, the cursor theme, the
+/// keyboard's layouts and key repeat, and when the screen locks. A value it hasn't read is `nil`.
 public struct WindowServerSettings: Equatable, Sendable {
 
     public var effects: Bool?
@@ -24,6 +24,10 @@ public struct WindowServerSettings: Equatable, Sendable {
 
     public var keyRepeatInterval: UInt32?
 
+    public var idleDelay: UInt32?
+
+    public var locksWhenIdle: Bool?
+
     public init() { }
 
     /// What a setting changes in the window server.
@@ -32,11 +36,14 @@ public struct WindowServerSettings: Equatable, Sendable {
         case cursor
         case keymap
         case keyRepeat
+        case idle
     }
 
     private static let interface = "org.gnome.desktop.interface"
     private static let inputSources = "org.gnome.desktop.input-sources"
     private static let keyboard = "org.gnome.desktop.peripherals.keyboard"
+    private static let session = "org.gnome.desktop.session"
+    private static let screensaver = "org.gnome.desktop.screensaver"
 
     /// The portal's keys the window server reads.
     public static let keys: [(namespace: String, key: String)] = [
@@ -48,6 +55,8 @@ public struct WindowServerSettings: Equatable, Sendable {
         (keyboard, "repeat"),
         (keyboard, "delay"),
         (keyboard, "repeat-interval"),
+        (session, "idle-delay"),
+        (screensaver, "lock-enabled"),
     ]
 
     /// Takes a key's value, and returns what it changes. A key the window
@@ -78,6 +87,12 @@ public struct WindowServerSettings: Equatable, Sendable {
         case (Self.keyboard, "repeat-interval", let .uint32(milliseconds)):
             keyRepeatInterval = milliseconds
             return .keyRepeat
+        case (Self.session, "idle-delay", let .uint32(seconds)):
+            idleDelay = seconds
+            return .idle
+        case (Self.screensaver, "lock-enabled", let .bool(on)):
+            locksWhenIdle = on
+            return .idle
         default:
             return nil
         }
@@ -91,6 +106,13 @@ public struct WindowServerSettings: Equatable, Sendable {
     /// The names to make the keyboards' keymap from.
     public var keymapNames: KeymapNames {
         KeymapNames(layouts: keyboardLayouts ?? [], options: keyboardOptions ?? [])
+    }
+
+    /// Seconds without input until the screen locks, with the settings'
+    /// defaults for what hasn't been read; 0 for never.
+    public var lockDelay: UInt32 {
+        let defaults = AppearanceSettings()
+        return (locksWhenIdle ?? defaults.locksWhenIdle) ? (idleDelay ?? defaults.idleDelay) : 0
     }
 
     /// How held keys repeat, with the settings' defaults for what hasn't
