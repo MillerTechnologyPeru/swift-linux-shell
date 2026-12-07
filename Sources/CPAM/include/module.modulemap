@@ -1,0 +1,4 @@
+module CPAM {
+    header "CPAM.h"
+    export *
+}
