@@ -37,6 +37,72 @@ public struct StatusItem: Identifiable, Equatable, Sendable {
     /// An icon theme name.
     public var iconName: String?
 
+    /// A folder with icons of the item's own, to look its names up in
+    /// before the icon themes.
+    public var iconThemePath: String?
+
+    /// The item's icon as pixels, for an item that sends them.
+    public var iconPixmap: Pixmap?
+
+    /// The icon to show while the item asks for attention, as pixels.
+    public var attentionIconPixmap: Pixmap?
+
+    /// An icon as an item sends it: rows of pixels, each alpha, red, green
+    /// and blue, a byte apiece, the alpha not multiplied in.
+    public struct Pixmap: Equatable, Sendable {
+
+        public var width: Int
+
+        public var height: Int
+
+        public var argb: [UInt8]
+
+        public init?(width: Int, height: Int, argb: [UInt8]) {
+            guard width > 0, height > 0, argb.count == width * height * 4 else { return nil }
+            self.width = width
+            self.height = height
+            self.argb = argb
+        }
+
+        /// The pixels as red, green, blue and alpha, the alpha multiplied
+        /// in, as pictures are drawn from.
+        public var premultipliedRGBA: [UInt8] {
+            var pixels = [UInt8](repeating: 0, count: argb.count)
+            var index = 0
+            while index < argb.count {
+                let alpha = UInt32(argb[index])
+                pixels[index] = UInt8((UInt32(argb[index + 1]) * alpha + 127) / 255)
+                pixels[index + 1] = UInt8((UInt32(argb[index + 2]) * alpha + 127) / 255)
+                pixels[index + 2] = UInt8((UInt32(argb[index + 3]) * alpha + 127) / 255)
+                pixels[index + 3] = UInt8(alpha)
+                index += 4
+            }
+            return pixels
+        }
+
+        /// The icon to show `height` points tall, of those an item sends,
+        /// `a(iiay)` on the bus: the smallest with two pixels to the point,
+        /// or else the largest.
+        public static func best(of argument: DBusMessageArgument?, height: Int) -> Pixmap? {
+            guard case let .array(array)? = argument else { return nil }
+            var pixmaps: [Pixmap] = []
+            for element in array {
+                guard case let .struct(fields) = element, fields.count == 3,
+                      case let .int32(width) = fields[0], case let .int32(height) = fields[1],
+                      case let .array(bytes) = fields[2] else { continue }
+                let argb: [UInt8] = bytes.compactMap {
+                    guard case let .byte(byte) = $0 else { return nil }
+                    return byte
+                }
+                if let pixmap = Pixmap(width: Int(width), height: Int(height), argb: argb) {
+                    pixmaps.append(pixmap)
+                }
+            }
+            pixmaps.sort { $0.height < $1.height }
+            return pixmaps.first { $0.height >= height * 2 } ?? pixmaps.last
+        }
+    }
+
     public var status: Status
 
     public var toolTip: String?
@@ -47,7 +113,10 @@ public struct StatusItem: Identifiable, Equatable, Sendable {
     /// Whether a click should show the menu instead of activating it.
     public var itemIsMenu: Bool
 
-    /// What to show for the item until icons are drawn: its title, else
+    /// How tall the menu bar shows an item's icon, in points.
+    public static let iconHeight = 18
+
+    /// What to show for an item with no icon to draw: its title, else
     /// its ID, else its bus name.
     public var displayName: String {
         [title, itemID].compactMap { $0 }.first { !$0.isEmpty } ?? busName.rawValue
@@ -254,6 +323,9 @@ public actor StatusNotifierHost {
             itemID: string("Id"),
             title: string("Title"),
             iconName: string("IconName"),
+            iconThemePath: string("IconThemePath"),
+            iconPixmap: .best(of: properties["IconPixmap"], height: StatusItem.iconHeight),
+            attentionIconPixmap: .best(of: properties["AttentionIconPixmap"], height: StatusItem.iconHeight),
             status: string("Status").flatMap(StatusItem.Status.init(rawValue:)) ?? .active,
             toolTip: toolTip,
             menu: menu,
