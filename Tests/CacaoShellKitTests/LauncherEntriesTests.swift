@@ -105,3 +105,25 @@ struct LauncherEntriesTests {
         await dock.close()
     }
 }
+
+@Suite struct LauncherMenuAddressTests {
+
+    @Test func needsQuicklistAndSender() {
+        var state = LauncherEntryState()
+        #expect(state.menuAddress == nil)
+        state.quicklist = DBusObjectPath(rawValue: "/com/example/Menu")
+        #expect(state.menuAddress == nil)
+        state.sender = ":1.42"
+        #expect(state.menuAddress == LauncherMenuAddress(
+            service: ":1.42",
+            path: DBusObjectPath(rawValue: "/com/example/Menu")!
+        ))
+    }
+
+    @Test func senderAloneIsNoMenu() {
+        var state = LauncherEntryState()
+        state.sender = ":1.42"
+        #expect(state.menuAddress == nil)
+        #expect(state.isEmpty)
+    }
+}
