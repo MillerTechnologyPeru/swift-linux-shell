@@ -111,8 +111,8 @@ State on 2026-12-01:
 State on 2026-12-01:
 
 - **Written.** The layer surface, launchers from desktop entries, running apps from the window list, focusing and minimizing an app's window with a click, and badges, progress, urgency and dock menus from launcher entries.
-- **Launchers.** An icon's menu keeps an app in the dock or removes it, saved in `$XDG_CONFIG_HOME/cacao/dock.json`. Until then the launchers are the first twelve installed apps. The dock keeps the width it opened with.
-- **Left.** Every app has the same placeholder symbol until Cacao has icon themes. Launchers can't be reordered. The trash is drawn from the dock's own vector drawing, from Kenney's Game Icons (CC0), and opening it needs a way to ask Files for the trash.
+- **Launchers.** An icon's menu keeps an app in the dock or removes it, saved in `$XDG_CONFIG_HOME/cacao/dock.json`. Until then the launchers are the first twelve installed apps. Dragging a launcher along the dock moves it to where it's dropped, with the others stepping aside on the way, and the order is saved the same way. Running apps without a launcher aren't dragged, and nothing is dragged into or out of the dock. The dock keeps the width it opened with.
+- **Left.** Every app has the same placeholder symbol until Cacao has icon themes. The trash is drawn from the dock's own vector drawing, from Kenney's Game Icons (CC0), and opening it needs a way to ask Files for the trash.
 - **Dock menus.** An app's launcher entry can name a `quicklist`, a `com.canonical.dbusmenu` object on its connection. The dock reads it and shows its items, with submenus, checkmarks and disabled items, at the top of the icon's menu, above the dock's own items. Choosing one sends the app the click, and the menu follows the app's changes until the app leaves the bus. Items' icons and shortcuts are not shown. Cacao apps don't export a dock menu yet.
 - **Dock protocol.** The dock sets each open app's minimize target to its icon, and an icon's menu shows the app's windows in Exposé. It asks for no previews.
 
