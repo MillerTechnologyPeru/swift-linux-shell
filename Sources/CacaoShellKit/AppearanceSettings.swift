@@ -52,6 +52,13 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
     /// Milliseconds between a held key's repeats.
     public var keyRepeatInterval: UInt32
 
+    /// Seconds without a key pressed or the pointer moved until the
+    /// session is idle; 0 for never.
+    public var idleDelay: UInt32
+
+    /// Whether the screen locks when the session is idle.
+    public var locksWhenIdle: Bool
+
     /// Effects' default for this machine.
     public static var defaultEffects: Bool {
         #if arch(powerpc) || arch(powerpc64)
@@ -77,7 +84,9 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         keyboardOptions: [String] = [],
         keyRepeat: Bool = true,
         keyRepeatDelay: UInt32 = 600,
-        keyRepeatInterval: UInt32 = 40
+        keyRepeatInterval: UInt32 = 40,
+        idleDelay: UInt32 = 300,
+        locksWhenIdle: Bool = true
     ) {
         self.colorScheme = colorScheme
         self.accentColor = accentColor
@@ -95,6 +104,8 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         self.keyRepeat = keyRepeat
         self.keyRepeatDelay = keyRepeatDelay
         self.keyRepeatInterval = keyRepeatInterval
+        self.idleDelay = idleDelay
+        self.locksWhenIdle = locksWhenIdle
     }
 
     /// Reads saved settings. A key the file doesn't have, as when it was
@@ -118,6 +129,8 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         keyRepeat = try container.decodeIfPresent(Bool.self, forKey: .keyRepeat) ?? defaults.keyRepeat
         keyRepeatDelay = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatDelay) ?? defaults.keyRepeatDelay
         keyRepeatInterval = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatInterval) ?? defaults.keyRepeatInterval
+        idleDelay = try container.decodeIfPresent(UInt32.self, forKey: .idleDelay) ?? defaults.idleDelay
+        locksWhenIdle = try container.decodeIfPresent(Bool.self, forKey: .locksWhenIdle) ?? defaults.locksWhenIdle
     }
 }
 
@@ -194,6 +207,12 @@ public extension AppearanceSettings {
                 "repeat": .bool(keyRepeat),
                 "delay": .uint32(keyRepeatDelay),
                 "repeat-interval": .uint32(keyRepeatInterval),
+            ],
+            "org.gnome.desktop.session": [
+                "idle-delay": .uint32(idleDelay),
+            ],
+            "org.gnome.desktop.screensaver": [
+                "lock-enabled": .bool(locksWhenIdle),
             ],
             // The desktop's own: effects, which the window server follows.
             Self.cacaoNamespace: [
