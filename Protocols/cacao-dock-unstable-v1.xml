@@ -24,7 +24,7 @@
   </copyright>
 
   <description summary="private link between the Cacao dock and compositor">
-    The one private protocol of the Cacao desktop. The window list comes from
+    A private protocol of the Cacao desktop. The window list comes from
     an existing protocol; this one carries only what no existing protocol
     does: where minimized windows go, window previews, and the Exposé
     trigger.
