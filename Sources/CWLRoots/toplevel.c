@@ -374,8 +374,7 @@ CWLToplevel *cwl_toplevel_from_surface(CWLServer *server, struct wlr_surface *su
 static void popup_unconstrain(struct cwl_popup *popup) {
     CWLServer *server = popup->server;
     struct wlr_xdg_popup *xdg_popup = popup->xdg_popup;
-    CWLBox output = cwl_server_output_box(server);
-    if (output.width <= 0 || !xdg_popup->parent) {
+    if (!xdg_popup->parent) {
         return;
     }
     int root_x = 0, root_y = 0;
@@ -401,6 +400,13 @@ static void popup_unconstrain(struct cwl_popup *popup) {
         }
         struct wlr_scene_tree *tree = layer->data;
         wlr_scene_node_coords(&tree->node, &root_x, &root_y);
+    }
+    // The output the popup is to open on: the one its anchor is on.
+    struct wlr_box anchor = xdg_popup->scheduled.rules.anchor_rect;
+    CWLBox output = cwl_server_output_box_at(
+        server, root_x + anchor.x + anchor.width / 2, root_y + anchor.y + anchor.height / 2);
+    if (output.width <= 0) {
+        return;
     }
     struct wlr_box box = {
         .x = output.x - root_x,
