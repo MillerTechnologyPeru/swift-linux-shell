@@ -13,6 +13,7 @@ add_library(CWLRoots STATIC
   dock.c
   expose.c
   layer.c
+  lock.c
   protocols.c
   screens.c
   server.c
