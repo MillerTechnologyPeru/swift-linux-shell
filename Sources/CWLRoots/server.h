@@ -33,6 +33,15 @@
 #include <wlr/util/box.h>
 #include <wlr/util/log.h>
 #include <xkbcommon/xkbcommon.h>
+#include <wlr/config.h>
+
+// X11 apps, where wlroots was built to run them.
+#if WLR_HAS_XWAYLAND
+#include <wlr/xwayland.h>
+#define CWL_XWAYLAND 1
+#else
+#define CWL_XWAYLAND 0
+#endif
 
 #include "CWLRoots.h"
 
@@ -89,6 +98,16 @@ struct CWLServer {
     /// Which of the keymap's layouts every keyboard types in.
     uint32_t keyboard_layout;
     struct wl_list appmenus;  // struct cwl_appmenu.link
+
+    struct wlr_compositor *compositor;
+    /// The X server for X11 apps, started when the first one connects, or
+    /// NULL without one.
+    struct wlr_xwayland *xwayland;
+    struct wl_listener xwayland_ready;
+    struct wl_listener xwayland_new_surface;
+    /// X11 windows that place themselves, such as menus and tooltips: above
+    /// the windows and the menu bar.
+    struct wlr_scene_tree *x_unmanaged;
 
     struct wlr_xdg_shell *xdg_shell;
     struct wlr_layer_shell_v1 *layer_shell;
@@ -187,7 +206,19 @@ struct CWLToplevel {
     enum cwl_node_kind kind;
     struct wl_list link;
     CWLServer *server;
+    /// The window's xdg-shell toplevel, or NULL for an X11 window.
     struct wlr_xdg_toplevel *xdg_toplevel;
+    /// The window's X11 window, or NULL for an xdg-shell one.
+    struct wlr_xwayland_surface *xwayland_surface;
+    /// The X11 window's surface in the scene, while it has one.
+    struct wlr_scene_tree *x_surface_tree;
+    /// Whether an X11 window is maximized: xdg-shell keeps its own.
+    bool maximized;
+    struct wl_listener associate;
+    struct wl_listener dissociate;
+    struct wl_listener request_configure;
+    struct wl_listener request_activate;
+    struct wl_listener set_decorations;
     /// The window's frame: its title bar, if the compositor draws one, and
     /// its content.
     struct wlr_scene_tree *scene_tree;
@@ -481,6 +512,48 @@ bool cwl_dock_minimize_target(CWLServer *server, const char *app_id, struct wlr_
 
 /// Frees the minimize targets.
 void cwl_dock_finish(CWLServer *server);
+
+// MARK: server.c
+
+// MARK: toplevel.c, for either kind of window
+
+/// The window's surface, or NULL for an X11 window that has none yet.
+struct wlr_surface *cwl_toplevel_surface(CWLToplevel *toplevel);
+
+/// The window's content in its surface's coordinates: xdg-shell's window
+/// geometry, or the whole of an X11 window.
+void cwl_toplevel_content_box(CWLToplevel *toplevel, struct wlr_box *box);
+
+/// Asks the window to make its content a size. Zero lets it choose.
+void cwl_toplevel_configure_content(CWLToplevel *toplevel, int width, int height);
+
+void cwl_toplevel_set_activated(CWLToplevel *toplevel, bool activated);
+void cwl_toplevel_set_resizing(CWLToplevel *toplevel, bool resizing);
+
+/// Whether the window is maximized or fullscreen.
+bool cwl_toplevel_fills_screen(CWLToplevel *toplevel);
+
+/// The window's frame moved. An X11 window is told where it is, which it
+/// places its menus by.
+void cwl_toplevel_moved(CWLToplevel *toplevel);
+
+/// What every window does as it's mapped, unmapped, drawn again, renamed
+/// and destroyed, whichever shell it's from.
+void cwl_toplevel_did_map(CWLToplevel *toplevel);
+void cwl_toplevel_did_unmap(CWLToplevel *toplevel);
+void cwl_toplevel_did_commit(CWLToplevel *toplevel);
+void cwl_toplevel_details_changed(CWLToplevel *toplevel);
+void cwl_toplevel_will_destroy(CWLToplevel *toplevel);
+
+// MARK: xwayland.c
+
+/// Starts listening for X11 apps. Without wlroots' support, or without an
+/// X server to run, there are none, which is no failure.
+void cwl_xwayland_init(CWLServer *server);
+void cwl_xwayland_finish(CWLServer *server);
+
+/// An X11 window's part of the above.
+void cwl_x_toplevel_configure(CWLToplevel *toplevel, int width, int height);
 
 // MARK: server.c
 
