@@ -64,6 +64,11 @@ final class DesktopPolicy: WindowPolicy {
             server.requestShellAction(.forceQuit)
             return true
         }
+        if shortcut.matches(keysym: Shortcut.space, control: true) {
+            // Control-Space: the next keyboard layout, when there's more
+            // than one. With one, the key is the app's.
+            return server.selectNextKeyboardLayout()
+        }
         return exposeShortcut(shortcut, server: server) || spaceShortcut(shortcut, server: server)
     }
 
