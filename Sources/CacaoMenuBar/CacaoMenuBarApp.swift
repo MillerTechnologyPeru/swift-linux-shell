@@ -306,6 +306,7 @@ struct StatusArea: View {
             // Items with menus look like the rest of the bar's.
             .menuStyle(.borderlessButton)
             KeyboardStatus()
+            BluetoothStatus()
             NetworkStatus()
             VolumeStatus()
             BatteryStatus()
