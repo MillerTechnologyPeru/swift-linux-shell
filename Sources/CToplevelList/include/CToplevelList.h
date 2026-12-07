@@ -55,6 +55,14 @@ void ctl_client_activate(CTLClient *client, uint32_t id);
 /// Minimizes a window.
 void ctl_client_minimize(CTLClient *client, uint32_t id);
 
+/// The connection, a `struct wl_display *`, for other protocols that name
+/// windows by their handles here.
+void *ctl_client_display(CTLClient *client);
+
+/// A window's handle, a `struct zwlr_foreign_toplevel_handle_v1 *` of the
+/// client's connection, or NULL once it has closed.
+void *ctl_client_window_handle(CTLClient *client, uint32_t id);
+
 /// Asks a window to close.
 void ctl_client_close(CTLClient *client, uint32_t id);
 
