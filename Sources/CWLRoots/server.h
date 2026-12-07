@@ -102,6 +102,17 @@ struct CWLServer {
     struct wl_listener lock_destroy;
     /// Waiting to ask for another lock screen, after one went away.
     struct wl_event_source *lock_gone_timer;
+    /// Idleness (idle.c): told to apps, held off by them, and timed for
+    /// Swift.
+    struct wlr_idle_notifier_v1 *idle_notifier;
+    struct wl_listener new_idle_inhibitor;
+    struct wl_event_source *idle_timer;
+    bool idle_ready;
+    /// Seconds without input until Swift is told; 0 for never.
+    uint32_t idle_timeout;
+    /// Whether Swift was told, and no one has been back since.
+    bool idle;
+    struct wlr_idle_inhibit_manager_v1 *idle_inhibit;
     struct wlr_scene_tree *layers[CWL_LAYER_COUNT];
     struct wlr_scene_tree *windows;
     /// Full-screen windows: above the menu bar and dock, under the overlay
@@ -612,6 +623,15 @@ void cwl_screens_finish(CWLServer *server);
 /// Tells Swift the screens changed: arranged by an app, or one came or
 /// went.
 void cwl_screens_changed(CWLServer *server, bool arranged);
+
+// MARK: idle.c
+
+/// Makes the idle-notify and idle-inhibit globals.
+bool cwl_idle_init(CWLServer *server);
+void cwl_idle_finish(CWLServer *server);
+
+/// Someone pressed a key, or moved or pressed the pointer.
+void cwl_idle_activity(CWLServer *server);
 
 // MARK: lock.c
 
