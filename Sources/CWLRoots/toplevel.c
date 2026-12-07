@@ -134,6 +134,11 @@ static void handle_create(CWLToplevel *toplevel) {
     if (toplevel->handle || !server->foreign_toplevels) {
         return;
     }
+    // A status item's window isn't one of the app's windows to the dock.
+    struct wlr_surface *surface = cwl_toplevel_surface(toplevel);
+    if (surface && cwl_status_window_for_surface(server, surface)) {
+        return;
+    }
     struct wlr_foreign_toplevel_handle_v1 *handle = wlr_foreign_toplevel_handle_v1_create(server->foreign_toplevels);
     if (!handle) {
         return;
@@ -172,6 +177,18 @@ static void handle_destroy(CWLToplevel *toplevel) {
     wl_list_remove(&toplevel->handle_request_fullscreen.link);
     wlr_foreign_toplevel_handle_v1_destroy(toplevel->handle);
     toplevel->handle = NULL;
+}
+
+void cwl_toplevel_update_handle(CWLToplevel *toplevel) {
+    struct wlr_surface *surface = cwl_toplevel_surface(toplevel);
+    if (surface && cwl_status_window_for_surface(toplevel->server, surface)) {
+        handle_destroy(toplevel);
+    } else if (toplevel->mapped) {
+        handle_create(toplevel);
+        if (toplevel->server->focused_toplevel == toplevel) {
+            cwl_toplevel_handle_set_activated(toplevel, true);
+        }
+    }
 }
 
 void cwl_toplevel_handle_set_activated(CWLToplevel *toplevel, bool activated) {
@@ -603,6 +620,18 @@ const char *cwl_toplevel_appmenu_path(CWLToplevel *toplevel) {
     return appmenu ? appmenu->path : NULL;
 }
 
+bool cwl_toplevel_status_item_anchor(CWLToplevel *toplevel, CWLBox *anchor) {
+    struct wlr_surface *surface = cwl_toplevel_surface(toplevel);
+    struct cwl_status_window *window = surface ? cwl_status_window_for_surface(toplevel->server, surface) : NULL;
+    if (!window) {
+        return false;
+    }
+    if (anchor) {
+        *anchor = (CWLBox){ window->anchor.x, window->anchor.y, window->anchor.width, window->anchor.height };
+    }
+    return true;
+}
+
 CWLBox cwl_toplevel_geometry(CWLToplevel *toplevel) {
     // The frame: the content, and the title bar above it.
     struct wlr_box geometry;
@@ -725,6 +754,7 @@ const char *cwl_toplevel_title(CWLToplevel *toplevel) { return NULL; }
 const char *cwl_toplevel_app_id(CWLToplevel *toplevel) { return NULL; }
 const char *cwl_toplevel_appmenu_service(CWLToplevel *toplevel) { return NULL; }
 const char *cwl_toplevel_appmenu_path(CWLToplevel *toplevel) { return NULL; }
+bool cwl_toplevel_status_item_anchor(CWLToplevel *toplevel, CWLBox *anchor) { return false; }
 CWLBox cwl_toplevel_geometry(CWLToplevel *toplevel) { return (CWLBox){ 0 }; }
 void cwl_toplevel_set_position(CWLToplevel *toplevel, int32_t x, int32_t y) {}
 void cwl_toplevel_set_size(CWLToplevel *toplevel, int32_t width, int32_t height) {}
