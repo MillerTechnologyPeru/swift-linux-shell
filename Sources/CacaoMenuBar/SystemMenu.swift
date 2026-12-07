@@ -54,11 +54,11 @@ struct SystemMenu: View {
                 openWindow(value: SessionAction.shutDown)
             }
             Divider()
-            // There's no lock screen until phase 9.
-            Button { } label: {
+            Button {
+                SystemActions.shared.lockScreen()
+            } label: {
                 SystemMenuItem(title: "Lock Screen", shortcut: "⌃⌘Q")
             }
-            .disabled(true)
             Button {
                 openWindow(value: SessionAction.logOut)
             } label: {
@@ -339,6 +339,28 @@ final class SystemActions {
         callWindowServer(WindowServerActions.forceQuit, arguments: [.string(appID)])
     }
 
+    // MARK: Locking
+
+    /// Starts the lock screen, which locks the session and exits once
+    /// it's unlocked. The one beside this program, else the one on the
+    /// path.
+    func lockScreen() {
+        let name = "CacaoLockScreen"
+        let process = Process()
+        let beside = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent(name)
+        if let beside, FileManager.default.isExecutableFile(atPath: beside.path) {
+            process.executableURL = beside
+        } else {
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = [name]
+        }
+        do {
+            try process.run()
+        } catch {
+            print("[CacaoMenuBar] Could not start the lock screen: \(error)")
+        }
+    }
+
     // MARK: Requests from the window server
 
     /// The window server took a shortcut whose dialog the menu bar shows.
@@ -348,6 +370,8 @@ final class SystemActions {
             openWindow?(value: SessionAction.logOut)
         case .forceQuit:
             openWindow?(id: Self.forceQuitWindowID)
+        case .lockScreen:
+            lockScreen()
         case .volumeUp:
             Volume.shared.step(up: true)
         case .volumeDown:
