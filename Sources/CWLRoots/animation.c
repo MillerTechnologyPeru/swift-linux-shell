@@ -138,6 +138,12 @@ void cwl_toplevel_animation_committed(CWLToplevel *toplevel) {
     }
 }
 
+void cwl_toplevel_animation_pause(CWLToplevel *toplevel) {
+    if (toplevel->animation) {
+        cwl_snapshot_restore(&toplevel->animation->snapshot);
+    }
+}
+
 void cwl_toplevel_cancel_animation(CWLToplevel *toplevel) {
     // The window's nodes may be gone already: nothing is put back.
     if (toplevel->animation) {
