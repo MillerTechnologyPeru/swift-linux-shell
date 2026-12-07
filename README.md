@@ -24,7 +24,7 @@ The Cacao desktop: a compositor, menu bar, dock and settings service, written in
 | `CVolume` | C target | The menu bar's client of the sound server, over PulseAudio's protocol |
 | `CPAM` | C target | The lock screen's check of a password, through PAM |
 
-- `Protocols/` holds the private dock protocol, and the third-party protocol XML the generated code comes from.
+- `Protocols/` holds the private dock and status item protocols, and the third-party protocol XML the generated code comes from.
 - `Data/` holds the portal registration, the D-Bus service files, the session script and its entries, the login screen's script for greetd, the lock screen's PAM service, and the sway config for the fallback session.
 
 ## Building
