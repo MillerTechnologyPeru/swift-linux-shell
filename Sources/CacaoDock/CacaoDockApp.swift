@@ -128,10 +128,14 @@ struct DockView: View {
 
     @ObservedObject var badges = LauncherBadges.shared
 
+    /// Apps' own dock menus.
+    @ObservedObject var menus = DockMenus.shared
+
     var body: some View {
         HStack(spacing: Self.spacing) {
             ForEach(launchers, id: \.id) { entry in
-                LauncherButton(entry: entry, windows: running.windows(of: entry), state: badges.state(for: entry))
+                let state = badges.state(for: entry)
+                LauncherButton(entry: entry, windows: running.windows(of: entry), state: state, menu: menus.menu(for: state))
             }
             ForEach(otherApps) { app in
                 Button {
@@ -147,7 +151,7 @@ struct DockView: View {
                 }
                 .buttonStyle(.plain)
                 .help(app.windows.last?.title ?? app.name)
-                .iconMenu(windows: app.windows, entry: app.entry)
+                .iconMenu(windows: app.windows, entry: app.entry, menu: menus.menu(for: badges.state(forAppID: app.id)))
             }
             Divider()
                 .frame(width: Self.dividerWidth, height: 48)
@@ -219,6 +223,9 @@ struct LauncherButton: View {
     /// Its badge, progress and urgency.
     let state: LauncherEntryState?
 
+    /// The app's own dock menu.
+    var menu: DockMenu? = nil
+
     var body: some View {
         Button {
             if windows.isEmpty {
@@ -238,22 +245,29 @@ struct LauncherButton: View {
         }
         .buttonStyle(.plain)
         .help(entry.comment ?? entry.name)
-        .iconMenu(windows: windows, entry: entry)
+        .iconMenu(windows: windows, entry: entry, menu: menu)
     }
 }
 
 extension View {
 
-    /// An icon's menu: an open app's windows in Exposé, under a
-    /// compositor that takes the request, and keeping the app in the dock
-    /// or removing it, for an app with a desktop entry. With neither,
-    /// there's no menu.
+    /// An icon's menu: the app's own dock menu, when it has one, then an
+    /// open app's windows in Exposé, under a compositor that takes the
+    /// request, and keeping the app in the dock or removing it, for an app
+    /// with a desktop entry. With none of them, there's no menu.
     @MainActor
     @ViewBuilder
-    func iconMenu(windows: [RunningWindow], entry: DesktopEntry?) -> some View {
+    func iconMenu(windows: [RunningWindow], entry: DesktopEntry?, menu: DockMenu? = nil) -> some View {
         let exposeAppID = DockLink.shared.isAvailable ? windows.last?.appID : nil
-        if exposeAppID != nil || entry != nil {
+        let menu = menu?.isEmpty == false ? menu : nil
+        if exposeAppID != nil || entry != nil || menu != nil {
             contextMenu {
+                if let menu {
+                    DockMenuItems(menu: menu.root, address: menu.address)
+                    if exposeAppID != nil || entry != nil {
+                        Divider()
+                    }
+                }
                 if let exposeAppID {
                     Button("Show All Windows") {
                         DockLink.shared.showExpose(.appWindows, appID: exposeAppID)
