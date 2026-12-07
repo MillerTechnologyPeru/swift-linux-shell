@@ -41,6 +41,7 @@
 extern const struct wl_interface wl_buffer_interface;
 extern const struct wl_interface wl_surface_interface;
 extern const struct wl_interface zcacao_dock_preview_v1_interface;
+extern const struct wl_interface zwlr_foreign_toplevel_handle_v1_interface;
 
 static const struct wl_interface *cacao_dock_unstable_v1_types[] = {
 	NULL,
@@ -54,7 +55,7 @@ static const struct wl_interface *cacao_dock_unstable_v1_types[] = {
 	NULL,
 	NULL,
 	&zcacao_dock_preview_v1_interface,
-	NULL,
+	&zwlr_foreign_toplevel_handle_v1_interface,
 	NULL,
 	NULL,
 	&wl_buffer_interface,
@@ -65,7 +66,7 @@ static const struct wl_message zcacao_dock_manager_v1_requests[] = {
 	{ "set_minimize_target", "soiiii", cacao_dock_unstable_v1_types + 4 },
 	{ "unset_minimize_target", "s", cacao_dock_unstable_v1_types + 0 },
 	{ "show_expose", "u?s", cacao_dock_unstable_v1_types + 0 },
-	{ "get_preview", "nsii", cacao_dock_unstable_v1_types + 10 },
+	{ "get_preview", "noii", cacao_dock_unstable_v1_types + 10 },
 };
 
 WL_PRIVATE const struct wl_interface zcacao_dock_manager_v1_interface = {
