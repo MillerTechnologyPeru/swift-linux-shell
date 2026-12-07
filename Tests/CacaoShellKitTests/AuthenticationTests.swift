@@ -65,9 +65,27 @@ import Testing
         return url
     }
 
+    /// Starts a helper, trying again while the kernel calls its file busy.
+    ///
+    /// Linux refuses to run a file that is open for writing anywhere, and a
+    /// process another test starts while the stand-in is being written holds
+    /// it open until that process runs its own program.
+    private func start(_ url: URL, cookie: String) async throws -> AuthenticationHelper {
+        var attempt = 0
+        while true {
+            do {
+                return try AuthenticationHelper(user: "someone", cookie: cookie, path: url.path)
+            } catch {
+                attempt += 1
+                guard attempt < 50, "\(error)".contains("Text file busy") else { throw error }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+        }
+    }
+
     /// Everything a helper says, answering its prompt.
     private func run(_ url: URL, cookie: String = "the-cookie", answer: String) async throws -> [AuthenticationHelper.Event] {
-        let helper = try AuthenticationHelper(user: "someone", cookie: cookie, path: url.path)
+        let helper = try await start(url, cookie: cookie)
         var events = [AuthenticationHelper.Event]()
         for await event in helper.events {
             events.append(event)
@@ -92,7 +110,9 @@ import Testing
     }
 
     @Test func helperThatSaysNothingFails() async throws {
-        #expect(try await run(URL(fileURLWithPath: "/bin/true"), answer: "") == [.failure])
+        // macOS keeps it in /usr/bin.
+        let path = FileManager.default.isExecutableFile(atPath: "/bin/true") ? "/bin/true" : "/usr/bin/true"
+        #expect(try await run(URL(fileURLWithPath: path), answer: "") == [.failure])
     }
 
     @Test func helperThatRefusesTheCookieFails() async throws {
