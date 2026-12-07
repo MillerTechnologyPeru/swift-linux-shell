@@ -77,6 +77,10 @@ typedef struct CWLServerCallbacks {
     /// The area left for windows changed, because an output or a layer
     /// surface with an exclusive zone came or went.
     void (*usable_area_changed)(void *context, CWLBox area);
+    /// The screens changed. Either an app arranged them, which is worth
+    /// keeping, or one came or went, and an arrangement kept for the ones
+    /// there are now can be put back.
+    void (*screens_changed)(void *context, bool arranged);
     /// The dock asked for Exposé. `app_id` is NULL unless the mode is
     /// CWLExposeModeAppWindows.
     void (*expose_requested)(void *context, CWLExposeMode mode, const char *app_id);
@@ -233,6 +237,35 @@ CWLBox cwl_server_output_box_at(CWLServer *server, int32_t x, int32_t y);
 
 /// The usable area of the output the pointer is on.
 CWLBox cwl_server_pointer_usable_area(CWLServer *server);
+
+/// A screen as it's arranged.
+typedef struct CWLScreen {
+    /// The connector's name, such as `eDP-1`, which stays the same from
+    /// one session to the next. Valid until the screens change.
+    const char *name;
+    /// Where it is among the screens, and its size there, in layout
+    /// coordinates.
+    CWLBox box;
+    float scale;
+} CWLScreen;
+
+/// How many screens there are.
+int32_t cwl_server_screen_count(CWLServer *server);
+
+/// A screen, in the order they were found. The first is the one the menu
+/// bar and the dock are on.
+CWLScreen cwl_server_screen_at(CWLServer *server, int32_t index);
+
+/// Screens are moved between these two, however many: the windows and the
+/// shell's own surfaces follow at the end, each window with the screen it
+/// was on, and not through wherever the screens were on the way.
+void cwl_server_begin_arranging_screens(CWLServer *server);
+void cwl_server_end_arranging_screens(CWLServer *server);
+
+/// Moves a screen among the others, and sets its scale unless that's 0,
+/// between `cwl_server_begin_arranging_screens` and its end. False if
+/// there's no screen by the name.
+bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale);
 
 /// The window with keyboard focus, or NULL.
 CWLToplevel *cwl_server_focused_toplevel(CWLServer *server);
