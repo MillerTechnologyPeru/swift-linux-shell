@@ -88,7 +88,12 @@ struct PortalSettingsTests {
                 Issue.record("ReadAll returned \(reply)")
                 return
             }
-            #expect(Set(namespaces.compactMap(\.key.stringValue)) == ["org.gnome.desktop.interface", "org.gnome.desktop.wm.preferences"])
+            #expect(Set(namespaces.compactMap(\.key.stringValue)) == [
+                "org.gnome.desktop.interface",
+                "org.gnome.desktop.wm.preferences",
+                "org.gnome.desktop.input-sources",
+                "org.gnome.desktop.peripherals.keyboard",
+            ])
         }
     }
 
@@ -101,6 +106,58 @@ struct PortalSettingsTests {
                 name: "version"
             )
             #expect(version == .uint32(2))
+        }
+    }
+
+    private func set(_ client: DBusConnection, _ namespace: String, _ key: String, _ value: PortalValue) async throws {
+        try await client.callMethod(
+            destination: ShellDBus.settingsName,
+            path: ShellDBus.settingsPath,
+            interface: ShellDBus.settingsInterface,
+            method: DBusMember(rawValue: "Set")!,
+            arguments: [.string(namespace), .string(key), value.variant]
+        )
+    }
+
+    @Test func keyboardLayoutsAndKeyRepeat() async throws {
+        try await withService { client, store in
+            // None at first: the layout is the session's.
+            let none = try await read(client, "org.gnome.desktop.input-sources", "sources")
+            #expect(none.flatMap(PortalValue.init) == .stringPairs([]))
+            #expect(none.map { String($0.type) } == "a(ss)")
+
+            // An input method among the sources isn't a layout, and neither
+            // is a name XKB couldn't have.
+            try await set(client, "org.gnome.desktop.input-sources", "sources", .stringPairs([
+                .init("xkb", "us"),
+                .init("ibus", "anthy"),
+                .init("xkb", "de+nodeadkeys"),
+                .init("xkb", "fr,es"),
+            ]))
+            try await set(client, "org.gnome.desktop.input-sources", "xkb-options", .strings(["compose:ralt", "no good"]))
+            try await set(client, "org.gnome.desktop.peripherals.keyboard", "delay", .uint32(300))
+            try await set(client, "org.gnome.desktop.peripherals.keyboard", "repeat", .bool(false))
+
+            let settings = await store.settings
+            #expect(settings.keyboardLayouts == [
+                KeyboardLayout(layout: "us"),
+                KeyboardLayout(layout: "de", variant: "nodeadkeys"),
+            ])
+            #expect(settings.keyboardOptions == ["compose:ralt"])
+            #expect(settings.keyRepeatDelay == 300)
+            #expect(!settings.keyRepeat)
+
+            let sources = try await read(client, "org.gnome.desktop.input-sources", "sources")
+            #expect(sources.flatMap(PortalValue.init) == .stringPairs([.init("xkb", "us"), .init("xkb", "de+nodeadkeys")]))
+            let options = try await read(client, "org.gnome.desktop.input-sources", "xkb-options")
+            #expect(options.flatMap(PortalValue.init) == .strings(["compose:ralt"]))
+
+            // No layouts again, and no options.
+            try await set(client, "org.gnome.desktop.input-sources", "sources", .stringPairs([]))
+            try await set(client, "org.gnome.desktop.input-sources", "xkb-options", .strings([]))
+            let cleared = await store.settings
+            #expect(cleared.keyboardLayouts.isEmpty)
+            #expect(cleared.keyboardOptions.isEmpty)
         }
     }
 
