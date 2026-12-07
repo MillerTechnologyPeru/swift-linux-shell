@@ -24,7 +24,8 @@ typedef struct CVLCallbacks {
     void (*changed)(void *context, bool available, double volume, bool muted);
 } CVLCallbacks;
 
-/// Starts following the sound server, waiting for one if none runs yet.
+/// Starts following the sound server, waiting for one if none runs yet,
+/// and for the next one when it goes.
 /// Returns NULL where there's no client library, as off Linux.
 CVLClient *cvl_client_connect(CVLCallbacks callbacks);
 
