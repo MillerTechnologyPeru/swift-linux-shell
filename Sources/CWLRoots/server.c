@@ -185,17 +185,60 @@ static void keyboard_destroy(struct wl_listener *listener, void *data) {
     free(keyboard);
 }
 
+/// A keymap from XKB's names, or NULL when they make none. NULL names are
+/// the session's.
+static struct xkb_keymap *keymap_from_names(const char *layout, const char *variant, const char *options) {
+    struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+    if (!context) {
+        return NULL;
+    }
+    struct xkb_rule_names names = { .layout = layout, .variant = variant, .options = options };
+    struct xkb_keymap *keymap = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+    xkb_context_unref(context);
+    return keymap;
+}
+
+bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *variant, const char *options) {
+    struct xkb_keymap *keymap = keymap_from_names(layout, variant, options);
+    if (!keymap) {
+        return false;
+    }
+    if (server->keymap) {
+        xkb_keymap_unref(server->keymap);
+    }
+    server->keymap = keymap;
+    // The seat tells apps of its keyboard's new keymap.
+    struct cwl_keyboard *keyboard;
+    wl_list_for_each(keyboard, &server->keyboards, link) {
+        wlr_keyboard_set_keymap(keyboard->wlr_keyboard, keymap);
+    }
+    return true;
+}
+
+void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay) {
+    server->key_repeat_rate = rate < 0 ? 0 : rate;
+    server->key_repeat_delay = delay < 0 ? 0 : delay;
+    struct cwl_keyboard *keyboard;
+    wl_list_for_each(keyboard, &server->keyboards, link) {
+        wlr_keyboard_set_repeat_info(keyboard->wlr_keyboard, server->key_repeat_rate, server->key_repeat_delay);
+    }
+}
+
 static void server_new_keyboard(CWLServer *server, struct wlr_input_device *device) {
     struct wlr_keyboard *wlr_keyboard = wlr_keyboard_from_input_device(device);
 
-    // The layout comes from the XKB_DEFAULT_* environment until the settings
-    // service provides one.
-    struct xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-    struct xkb_keymap *keymap = xkb_keymap_new_from_names(context, NULL, XKB_KEYMAP_COMPILE_NO_FLAGS);
-    wlr_keyboard_set_keymap(wlr_keyboard, keymap);
-    xkb_keymap_unref(keymap);
-    xkb_context_unref(context);
-    wlr_keyboard_set_repeat_info(wlr_keyboard, 25, 600);
+    // The layout is the settings', or the session's, from the XKB_DEFAULT_*
+    // environment, until the settings are read.
+    if (server->keymap) {
+        wlr_keyboard_set_keymap(wlr_keyboard, server->keymap);
+    } else {
+        struct xkb_keymap *keymap = keymap_from_names(NULL, NULL, NULL);
+        if (keymap) {
+            wlr_keyboard_set_keymap(wlr_keyboard, keymap);
+            xkb_keymap_unref(keymap);
+        }
+    }
+    wlr_keyboard_set_repeat_info(wlr_keyboard, server->key_repeat_rate, server->key_repeat_delay);
 
     struct cwl_keyboard *keyboard = calloc(1, sizeof(*keyboard));
     keyboard->server = server;
@@ -571,6 +614,8 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     server->callbacks = callbacks;
     server->wake_fd = -1;
     server->effects = true;
+    server->key_repeat_rate = 25;
+    server->key_repeat_delay = 600;
     wl_list_init(&server->outputs);
     wl_list_init(&server->toplevels);
     wl_list_init(&server->keyboards);
@@ -755,6 +800,9 @@ void cwl_server_destroy(CWLServer *server) {
     if (server->shadow_image) {
         wlr_buffer_drop(server->shadow_image);
     }
+    if (server->keymap) {
+        xkb_keymap_unref(server->keymap);
+    }
     cwl_expose_finish(server);
     cwl_dock_finish(server);
     cwl_spaces_finish(server);
@@ -827,6 +875,8 @@ CWLToplevel *cwl_server_focused_toplevel(CWLServer *server) { return NULL; }
 CWLBox cwl_server_output_box(CWLServer *server) { return (CWLBox){ 0 }; }
 void cwl_server_clear_focus(CWLServer *server) {}
 void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t size) {}
+bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *variant, const char *options) { return false; }
+void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay) {}
 void cwl_toplevel_begin_move(CWLToplevel *toplevel) {}
 void cwl_toplevel_begin_resize(CWLToplevel *toplevel, CWLEdges edges) {}
 
