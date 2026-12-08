@@ -11,6 +11,7 @@ add_library(CWLRoots STATIC
   animation.c
   appmenu.c
   capture.c
+  corners.c
   dock.c
   expose.c
   idle.c
@@ -37,6 +38,14 @@ target_include_directories(CWLRoots
     ${CMAKE_CURRENT_SOURCE_DIR}/include
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR})
+
+# SceneFX has the scene API's names, so it's linked before wlroots: the
+# first of the two is the one used.
+if(CACAO_SHELL_SCENEFX)
+  pkg_check_modules(SCENEFX REQUIRED IMPORTED_TARGET scenefx-0.3)
+  target_compile_definitions(CWLRoots PRIVATE CACAO_SCENEFX)
+  target_link_libraries(CWLRoots PRIVATE PkgConfig::SCENEFX)
+endif()
 
 target_link_libraries(CWLRoots PRIVATE
   CShellProtocols
