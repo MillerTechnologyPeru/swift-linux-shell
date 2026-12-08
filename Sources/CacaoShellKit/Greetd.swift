@@ -125,7 +125,10 @@ public final class GreetdClient: @unchecked Sendable {
         #else
         let stream = SOCK_STREAM
         #endif
-        descriptor = socket(AF_UNIX, stream, 0)
+        // Kept apart from the property until it's connected: once every
+        // property is set, a throw runs `deinit` too, which would close the
+        // socket a second time, and by then the number may be another's.
+        let descriptor = socket(AF_UNIX, stream, 0)
         guard descriptor >= 0 else {
             throw Failure.notConnected(errno)
         }
@@ -149,6 +152,7 @@ public final class GreetdClient: @unchecked Sendable {
             close(descriptor)
             throw Failure.notConnected(code)
         }
+        self.descriptor = descriptor
     }
 
     deinit {
