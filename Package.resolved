@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/DBus.git",
       "state" : {
-        "revision" : "57a53fb33911924520d188afc66eaf588b3817a3",
-        "version" : "0.3.1"
+        "revision" : "4adea5311a3a10b502674ad7fa11fa5666f408ae",
+        "version" : "0.3.3"
       }
     },
     {
