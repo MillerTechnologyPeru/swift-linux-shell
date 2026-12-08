@@ -58,7 +58,7 @@ swift run CacaoWindowServer -s foot
 
 ### Rounded corners and blur
 
-Windows have rounded corners, and the desktop is blurred behind the dock and the menu bar, with the desktop's effects on, when the compositor is built on [SceneFX](https://github.com/wlrfx/scenefx), which takes the place of wlroots' scene API. It is optional and off by default: SceneFX isn't in Debian, draws with OpenGL ES only, and says of itself that it isn't ready for compositors other than SwayFX. Release 0.3 is the one for wlroots 0.18; the releases for wlroots 0.20 haven't been tried.
+Windows have rounded corners, and the desktop is blurred behind the dock and the menu bar, with the desktop's effects on, when the compositor is built on [SceneFX](https://github.com/wlrfx/scenefx), which takes the place of wlroots' scene API. It is optional and off by default: SceneFX isn't in Debian, draws with OpenGL ES only, and says of itself that it isn't ready for compositors other than SwayFX. Release 0.3 is the one for wlroots 0.18; the releases for wlroots 0.20 haven't been tried. The dock and the menu bar are seen through while effects are on, in either build; only a build on SceneFX blurs what is behind them.
 
 ```sh
 # SceneFX 0.3, built with meson and installed to a prefix
