@@ -765,7 +765,12 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
         wlr_log(WLR_ERROR, "Could not create a wlroots backend");
         goto fail;
     }
+#ifdef CACAO_SCENEFX
+    // SceneFX draws its effects with a renderer of its own, on OpenGL ES.
+    server->renderer = fx_renderer_create(server->backend);
+#else
     server->renderer = wlr_renderer_autocreate(server->backend);
+#endif
     if (!server->renderer) {
         wlr_log(WLR_ERROR, "Could not create a renderer");
         goto fail;
