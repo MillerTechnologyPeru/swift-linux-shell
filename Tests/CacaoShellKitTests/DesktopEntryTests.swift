@@ -66,5 +66,10 @@ import Testing
         let entries = DesktopEntry.installed(in: [user, system])
         #expect(entries.map(\.id) == ["app", "vendor-tool"])
         #expect(entries.first?.name == "Mine")
+
+        // One entry by its ID, as for an app whose entry came later.
+        #expect(DesktopEntry.named("app", in: [user, system])?.name == "Mine")
+        #expect(DesktopEntry.named("tool", in: [user, system]) == nil)
+        #expect(DesktopEntry.named("../app", in: [user]) == nil)
     }
 }
