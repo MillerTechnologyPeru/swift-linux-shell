@@ -44,7 +44,9 @@ struct CacaoDockApp: App {
             edges: .bottom,
             exclusiveZone: DockView.height,
             keyboardInteractivity: .none,
-            namespace: "cacao-dock"
+            namespace: "cacao-dock",
+            // The dock draws what it's on, seen through with effects on.
+            isOpaque: false
         )
     }
 }
@@ -252,6 +254,7 @@ struct DockView: View {
         }
         .padding(Self.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(BarBackground())
         .onChange(of: running.windows, initial: true) {
             DockLink.shared.setApps(openApps)
             previews.follow(running.windows)
