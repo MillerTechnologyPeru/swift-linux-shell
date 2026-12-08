@@ -59,7 +59,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | --- | --- | --- |
 | Compositor | Shell repo | Runs the session, with sway kept as a fallback. No blur or rounded corners. |
 | Menu bar | Shell repo | App menus, status items, notifications and the system menu work. The battery and the network show their state, and the keyboard's layout and the volume can be changed. |
-| Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. No icons from a theme, and the trash doesn't open. |
+| Dock | Shell repo | Launchers, running apps and badges work. Windows minimize to their app's icon, and apps can be kept in the dock or removed. The trash opens Files at the trash, once Files takes `--trash`. Icons a theme has only as SVG are missing. |
 | Settings service and portal backend | Shell repo | Done for appearance and effects. |
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
 | Style package and host changes | Cacao | Done. Icon themes find PNG files only. |
@@ -127,7 +127,7 @@ State on 2026-12-01:
 
 - **Written.** The layer surface, launchers from desktop entries, running apps from the window list, focusing and minimizing an app's window with a click, and badges, progress, urgency and dock menus from launcher entries.
 - **Launchers.** An icon's menu keeps an app in the dock or removes it, saved in `$XDG_CONFIG_HOME/cacao/dock.json`. Until then the launchers are the first twelve installed apps. Dragging a launcher along the dock moves it to where it's dropped, with the others stepping aside on the way, and the order is saved the same way. Running apps without a launcher aren't dragged, and nothing is dragged into or out of the dock. The dock keeps the width it opened with.
-- **Left.** An app whose icon the themes have only as an SVG, or not at all, has the placeholder symbol, as GNOME's own apps do on Debian; the others have their icons, from their desktop entries. The trash is drawn from the dock's own vector drawing, from Kenney's Game Icons (CC0), and opening it needs a way to ask Files for the trash.
+- **Left.** An app whose icon the themes have only as an SVG, or not at all, has the placeholder symbol, as GNOME's own apps do on Debian; the others have their icons, from their desktop entries. The trash is drawn from the dock's own vector drawing, from Kenney's Game Icons (CC0), and a click starts `files --trash`, which Files answers once swift-linux-core-apps#23 is in.
 - **Dock menus.** An app's launcher entry can name a `quicklist`, a `com.canonical.dbusmenu` object on its connection. The dock reads it and shows its items, with submenus, checkmarks and disabled items, at the top of the icon's menu, above the dock's own items. Choosing one sends the app the click, and the menu follows the app's changes until the app leaves the bus. Items' icons and shortcuts are not shown. Cacao apps don't export a dock menu yet.
 - **Dock protocol.** The dock sets each open app's minimize target to its icon, and an icon's menu shows the app's windows in Exposé.
 - **Minimized windows.** A minimized window is shown as a small picture of itself before the trash, with its title, and a click brings it back. The picture is the compositor's preview, taken when the window is minimized, and it's still under its app's icon too, where it minimizes to. Three have room; more are under their apps' icons only. Under a compositor without the dock protocol there are no pictures. Not done: a window minimizing to its picture and not its app's icon, and the dock growing to fit.
@@ -156,7 +156,7 @@ State on 2026-12-01:
 
 - **Written.** The store, kept in `$XDG_CONFIG_HOME/cacao/settings.json`. The portal Settings backend, version 2, with `SettingChanged`. Answers for `org.gnome.desktop.interface` and `org.gnome.desktop.wm.preferences`. The keyboard's layouts, XKB options and key repeat under GNOME's keys, `org.gnome.desktop.input-sources` and `org.gnome.desktop.peripherals.keyboard`, which the compositor follows. The shell's own `Set` method, and an effects setting that is off by default on PowerPC. It also holds a form factor for each screen, which nothing reads yet.
 - **Elsewhere.** The file chooser portal is Files' own backend, and notifications are the menu bar's. The Settings app in swift-linux-core-apps changes appearance through this service.
-- **Left.** The Settings app has no switch for effects and no keyboard pane, so layouts are set over D-Bus for now. Its Power pane sets `idle-delay` and `lock-enabled` through this service. Screenshot, screencast and inhibit fall back to the wlroots portal.
+- **Left.** The Settings app has a switch for effects but no keyboard pane, so layouts are set over D-Bus for now. Its Power pane sets `idle-delay` and `lock-enabled` through this service. Screenshot, screencast and inhibit fall back to the wlroots portal.
 
 ### Style package (Cacao)
 
@@ -164,7 +164,7 @@ State on 2026-12-01:
 - Colors, gradients, radii, fonts and metrics live in a small module with no SwiftUI dependency, so Perry's AppKit can read the same values.
 - Light and dark variants, tinted by the accent color.
 
-State on 2026-12-01: done. The styles are in the `Cacao` module and are the default look of every Cacao app, and `.interfaceLook(.stock)` selects the stock styles. The tokens are the `CacaoTokens` module. Double-clicking a title bar does not maximize yet.
+State on 2026-12-01: done. The styles are in the `Cacao` module and are the default look of every Cacao app, and `.interfaceLook(.stock)` selects the stock styles. The tokens are the `CacaoTokens` module. Double-clicking a title bar zooms the window, and again puts it back: the compositor counts an app's two requests to move, since an app that draws its own title bar never sees the presses.
 
 ### Cacao host changes
 
@@ -345,17 +345,17 @@ What the rerun found:
 - **The file chooser came up blank.** xdg-desktop-portal starts Files' chooser through D-Bus, which gave it the display but not the session's choice of Wayland, so it drew on the X server and showed nothing. The window server and sway's config now hand that choice to the services D-Bus starts, which phase 6 needed.
 - **CI's package jobs had failed at their test step** since the polkit agent's helper tests, on a file still open for writing on Linux and on a path macOS lacks. The tests are fixed; the run for that fix had not finished when this was written.
 - **The window server hands its display to D-Bus only with a seat**, so with no display the test session did that step itself, and had the D-Bus service files an install puts in place. An installed session on real hardware is phase 10's test.
-- **Effects were turned off through the settings service.** The switch in the Settings app is still to come, as phase 8's state says.
+- **Effects were turned off through the settings service.** The switch in the Settings app came later and was tried on its own: it turns the setting off and on.
 
 1. **Foundations.** The shell repo scaffold, PureSwift/DBus wired into Cacao and Perry, layer-shell surfaces in `CacaoHost`, `app_id`, and the style token module.
     - Exit: a Cacao window anchors to the top edge under sway and reserves its space, a Swift test calls a method on the session bus, and the shell repo builds its four executables in CI.
     - State: written. CI builds the package on macOS and Linux, and the CMake build on Linux.
 2. **Look.** Style package and borderless window chrome.
     - Exit: `CacaoDemo` runs with the new styles and a custom title bar that drags and resizes, in light and dark.
-    - State: written. Left: double-clicking a title bar to maximize.
+    - State: written.
 3. **Shell under sway.** Dock with launchers and a window list, menu bar with clock and status area, and the desktop surface with wallpaper.
     - Exit: the session starts with the three surfaces, and apps launch and switch from the dock.
-    - State: written, with apps' icons from the icon theme. Left: icons the themes have only as SVG, then the trash.
+    - State: written, with apps' icons from the icon theme. Left: icons the themes have only as SVG, which the distro build renders, and Files' side of opening the trash.
 4. **Global menus.** Menu export in Cacao, menu export in Perry, the menu bar's reader, and an interim way to find the focused app's menu by `app_id`.
     - Exit: a Cacao app and a loaded Mac app both show and operate their menus in the bar, and Perry hides its in-window bar.
     - State: written.
@@ -370,7 +370,7 @@ What the rerun found:
     - State: written.
 8. **Polish.** Shadows and blur, the minimize animation, Exposé and Spaces, notifications, dock badges and Perry status items.
     - Exit: effects can be turned off from settings, and the session stays usable with them off.
-    - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. Left: blur, rounded corners, the effects switch in the Settings app, and what remains of Perry's dock, status items and notifications.
+    - State: shadows, the effects setting, the minimize animation, Exposé, Spaces, notifications and dock badges are written. The effects switch is in the Settings app. Left: blur, rounded corners, and what remains of Perry's dock, status items and notifications.
 9. **Desktop completion.** Login and lock screen, a polkit agent, and network, Bluetooth and power controls in the menu bar and settings.
     - Exit: the desktop session needs none of the distro's stand-in tools, and every exit test from phases 1 to 8 still passes.
     - State: written. The lock screen is written, and the compositor locks the session for it; the menu bar is the polkit agent and has the power modes, Wi-Fi and Bluetooth. The login screen is written, for greetd. The Settings app in swift-linux-core-apps has Wi-Fi, Bluetooth with pairing, and Power: the battery, the power mode, and when the screens turn off and lock. With that, everything the phase lists is written. The exit tests of phases 1 to 8 were run again on 2026-12-07 and pass, as the note above the phases records. Not yet shown: Wi-Fi and Bluetooth against real hardware, which the VM has none of, and greetd itself. The system menu already has Sleep, Restart, Shut Down and Log Out, and the menu bar shows the battery and the network without controlling them.
