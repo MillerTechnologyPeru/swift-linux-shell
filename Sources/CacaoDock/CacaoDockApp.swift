@@ -61,6 +61,20 @@ enum Launchers {
     /// without one.
     static let installed = DesktopEntry.installed()
 
+    /// Entries found after the others were read, by app ID; nil for an app
+    /// that had none when it was first looked for.
+    @MainActor private static var foundLater = [String: DesktopEntry?]()
+
+    /// The entry of a running app: an installed one, or one written since
+    /// the dock started, looked for once.
+    @MainActor static func entry(forAppID appID: String) -> DesktopEntry? {
+        if let entry = installed.first(where: { $0.matches(appID: appID) }) { return entry }
+        if let known = foundLater[appID] { return known }
+        let entry = DesktopEntry.named(appID)
+        foundLater[appID] = .some(entry)
+        return entry
+    }
+
     /// Starts an app from its desktop entry.
     static func launch(_ entry: DesktopEntry) {
         guard let commandLine = entry.commandLine else { return }
@@ -300,7 +314,7 @@ struct DockView: View {
             } else {
                 // With no desktop entry, the app_id's last part: CacaoDemo for
                 // org.pureswift.CacaoDemo.
-                let entry = Launchers.installed.first { $0.matches(appID: appID) }
+                let entry = Launchers.entry(forAppID: appID)
                 let name = entry?.name ?? appID.split(separator: ".").last.map(String.init) ?? appID
                 apps.append(OtherApp(id: appID, name: name, entry: entry, windows: [window]))
             }
