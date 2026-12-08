@@ -10,6 +10,7 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 add_library(CWLRoots STATIC
   animation.c
   appmenu.c
+  blur.c
   capture.c
   corners.c
   dock.c
