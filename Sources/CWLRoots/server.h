@@ -529,6 +529,15 @@ void cwl_toplevel_update_shadow(CWLToplevel *toplevel);
 /// unless it fills the screen. Without SceneFX, nothing.
 void cwl_toplevel_update_corners(CWLToplevel *toplevel);
 
+// MARK: blur.c
+
+/// Blurs what's behind the dock or the menu bar, with effects on, or stops.
+/// Other surfaces, and a compositor without SceneFX, nothing.
+void cwl_layer_surface_update_blur(struct cwl_layer_surface *surface);
+
+/// The same for every layer surface, as after the effects setting changes.
+void cwl_server_update_blur(CWLServer *server);
+
 /// Places the title bar and the content in the window's frame.
 void cwl_toplevel_layout_frame(CWLToplevel *toplevel);
 
