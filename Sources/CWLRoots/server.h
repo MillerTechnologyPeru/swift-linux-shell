@@ -32,7 +32,14 @@
 #include <wlr/types/wlr_output.h>
 #include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_pointer.h>
+// SceneFX has the scene API under the same names, with rounded corners and
+// blur besides.
+#ifdef CACAO_SCENEFX
+#include <scenefx/render/fx_renderer/fx_renderer.h>
+#include <scenefx/types/wlr_scene.h>
+#else
 #include <wlr/types/wlr_scene.h>
+#endif
 #include <wlr/types/wlr_seat.h>
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_xcursor_manager.h>
@@ -515,6 +522,12 @@ void cwl_toplevel_create_shadow(CWLToplevel *toplevel);
 
 /// Shows the shadow around the window's frame, or hides it.
 void cwl_toplevel_update_shadow(CWLToplevel *toplevel);
+
+// MARK: corners.c
+
+/// Rounds the window's corners, or squares them: rounded with effects on,
+/// unless it fills the screen. Without SceneFX, nothing.
+void cwl_toplevel_update_corners(CWLToplevel *toplevel);
 
 /// Places the title bar and the content in the window's frame.
 void cwl_toplevel_layout_frame(CWLToplevel *toplevel);
