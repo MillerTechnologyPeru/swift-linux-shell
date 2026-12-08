@@ -92,6 +92,7 @@ void cwl_toplevel_update_shadow(CWLToplevel *toplevel) {
     }
     if (!visible || !server->shadow_image) {
         wlr_scene_node_set_enabled(&toplevel->shadow->node, false);
+        cwl_toplevel_update_corners(toplevel);
         return;
     }
     if (!toplevel->shadow_pieces[0]) {
@@ -121,6 +122,7 @@ void cwl_toplevel_update_shadow(CWLToplevel *toplevel) {
     place(piece[7], r + 1, r, r, 1, x + width, y, r, height);
     // The middle, under the window, so its bottom edge has shadow too.
     place(piece[8], r, r, 1, 1, x, y, width, height);
+    cwl_toplevel_update_corners(toplevel);
 }
 
 void cwl_server_set_effects(CWLServer *server, bool effects) {
