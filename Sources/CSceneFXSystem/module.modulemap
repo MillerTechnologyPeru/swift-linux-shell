@@ -1,0 +1,5 @@
+module CSceneFXSystem [system] {
+    header "CSceneFXSystem.h"
+    link "scenefx-0.3"
+    export *
+}
