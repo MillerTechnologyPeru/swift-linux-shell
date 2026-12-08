@@ -37,7 +37,9 @@ struct CacaoMenuBarApp: App {
             edges: [.top, .leading, .trailing],
             exclusiveZone: MenuBarView.height,
             namespace: "cacao-menu-bar",
-            screens: .all
+            screens: .all,
+            // The bar draws what it's on, seen through with effects on.
+            isOpaque: false
         )
 
         // The system menu's windows: in the middle of the screen, over
@@ -138,6 +140,7 @@ struct MenuBarView: View {
         .font(.system(size: 13))
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
+        .background(BarBackground())
         .onAppear {
             // The menu bar shows apps' notifications.
             let notifications = Notifications.shared
