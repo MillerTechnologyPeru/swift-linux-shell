@@ -30,6 +30,23 @@ import Testing
     #expect(state.badge == "999+")
 }
 
+@Test func badgeWords() {
+    // Words show where there's no count, and a count comes before them.
+    var state = LauncherEntryState()
+    let words = DBusMessageArgument.Dictionary.Entry(key: .string("x-badge-label"), value: .variant(.init(.string("New"))))
+    state.apply(DBusMessageArgument.Dictionary(keyType: .string, valueType: .variant, [words])!)
+    #expect(state.badge == "New")
+    #expect(!state.isEmpty)
+    state.count = 2
+    state.isCountVisible = true
+    #expect(state.badge == "2")
+    // An empty path is no menu.
+    let none = DBusMessageArgument.Dictionary.Entry(key: .string("quicklist"), value: .variant(.init(.string(""))))
+    state.sender = ":1.5"
+    state.apply(DBusMessageArgument.Dictionary(keyType: .string, valueType: .variant, [none])!)
+    #expect(state.menuAddress == nil)
+}
+
 @Suite(.enabled(if: PrivateBus.isAvailable, "Needs dbus-daemon"), .serialized)
 struct LauncherEntriesTests {
 
