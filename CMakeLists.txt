@@ -35,9 +35,9 @@ else()
   # It needs wlroots and libwayland-server.
   set(CACAO_SHELL_BUILD_COMPOSITOR OFF)
 endif()
-# Rounded corners on windows need SceneFX, which takes the place of wlroots'
+# Rounded corners on windows, and blur behind the dock and menu bar, need SceneFX, which takes the place of wlroots'
 # scene API and draws with OpenGL ES only. It isn't in Debian.
-option(CACAO_SHELL_SCENEFX "Build CacaoWindowServer on SceneFX 0.3, for rounded corners. Needs wlroots 0.18" OFF)
+option(CACAO_SHELL_SCENEFX "Build CacaoWindowServer on SceneFX 0.3, for rounded corners and blur. Needs wlroots 0.18" OFF)
 
 set(CMAKE_Swift_LANGUAGE_VERSION 6)
 set(CMAKE_C_STANDARD 11)
