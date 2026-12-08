@@ -14,6 +14,11 @@ public struct LauncherEntryState: Equatable, Sendable {
 
     public var isCountVisible = false
 
+    /// Words for the badge where the app shows no count, such as "New":
+    /// `x-badge-label`, which Perry sends for a Mac app's badge that isn't a
+    /// number. Empty for none.
+    public var label = ""
+
     /// From 0 to 1.
     public var progress: Double = 0
 
@@ -40,7 +45,7 @@ public struct LauncherEntryState: Equatable, Sendable {
 
     /// The badge's text, or nil when the app shows none.
     public var badge: String? {
-        guard isCountVisible else { return nil }
+        guard isCountVisible else { return label.isEmpty ? nil : label }
         return count > 999 ? "999+" : String(count)
     }
 
@@ -71,6 +76,8 @@ public struct LauncherEntryState: Equatable, Sendable {
                 self.progress = min(max(progress, 0), 1)
             case let ("progress-visible", .boolean(visible)):
                 isProgressVisible = visible
+            case let ("x-badge-label", .string(label)):
+                self.label = label
             case let ("urgent", .boolean(urgent)):
                 isUrgent = urgent
             case let ("quicklist", .string(path)):
