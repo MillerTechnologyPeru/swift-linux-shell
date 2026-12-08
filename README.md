@@ -56,6 +56,18 @@ The compositor can also be run nested in another Wayland or X11 session:
 swift run CacaoWindowServer -s foot
 ```
 
+### Rounded corners
+
+Windows have rounded corners, with the desktop's effects on, when the compositor is built on [SceneFX](https://github.com/wlrfx/scenefx), which takes the place of wlroots' scene API. It is optional and off by default: SceneFX isn't in Debian, draws with OpenGL ES only, and says of itself that it isn't ready for compositors other than SwayFX. Release 0.3 is the one for wlroots 0.18; the releases for wlroots 0.20 haven't been tried.
+
+```sh
+# SceneFX 0.3, built with meson and installed to a prefix
+export PKG_CONFIG_PATH=<prefix>/lib/<triple>/pkgconfig
+CACAO_SCENEFX=1 swift build --product CacaoWindowServer
+```
+
+The CMake build takes `-DCACAO_SHELL_SCENEFX=ON`. Without either, the compositor is as before, with square corners.
+
 ### CMake
 
 A CMake build sits beside SwiftPM, as in Cacao, for system images such as Buildroot. It installs the executables, `CacaoShellKit` beside Cacao's libraries in the Swift resource directory, and the session's data files. Cacao and PureSwift/DBus must be where the compiler finds them; `.github/scripts/build-cmake-dependencies.sh` builds both into one directory:
