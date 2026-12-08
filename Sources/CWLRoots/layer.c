@@ -90,6 +90,8 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
     if (layer_surface->current.committed & WLR_LAYER_SURFACE_V1_STATE_KEYBOARD_INTERACTIVITY) {
         cwl_server_update_layer_focus(server);
     }
+    // Its buffer in the scene may be new.
+    cwl_layer_surface_update_blur(surface);
 }
 
 static void layer_surface_destroy(struct wl_listener *listener, void *data) {
