@@ -134,6 +134,7 @@ void cwl_server_set_effects(CWLServer *server, bool effects) {
     wl_list_for_each(toplevel, &server->toplevels, link) {
         cwl_toplevel_update_shadow(toplevel);
     }
+    cwl_server_update_blur(server);
 }
 
 #else
