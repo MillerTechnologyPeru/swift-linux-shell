@@ -207,6 +207,20 @@ public extension DesktopEntry {
             .map { URL(fileURLWithPath: $0).appendingPathComponent("applications", isDirectory: true) }
     }
 
+    /// The application entry with an ID, from the first folder that has it:
+    /// for an app whose entry was written after the others were read, as
+    /// Perry writes a Mac app's when it first runs.
+    static func named(_ id: String, in directories: [URL] = applicationDirectories()) -> DesktopEntry? {
+        guard !id.isEmpty, !id.contains("/") else { return nil }
+        for directory in directories {
+            let url = directory.appendingPathComponent(id + ".desktop")
+            guard let contents = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            guard let entry = DesktopEntry(id: id, contents: contents), !entry.hidden else { return nil }
+            return entry
+        }
+        return nil
+    }
+
     /// Every application entry in the given folders. Where two have the same
     /// ID, the one in the earlier folder wins, and hidden ones are dropped.
     static func installed(in directories: [URL] = applicationDirectories()) -> [DesktopEntry] {
