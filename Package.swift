@@ -311,6 +311,12 @@ let package = Package(
 // The compositor needs wlroots and libwayland-server, so it builds on Linux
 // only.
 #if os(Linux)
+/// Whether the compositor draws through SceneFX in place of wlroots' scene
+/// API, for rounded corners and blur: so when `CACAO_SCENEFX` is set while
+/// building. SceneFX isn't in Debian, and draws with OpenGL ES only, so
+/// the plain scene API stays the default.
+var usesSceneFX: Bool { Context.environment["CACAO_SCENEFX"] != nil }
+
 var compositorProducts: [Product] {
     [
         .executable(
@@ -357,14 +363,16 @@ var compositorTargets: [Target] {
         ),
         .target(
             name: "CWLRoots",
-            dependencies: [
+            // SceneFX first: it has the scene API's names, and the one
+            // linked first is the one used.
+            dependencies: (usesSceneFX ? ["CSceneFXSystem"] : []) + [
                 "CWLRootsSystem",
                 "CShellProtocols"
             ],
             exclude: ["CMakeLists.txt"],
             cSettings: [
                 .define("WLR_USE_UNSTABLE")
-            ],
+            ] + (usesSceneFX ? [.define("CACAO_SCENEFX")] : []),
             linkerSettings: [
                 .linkedLibrary("wayland-server"),
                 .linkedLibrary("xkbcommon"),
@@ -384,7 +392,13 @@ var compositorTargets: [Target] {
             name: "CShellProtocols",
             exclude: ["protocol", "CMakeLists.txt"]
         )
-    ]
+    ] + (usesSceneFX ? [
+        // SceneFX's include and library paths, from pkg-config.
+        .systemLibrary(
+            name: "CSceneFXSystem",
+            pkgConfig: "scenefx-0.3"
+        )
+    ] : [])
 }
 #else
 var compositorProducts: [Product] { [] }
