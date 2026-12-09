@@ -102,6 +102,8 @@ final class MenuBarItems: ObservableObject {
         } didClose: { [weak self] menu in
             guard let reader = self?.readers[id]?.reader else { return }
             Task { try? await reader.closed(menu.id) }
+        } current: { [weak self] in
+            self?.menus[id].map { [$0] } ?? []
         }
     }
 
