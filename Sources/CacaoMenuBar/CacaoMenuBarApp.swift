@@ -196,24 +196,50 @@ struct MenuSource {
 
     let didClose: @MainActor (DBusMenuItem) -> Void
 
+    /// The menus as they are read now, which an open menu shows in place
+    /// of the items it opened with.
+    var current: @MainActor () -> [DBusMenuItem] = { [] }
+
     /// The focused app's menus.
     @MainActor
     static var appMenus: MenuSource {
         let menus = AppMenus.shared
-        return MenuSource(click: menus.click, willOpen: menus.willOpen, didClose: menus.didClose)
+        return MenuSource(click: menus.click, willOpen: menus.willOpen, didClose: menus.didClose) { menus.menus }
+    }
+
+    /// A menu as it is now, by its ID, or as it was when it isn't there.
+    @MainActor
+    func current(_ menu: DBusMenuItem) -> DBusMenuItem {
+        func item(in menus: [DBusMenuItem]) -> DBusMenuItem? {
+            for candidate in menus {
+                if candidate.id == menu.id { return candidate }
+                if let found = item(in: candidate.children) { return found }
+            }
+            return nil
+        }
+        return item(in: current()) ?? menu
     }
 }
 
 /// A menu's items: buttons, submenus and separators. Its content exists
-/// only while the menu is open, so appearing tells the app it opened.
+/// only while the menu is open, so appearing tells the app it opened. An
+/// app brings its items up to date as it's told, and answers with a
+/// change: the items shown are the ones read last, not the ones the menu
+/// opened with.
 struct MenuItems: View {
 
+    /// The menu as it was when it opened.
     let menu: DBusMenuItem
 
     var source: MenuSource = .appMenus
 
+    // Each place menus are read from, so a change in any draws this again.
+    @ObservedObject private var appMenus = AppMenus.shared
+    @ObservedObject private var statusItems = StatusItems.shared
+    @ObservedObject private var menuBarItems = MenuBarItems.shared
+
     var body: some View {
-        ForEach(menu.children.filter(\.isVisible)) { item in
+        ForEach(source.current(menu).children.filter(\.isVisible)) { item in
             if item.type == .separator {
                 Divider()
             } else if item.isSubmenu {
