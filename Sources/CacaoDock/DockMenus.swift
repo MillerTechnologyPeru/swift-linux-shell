@@ -119,15 +119,33 @@ final class DockMenus: ObservableObject {
 
 /// A dock menu's items: buttons, submenus and separators. Its content
 /// exists only while the menu is open, so appearing tells the app it
-/// opened.
+/// opened. An app that makes its menu as it's asked for answers with a
+/// change, so the items shown are the ones read last, not the ones the
+/// menu opened with.
 struct DockMenuItems: View {
 
+    /// The menu as it was when it opened.
     let menu: DBusMenuItem
 
     let address: LauncherMenuAddress
 
+    @ObservedObject private var menus = DockMenus.shared
+
+    /// The menu as it is now, while the app still has it.
+    private var current: DBusMenuItem {
+        menus.menus[address].flatMap { Self.item(menu.id, in: $0) } ?? menu
+    }
+
+    private static func item(_ id: Int32, in menu: DBusMenuItem) -> DBusMenuItem? {
+        if menu.id == id { return menu }
+        for child in menu.children {
+            if let found = item(id, in: child) { return found }
+        }
+        return nil
+    }
+
     var body: some View {
-        ForEach(menu.children.filter(\.isVisible)) { item in
+        ForEach(current.children.filter(\.isVisible)) { item in
             if item.type == .separator {
                 Divider()
             } else if item.isSubmenu {
