@@ -4,7 +4,7 @@
 //
 //  Icons by name for the shell: an app's from its desktop entry, a status
 //  item's from what it names. They come from the desktop's icon theme, as
-//  PNG files, which is what Cacao draws.
+//  PNG files, which is what Cacao draws, or drawn to one from an SVG.
 //
 
 import CacaoIconTheme
@@ -146,12 +146,25 @@ public final class ThemedIcons: @unchecked Sendable {
                     ?? theme.icon(named: name, size: size, scale: 1, fallbacks: fallbacks)
             }
         }
-        if let file, let png = FileManager.default.contents(atPath: file.path),
+        // A picture the themes have only as an SVG, drawn at the screen's
+        // size, where the system can draw one.
+        var drawn: Data?
+        if file == nil {
+            for fallbacks in [false, true] where drawn == nil {
+                for theme in chain where drawn == nil {
+                    guard let vector = theme.icon(named: name, size: size, scale: scale, formats: [.svg], fallbacks: fallbacks),
+                          let png = RenderedIcons.png(ofSVG: vector.path, pixels: size * scale) else { continue }
+                    file = vector
+                    drawn = png
+                }
+            }
+        }
+        if let file, let png = drawn ?? FileManager.default.contents(atPath: file.path),
            let pixels = ThemedIcon.pixelSize(ofPNG: png) {
             icon = ThemedIcon(
                 png: png,
                 scale: Double(max(pixels.width, pixels.height)) / Double(size),
-                isSymbolic: file.path.hasSuffix("-symbolic.png")
+                isSymbolic: file.path.hasSuffix("-symbolic.png") || file.path.hasSuffix("-symbolic.svg")
             )
         }
         found[key] = .some(icon)
