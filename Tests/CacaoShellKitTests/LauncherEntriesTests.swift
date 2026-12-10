@@ -18,6 +18,15 @@ import Testing
     #expect(LauncherEntries.desktopID(appURI: "file:///usr/share/applications/firefox.desktop") == nil)
 }
 
+@Test func applicationPaths() {
+    #expect(LauncherEntries.applicationPath(desktopID: "org.gnome.Nautilus")?.rawValue == "/org/gnome/Nautilus")
+    #expect(LauncherEntries.applicationPath(desktopID: "org.m0k.transmission")?.rawValue == "/org/m0k/transmission")
+    #expect(LauncherEntries.applicationPath(desktopID: "com.example.my-app")?.rawValue == "/com/example/my_app")
+    #expect(LauncherEntries.applicationPath(desktopID: "") == nil)
+    // Not a path: an app named so is left alone.
+    #expect(LauncherEntries.applicationPath(desktopID: "two..dots") == nil)
+}
+
 @Test func badgeText() {
     var state = LauncherEntryState()
     #expect(state.badge == nil)
