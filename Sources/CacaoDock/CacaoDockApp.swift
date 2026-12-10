@@ -465,6 +465,10 @@ struct LauncherIcon: View {
             Group {
                 if let drawing {
                     DrawingShape(drawing: drawing)
+                } else if let state, let pixels = state.iconPixelWidth {
+                    // What the app drew for its icon, such as a Mac app's
+                    // dock tile view, at the icon's size.
+                    Image(pngData: Data(state.icon), scale: CGFloat(pixels) / 48)
                 } else if let icon {
                     Image(pngData: icon.png, scale: icon.scale)
                 } else {
