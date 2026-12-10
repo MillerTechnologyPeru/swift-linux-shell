@@ -35,6 +35,23 @@ final class LauncherBadges: ObservableObject {
         entries[appID] ?? entries.first { $0.key.lowercased() == appID.lowercased() }?.value
     }
 
+    /// The ID an app's entry is kept by, for a desktop entry or an
+    /// `app_id`: an app with one is running, with or without a window.
+    func id(for entry: DesktopEntry) -> String? {
+        entries[entry.id] != nil ? entry.id : entries.keys.first { entry.matches(appID: $0) }
+    }
+
+    /// Asks a running app with no window to come forward. One that
+    /// doesn't take the request is launched from its desktop entry, which
+    /// is how an app that was never asked this way is brought forward.
+    func activate(_ id: String, entry: DesktopEntry?) {
+        Task {
+            if await launcherEntries?.activate(id) != true, let entry {
+                Launchers.launch(entry)
+            }
+        }
+    }
+
     private func start() async {
         do {
             let connection = try await DBusConnection.connect(to: .session)
