@@ -38,6 +38,10 @@ public enum ShellDBus {
     /// `Update` signal and the dock listens.
     public static let launcherEntryInterface = DBusInterface(rawValue: "com.canonical.Unity.LauncherEntry")!
 
+    /// What an app serves to be brought forward: the dock calls its
+    /// `Activate` for a running app that has no window.
+    public static let applicationInterface = DBusInterface(rawValue: "org.freedesktop.Application")!
+
     // MARK: Notifications
 
     public static let notificationsName = DBusBusName(rawValue: "org.freedesktop.Notifications")!
