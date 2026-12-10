@@ -207,6 +207,37 @@ public actor LauncherEntries {
         return id.isEmpty ? nil : id
     }
 
+    /// Where an app serves `org.freedesktop.Application`: its ID with a
+    /// slash for each dot and an underscore for each hyphen,
+    /// `/org/gnome/Nautilus` for `org.gnome.Nautilus`.
+    public static func applicationPath(desktopID: String) -> DBusObjectPath? {
+        guard !desktopID.isEmpty else { return nil }
+        let path = "/" + desktopID.map { $0 == "." ? "/" : $0 == "-" ? "_" : String($0) }.joined()
+        return DBusObjectPath(rawValue: path)
+    }
+
+    /// Asks a running app to come forward, as launching it again would:
+    /// `org.freedesktop.Application.Activate` on the connection its entry
+    /// came from.
+    ///
+    /// - Returns: Whether the app took the call. One that doesn't serve the
+    ///   interface doesn't.
+    @discardableResult
+    public func activate(_ id: String) async -> Bool {
+        guard let sender = senders[id].flatMap({ DBusBusName(rawValue: $0) }),
+              let path = Self.applicationPath(desktopID: id),
+              let platformData = DBusMessageArgument.Dictionary(keyType: .string, valueType: .variant)
+        else { return false }
+        let reply = try? await connection.callMethod(
+            destination: sender,
+            path: path,
+            interface: ShellDBus.applicationInterface,
+            method: DBusMember(rawValue: "Activate")!,
+            arguments: [.dictionary(platformData)]
+        )
+        return reply != nil
+    }
+
     private func update(_ message: DBusMessage) {
         guard message.arguments.count == 2,
               case let .string(uri) = message.arguments[0],
