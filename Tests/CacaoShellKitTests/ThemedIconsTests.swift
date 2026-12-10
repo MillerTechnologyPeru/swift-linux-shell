@@ -88,3 +88,35 @@ private func index(_ name: String) -> Data {
     #expect(icons.icon(named: "editor", size: 24, scale: 2)?.scale == 4)
     #expect(icons.icon(named: "notes", size: 24)?.scale == 1)
 }
+
+@Test func iconsDrawnFromSVG() throws {
+    let root = NSTemporaryDirectory() + "cacao-themed-icons-" + UUID().uuidString
+    defer { try? FileManager.default.removeItem(atPath: root) }
+    try write(index("Hicolor"), to: root + "/hicolor/index.theme")
+    let svg = Data("""
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#3584e4"/></svg>
+    """.utf8)
+    try write(svg, to: root + "/vector.svg")
+    try write(svg, to: root + "/both.svg")
+    try write(svg, to: root + "/shape-symbolic.svg")
+    try write(png(width: 24, height: 24), to: root + "/hicolor/24/both.png")
+    try write(Data("broken".utf8), to: root + "/broken.svg")
+    let icons = ThemedIcons(themeName: "hicolor", searchPaths: [root])
+    // A PNG the theme has is the picture, drawn or not.
+    #expect(icons.icon(named: "both", size: 24, scale: 2)?.scale == 1)
+    #expect(icons.icon(named: "broken", size: 24) == nil)
+    // Where the system draws SVGs, one is drawn at the screen's size;
+    // elsewhere the icon is missing, as before.
+    guard let drawn = RenderedIcons.png(ofSVG: root + "/vector.svg", pixels: 48) else {
+        #expect(icons.icon(named: "vector", size: 24, scale: 2) == nil)
+        return
+    }
+    let size = ThemedIcon.pixelSize(ofPNG: drawn)
+    #expect(size?.width == 48)
+    #expect(size?.height == 48)
+    #expect(icons.icon(named: "vector", size: 24, scale: 2)?.scale == 2)
+    #expect(icons.icon(named: "vector", size: 24, scale: 2)?.isSymbolic == false)
+    #expect(icons.icon(named: "shape-symbolic", size: 16, scale: 1)?.isSymbolic == true)
+    #expect(RenderedIcons.png(ofSVG: root + "/nothing.svg", pixels: 48) == nil)
+    #expect(RenderedIcons.png(ofSVG: root + "/vector.svg", pixels: 0) == nil)
+}
