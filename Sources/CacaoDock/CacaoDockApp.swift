@@ -126,6 +126,7 @@ struct OtherApp: Identifiable {
     /// keeps.
     let entry: DesktopEntry?
 
+    /// None for an app that is running with every window closed.
     let windows: [RunningWindow]
 }
 
@@ -225,14 +226,19 @@ struct DockView: View {
         HStack(spacing: Self.spacing) {
             ForEach(launchers, id: \.id) { entry in
                 let state = badges.state(for: entry)
-                LauncherButton(entry: entry, windows: running.windows(of: entry), state: state, menu: menus.menu(for: state))
+                LauncherButton(entry: entry, windows: running.windows(of: entry), state: state, menu: menus.menu(for: state),
+                               runningID: badges.id(for: entry))
                     .offset(x: dragOffset(of: entry))
                     .zIndex(dragged == entry.id ? 1 : 0)
                     .highPriorityGesture(reordering(entry))
             }
             ForEach(otherApps) { app in
                 Button {
-                    Launchers.toggle(app.windows)
+                    if app.windows.isEmpty {
+                        badges.activate(app.id, entry: app.entry)
+                    } else {
+                        Launchers.toggle(app.windows)
+                    }
                 } label: {
                     LauncherIcon(
                         systemName: "macwindow",
@@ -294,14 +300,15 @@ struct DockView: View {
                 apps[Self.linkID(for: entry)] = appIDs
             }
         }
-        for app in otherApps {
+        for app in otherApps where !app.windows.isEmpty {
             apps[Self.linkID(forAppID: app.id)] = [app.id]
         }
         return apps
     }
 
     /// Running apps that match no launcher, one per app_id, in the order
-    /// they opened.
+    /// they opened, then the apps still running with every window closed:
+    /// those whose launcher entry is on the bus, which goes when they do.
     var otherApps: [OtherApp] {
         var apps = [OtherApp]()
         for window in running.windows {
@@ -318,6 +325,14 @@ struct DockView: View {
                 let name = entry?.name ?? appID.split(separator: ".").last.map(String.init) ?? appID
                 apps.append(OtherApp(id: appID, name: name, entry: entry, windows: [window]))
             }
+        }
+        for id in badges.entries.keys.sorted() {
+            guard !launchers.contains(where: { $0.matches(appID: id) }),
+                  !apps.contains(where: { $0.id.lowercased() == id.lowercased() || $0.entry?.matches(appID: id) == true }),
+                  // One the dock can name and draw.
+                  let entry = Launchers.entry(forAppID: id)
+            else { continue }
+            apps.append(OtherApp(id: id, name: entry.name, entry: entry, windows: []))
         }
         // The room the launchers leave.
         return Array(apps.prefix(max(kept.capacity - launchers.count, 0)))
@@ -337,11 +352,17 @@ struct LauncherButton: View {
     /// The app's own dock menu.
     var menu: DockMenu? = nil
 
+    /// The ID of the app's launcher entry while it has one: it is running,
+    /// even with every window closed.
+    var runningID: String? = nil
+
     @ObservedObject var icons = Icons.shared
 
     var body: some View {
         Button {
-            if windows.isEmpty {
+            if windows.isEmpty, let runningID {
+                LauncherBadges.shared.activate(runningID, entry: entry)
+            } else if windows.isEmpty {
                 Launchers.launch(entry)
             } else {
                 Launchers.toggle(windows)
@@ -352,7 +373,7 @@ struct LauncherButton: View {
                 systemName: "square.grid.2x2",
                 icon: icons.icon(named: entry.icon, size: 48),
                 title: entry.name,
-                isRunning: !windows.isEmpty,
+                isRunning: !windows.isEmpty || runningID != nil,
                 state: state,
                 linkID: DockView.linkID(for: entry)
             )
