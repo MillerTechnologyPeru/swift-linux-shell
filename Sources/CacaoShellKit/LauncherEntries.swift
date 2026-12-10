@@ -7,7 +7,7 @@ import DBus
 
 /// What an app asked its launcher to show, through
 /// `com.canonical.Unity.LauncherEntry`: a count badge, a progress bar,
-/// urgency and a menu.
+/// urgency, a menu and a picture for its icon.
 public struct LauncherEntryState: Equatable, Sendable {
 
     public var count: Int64 = 0
@@ -26,6 +26,11 @@ public struct LauncherEntryState: Equatable, Sendable {
 
     /// The app wants attention.
     public var isUrgent = false
+
+    /// A PNG the app drew to show in place of its icon: `x-icon-png`, which
+    /// Perry sends for the view a Mac app puts on its dock tile. Empty for
+    /// none.
+    public var icon = [UInt8]()
 
     /// A `com.canonical.dbusmenu` object for the launcher's menu, on the
     /// app's connection.
@@ -49,9 +54,20 @@ public struct LauncherEntryState: Equatable, Sendable {
         return count > 999 ? "999+" : String(count)
     }
 
+    /// How many pixels wide the icon's picture is, from the PNG's header, or
+    /// nil where there's no picture or it isn't a PNG.
+    public var iconPixelWidth: Int? {
+        let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+        // The signature, then the header chunk's length and name, then the
+        // width, most significant byte first.
+        guard icon.count >= 24, Array(icon[0 ..< 8]) == signature, Array(icon[12 ..< 16]) == Array("IHDR".utf8) else { return nil }
+        let width = icon[16 ..< 20].reduce(0) { $0 << 8 | Int($1) }
+        return width > 0 ? width : nil
+    }
+
     /// Whether there's anything to show.
     public var isEmpty: Bool {
-        badge == nil && !isProgressVisible && !isUrgent
+        badge == nil && !isProgressVisible && !isUrgent && iconPixelWidth == nil
     }
 
     /// Takes the properties an `Update` signal carries. Each update changes
@@ -80,6 +96,11 @@ public struct LauncherEntryState: Equatable, Sendable {
                 self.label = label
             case let ("urgent", .boolean(urgent)):
                 isUrgent = urgent
+            case let ("x-icon-png", .array(bytes)):
+                icon = bytes.compactMap {
+                    guard case let .byte(byte) = $0 else { return nil }
+                    return byte
+                }
             case let ("quicklist", .string(path)):
                 quicklist = DBusObjectPath(rawValue: path)
             case let ("quicklist", .objectPath(path)):
