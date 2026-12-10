@@ -30,6 +30,29 @@ import Testing
     #expect(state.badge == "999+")
 }
 
+@Test func iconPicture() {
+    // A PNG's signature and header: 128 pixels wide.
+    let png: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 128, 0, 0, 0, 128]
+    var state = LauncherEntryState()
+    #expect(state.iconPixelWidth == nil)
+    func picture(_ bytes: [UInt8]) -> DBusMessageArgument.Dictionary {
+        let array = DBusMessageArgument.Array(type: .byte, bytes.map { .byte($0) })!
+        let entry = DBusMessageArgument.Dictionary.Entry(key: .string("x-icon-png"), value: .variant(.init(.array(array))))
+        return DBusMessageArgument.Dictionary(keyType: .string, valueType: .variant, [entry])!
+    }
+    state.apply(picture(png))
+    #expect(state.icon == png)
+    #expect(state.iconPixelWidth == 128)
+    #expect(!state.isEmpty)
+    // Bytes that aren't a PNG aren't drawn.
+    state.apply(picture([1, 2, 3]))
+    #expect(state.iconPixelWidth == nil)
+    // An empty picture takes it away.
+    state.apply(picture([]))
+    #expect(state.icon.isEmpty)
+    #expect(state.isEmpty)
+}
+
 @Test func badgeWords() {
     // Words show where there's no count, and a count comes before them.
     var state = LauncherEntryState()
