@@ -22,7 +22,7 @@
 #include "protocol/cacao-dock-unstable-v1-protocol.c"
 
 /// The version both ends implement.
-#define CDC_MANAGER_VERSION 1
+#define CDC_MANAGER_VERSION 2
 
 struct CDCClient {
     struct wl_display *display;
@@ -31,6 +31,8 @@ struct CDCClient {
     struct zcacao_dock_manager_v1 *manager;
     struct wl_shm *shm;
     struct wl_list previews; // struct cdc_preview.link
+    CDCAppCallback app_callback;
+    void *app_context;
 };
 
 /// A picture asked for, until it arrives or fails.
@@ -47,6 +49,27 @@ struct cdc_preview {
     int32_t width, height, stride;
 };
 
+// MARK: Connected apps
+
+static void manager_app_connected(void *data, struct zcacao_dock_manager_v1 *manager, const char *app_id) {
+    CDCClient *client = data;
+    if (client->app_callback) {
+        client->app_callback(client->app_context, app_id, true);
+    }
+}
+
+static void manager_app_disconnected(void *data, struct zcacao_dock_manager_v1 *manager, const char *app_id) {
+    CDCClient *client = data;
+    if (client->app_callback) {
+        client->app_callback(client->app_context, app_id, false);
+    }
+}
+
+static const struct zcacao_dock_manager_v1_listener manager_listener = {
+    .app_connected = manager_app_connected,
+    .app_disconnected = manager_app_disconnected,
+};
+
 // MARK: Registry
 
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
@@ -54,6 +77,7 @@ static void registry_global(void *data, struct wl_registry *registry, uint32_t n
     if (strcmp(interface, zcacao_dock_manager_v1_interface.name) == 0 && !client->manager) {
         client->manager = wl_registry_bind(registry, name, &zcacao_dock_manager_v1_interface,
                                            version < CDC_MANAGER_VERSION ? version : CDC_MANAGER_VERSION);
+        zcacao_dock_manager_v1_add_listener(client->manager, &manager_listener, client);
     } else if (strcmp(interface, wl_shm_interface.name) == 0 && !client->shm) {
         client->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
     }
@@ -215,6 +239,13 @@ void cdc_client_get_preview(CDCClient *client, void *toplevel, int32_t max_width
     wl_display_flush(client->display);
 }
 
+void cdc_client_set_app_callback(CDCClient *client, CDCAppCallback callback, void *context) {
+    if (client) {
+        client->app_callback = callback;
+        client->app_context = context;
+    }
+}
+
 void cdc_client_dispatch(CDCClient *client) {
     if (client) {
         wl_display_dispatch_queue_pending(client->display, client->queue);
@@ -261,6 +292,8 @@ void cdc_client_get_preview(CDCClient *client, void *toplevel, int32_t max_width
                             CDCPreviewCallback callback, void *context) {
     callback(context, NULL, 0, 0, 0);
 }
+
+void cdc_client_set_app_callback(CDCClient *client, CDCAppCallback callback, void *context) {}
 
 void cdc_client_dispatch(CDCClient *client) {}
 
