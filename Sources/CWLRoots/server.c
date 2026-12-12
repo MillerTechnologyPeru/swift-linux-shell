@@ -750,6 +750,8 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     wl_list_init(&server->appmenus);
     wl_list_init(&server->status_windows);
     wl_list_init(&server->minimize_targets);
+    wl_list_init(&server->dock_managers);
+    wl_list_init(&server->dock_apps);
     wl_list_init(&server->previews);
 
     server->display = wl_display_create();
