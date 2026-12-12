@@ -20,6 +20,9 @@ final class LauncherBadges: ObservableObject {
 
     private var launcherEntries: LauncherEntries?
 
+    /// Apps that showed a window before the bus was reached.
+    private var seenBeforeStart = Set<String>()
+
     private init() {
         Task {
             await start()
@@ -52,12 +55,30 @@ final class LauncherBadges: ObservableObject {
         }
     }
 
+    /// An app showed a window: one that owns its `app_id` on the bus is
+    /// then known to be running after its windows close.
+    func sawWindow(appID: String) {
+        guard let launcherEntries else {
+            seenBeforeStart.insert(appID)
+            return
+        }
+        Task {
+            await launcherEntries.sawWindow(appID: appID)
+        }
+    }
+
     private func start() async {
         do {
             let connection = try await DBusConnection.connect(to: .session)
             let launcherEntries = LauncherEntries(connection: connection)
             self.launcherEntries = launcherEntries
             let updates = try await launcherEntries.start()
+            for appID in seenBeforeStart {
+                Task {
+                    await launcherEntries.sawWindow(appID: appID)
+                }
+            }
+            seenBeforeStart = []
             for await entries in updates {
                 self.entries = entries
                 DockMenus.shared.follow(entries, on: connection)
