@@ -133,6 +133,11 @@ public struct LauncherMenuAddress: Hashable, Sendable {
 /// Apps emit `com.canonical.Unity.LauncherEntry.Update` from any object
 /// path, with their `application://<id>.desktop` URI. An app's entries go
 /// away when it leaves the bus, so a badge never outlives its app.
+///
+/// An app that sends none can still be known to be running with every
+/// window closed: one that owns its `app_id` as a bus name, as GTK and KDE
+/// apps do, is given an entry with nothing on it once it has shown a
+/// window, which lasts as long as it owns the name.
 public actor LauncherEntries {
 
     public let connection: DBusConnection
@@ -236,6 +241,22 @@ public actor LauncherEntries {
             arguments: [.dictionary(platformData)]
         )
         return reply != nil
+    }
+
+    /// An app showed a window. If it has no entry and owns its `app_id` as
+    /// a bus name, it is given one with nothing to show, so the dock knows
+    /// it is running after its windows close.
+    public func sawWindow(appID: String) async {
+        guard entries[appID] == nil, appID.contains("."), let name = DBusBusName(rawValue: appID),
+              let owner = try? await connection.getNameOwner(name)
+        else { return }
+        // It may have sent an entry of its own meanwhile.
+        guard entries[appID] == nil else { return }
+        var state = LauncherEntryState()
+        state.sender = owner.rawValue
+        senders[appID] = owner.rawValue
+        entries[appID] = state
+        continuation?.yield(entries)
     }
 
     private func update(_ message: DBusMessage) {
