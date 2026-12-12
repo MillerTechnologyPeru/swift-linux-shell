@@ -69,10 +69,15 @@ static const struct wl_message zcacao_dock_manager_v1_requests[] = {
 	{ "get_preview", "noii", cacao_dock_unstable_v1_types + 10 },
 };
 
+static const struct wl_message zcacao_dock_manager_v1_events[] = {
+	{ "app_connected", "2s", cacao_dock_unstable_v1_types + 0 },
+	{ "app_disconnected", "2s", cacao_dock_unstable_v1_types + 0 },
+};
+
 WL_PRIVATE const struct wl_interface zcacao_dock_manager_v1_interface = {
-	"zcacao_dock_manager_v1", 1,
+	"zcacao_dock_manager_v1", 2,
 	5, zcacao_dock_manager_v1_requests,
-	0, NULL,
+	2, zcacao_dock_manager_v1_events,
 };
 
 static const struct wl_message zcacao_dock_preview_v1_requests[] = {
