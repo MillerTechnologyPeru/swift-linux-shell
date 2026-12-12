@@ -64,7 +64,7 @@ The shell repo is [MillerTechnologyPeru/swift-linux-shell](https://github.com/Mi
 | File manager and desktop | swift-linux-core-apps, with the other built-in apps | Desktop, file dialogs, trash and mounts work. No split view and no thumbnails. |
 | Style package and host changes | Cacao | Done. Icon themes find PNG files only. |
 | Mac app integration | Perry | Global menus and live appearance are done. Dock, status items and notifications are partial. Controls do not read the tokens. |
-| Distro packages and session | The distro | Not started. |
+| Distro packages and session | The distro | Packaged, and an x86_64 image built; not yet booted to the session here. See phase 10. |
 
 ### Compositor
 
@@ -376,7 +376,7 @@ What the rerun found:
     - State: written. The lock screen is written, and the compositor locks the session for it; the menu bar is the polkit agent and has the power modes, Wi-Fi and Bluetooth. The login screen is written, for greetd. The Settings app in swift-linux-core-apps has Wi-Fi, Bluetooth with pairing, and Power: the battery, the power mode, and when the screens turn off and lock. With that, everything the phase lists is written. The exit tests of phases 1 to 8 were run again on 2026-12-07 and pass, as the note above the phases records. Not yet shown: Wi-Fi and Bluetooth against real hardware, which the VM has none of, and greetd itself. The system menu already has Sleep, Restart, Shut Down and Log Out, and the menu bar shows the battery and the network without controlling them.
 10. **Distro integration.** Packages for the shell, PureSwift/DBus and the built-in apps, a current Cacao package, a session bus and xdg-desktop-portal in the image, the session entry, the elementary icon package with its PNGs rendered at build time, and a pass on the iBook G4 with effects off.
     - Exit: the image boots to the Cacao session, every exit test from phases 1 to 9 passes on it, and the session is usable on the iBook G4.
-    - State: not started. The distro has packages for Cacao and Perry only, and boots to sway.
+    - State: packaged. buildroot-ports has packages for the shell (`cacao-shell`), PureSwift/DBus and Socket (`swift-dbus`, `swift-socket`), the core apps (`core-apps`), a current Cacao, greetd for the login screen, and xdg-desktop-portal, and swift-linux has a `cacao` frontend that puts them in an image in place of sway, with XWayland and polkit. An x86_64 image with it was built by CI on 2026-12-12, run 48980925401 of swift-linux's Build Images; the keymaps libxkbcommon needs and a getty for tty1 when greetd stands down were added after. The elementary icon theme, rendered to PNG at build time at 1× and 2×, with its symbolic icons at four sizes, is in MillerTechnologyPeru/buildroot-ports#14: the rendering was run in a Debian container, and the dock in the VM finds its icons, but the package hasn't been built by Buildroot. `cacao-shell` is pinned to `dfe453a`, before the dock's keeping of windowless apps. Not yet shown: the image booted to the Cacao session, the exit tests of phases 1 to 9 on it, and the iBook G4.
 11. **Tablet mode.** Form factor in the settings service, per-screen window policy, full-screen and split windows, a status bar that reveals app menus, a swipe-up dock, the app grid, and the on-screen keyboard.
     - Exit: on a touch Chromebook, switching to tablet mode rearranges running apps without restarting them, and an iPad app on Perry shows its menus on a swipe from the top edge.
     - State: not started.
