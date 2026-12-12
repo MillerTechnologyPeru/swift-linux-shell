@@ -166,6 +166,9 @@ struct DockView: View {
 
     @ObservedObject var badges = LauncherBadges.shared
 
+    /// The apps connected to the compositor, with or without a window.
+    @ObservedObject var connected = ConnectedApps.shared
+
     /// Apps' own dock menus.
     @ObservedObject var menus = DockMenus.shared
 
@@ -227,7 +230,7 @@ struct DockView: View {
             ForEach(launchers, id: \.id) { entry in
                 let state = badges.state(for: entry)
                 LauncherButton(entry: entry, windows: running.windows(of: entry), state: state, menu: menus.menu(for: state),
-                               runningID: badges.id(for: entry))
+                               runningID: badges.id(for: entry) ?? connected.id(for: entry))
                     .offset(x: dragOffset(of: entry))
                     .zIndex(dragged == entry.id ? 1 : 0)
                     .highPriorityGesture(reordering(entry))
@@ -308,7 +311,8 @@ struct DockView: View {
 
     /// Running apps that match no launcher, one per app_id, in the order
     /// they opened, then the apps still running with every window closed:
-    /// those whose launcher entry is on the bus, which goes when they do.
+    /// those whose launcher entry is on the bus, which goes when they do,
+    /// and those still connected to the compositor.
     var otherApps: [OtherApp] {
         var apps = [OtherApp]()
         for window in running.windows {
@@ -326,7 +330,7 @@ struct DockView: View {
                 apps.append(OtherApp(id: appID, name: name, entry: entry, windows: [window]))
             }
         }
-        for id in badges.entries.keys.sorted() {
+        for id in Set(badges.entries.keys).union(connected.appIDs).sorted() {
             guard !launchers.contains(where: { $0.matches(appID: id) }),
                   !apps.contains(where: { $0.id.lowercased() == id.lowercased() || $0.entry?.matches(appID: id) == true }),
                   // One the dock can name and draw.
