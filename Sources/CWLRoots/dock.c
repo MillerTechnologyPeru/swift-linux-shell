@@ -5,7 +5,8 @@
 //  The compositor's end of the private dock protocol
 //  (Protocols/cacao-dock-unstable-v1.xml). Exposé requests go to Swift,
 //  and minimize targets to the minimize animation (animation.c). Previews
-//  are drawn by capture.c.
+//  are drawn by capture.c. The dock is told which apps are connected, so
+//  it can keep the icon of one whose windows are all closed.
 //
 
 #include "CWLRoots.h"
@@ -21,7 +22,7 @@
 #include "server.h"
 #include "cacao-dock-unstable-v1-server-protocol.h"
 
-#define CWL_DOCK_VERSION 1
+#define CWL_DOCK_VERSION 2
 
 // MARK: Previews
 
@@ -173,10 +174,105 @@ bool cwl_dock_minimize_target(CWLServer *server, const char *app_id, struct wlr_
     return box->width > 0 && box->height > 0;
 }
 
+// MARK: Connected apps
+
+/// A client that has shown a window with an app_id, until it disconnects.
+struct cwl_dock_app {
+    struct wl_list link;
+    CWLServer *server;
+    char *app_id;
+    struct wl_client *client;
+    struct wl_listener client_destroy;
+};
+
+static bool app_is_connected(CWLServer *server, const char *app_id) {
+    struct cwl_dock_app *app;
+    wl_list_for_each(app, &server->dock_apps, link) {
+        if (strcmp(app->app_id, app_id) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Tells each dock that asked for version 2 that an app came or went.
+static void app_send(CWLServer *server, const char *app_id, bool connected) {
+    struct wl_resource *resource;
+    wl_resource_for_each(resource, &server->dock_managers) {
+        if (wl_resource_get_version(resource) < ZCACAO_DOCK_MANAGER_V1_APP_CONNECTED_SINCE_VERSION) {
+            continue;
+        }
+        if (connected) {
+            zcacao_dock_manager_v1_send_app_connected(resource, app_id);
+        } else {
+            zcacao_dock_manager_v1_send_app_disconnected(resource, app_id);
+        }
+    }
+}
+
+static void app_free(struct cwl_dock_app *app) {
+    wl_list_remove(&app->link);
+    wl_list_remove(&app->client_destroy.link);
+    free(app->app_id);
+    free(app);
+}
+
+static void app_client_destroy(struct wl_listener *listener, void *data) {
+    struct cwl_dock_app *app = wl_container_of(listener, app, client_destroy);
+    CWLServer *server = app->server;
+    char *app_id = app->app_id;
+    app->app_id = NULL;
+    app_free(app);
+    // Another client of the same app may still be there.
+    if (app_id && !app_is_connected(server, app_id)) {
+        app_send(server, app_id, false);
+    }
+    free(app_id);
+}
+
+void cwl_dock_toplevel_seen(CWLToplevel *toplevel) {
+    CWLServer *server = toplevel->server;
+#if CWL_XWAYLAND
+    // Every X11 window comes through the one X server's client.
+    if (toplevel->xwayland_surface) {
+        return;
+    }
+#endif
+    const char *app_id = toplevel->xdg_toplevel ? toplevel->xdg_toplevel->app_id : NULL;
+    if (!toplevel->mapped || !app_id || !*app_id) {
+        return;
+    }
+    struct wl_client *client = wl_resource_get_client(toplevel->xdg_toplevel->resource);
+    struct cwl_dock_app *app;
+    wl_list_for_each(app, &server->dock_apps, link) {
+        if (app->client == client && strcmp(app->app_id, app_id) == 0) {
+            return;
+        }
+    }
+    bool known = app_is_connected(server, app_id);
+    app = calloc(1, sizeof(*app));
+    if (!app || !(app->app_id = strdup(app_id))) {
+        free(app);
+        return;
+    }
+    app->server = server;
+    app->client = client;
+    app->client_destroy.notify = app_client_destroy;
+    wl_client_add_destroy_listener(client, &app->client_destroy);
+    wl_list_insert(server->dock_apps.prev, &app->link);
+    if (!known) {
+        app_send(server, app_id, true);
+    }
+}
+
 void cwl_dock_finish(CWLServer *server) {
     struct cwl_minimize_target *target, *next;
     wl_list_for_each_safe(target, next, &server->minimize_targets, link) {
         target_free(target);
+    }
+    struct cwl_dock_app *app, *next_app;
+    wl_list_for_each_safe(app, next_app, &server->dock_apps, link) {
+        app_free(app);
     }
 }
 
@@ -261,13 +357,39 @@ static const struct zcacao_dock_manager_v1_interface manager_implementation = {
     .get_preview = manager_get_preview,
 };
 
+static void manager_resource_destroy(struct wl_resource *resource) {
+    wl_list_remove(wl_resource_get_link(resource));
+}
+
 static void manager_bind(struct wl_client *client, void *data, uint32_t version, uint32_t id) {
     struct wl_resource *resource = wl_resource_create(client, &zcacao_dock_manager_v1_interface, version, id);
     if (!resource) {
         wl_client_post_no_memory(client);
         return;
     }
-    wl_resource_set_implementation(resource, &manager_implementation, data, NULL);
+    wl_resource_set_implementation(resource, &manager_implementation, data, manager_resource_destroy);
+    CWLServer *server = data;
+    wl_list_insert(&server->dock_managers, wl_resource_get_link(resource));
+    if (version < ZCACAO_DOCK_MANAGER_V1_APP_CONNECTED_SINCE_VERSION) {
+        return;
+    }
+    // Each app once, however many of its clients are connected.
+    struct cwl_dock_app *app, *earlier;
+    wl_list_for_each(app, &server->dock_apps, link) {
+        bool sent = false;
+        wl_list_for_each(earlier, &server->dock_apps, link) {
+            if (earlier == app) {
+                break;
+            }
+            if (strcmp(earlier->app_id, app->app_id) == 0) {
+                sent = true;
+                break;
+            }
+        }
+        if (!sent) {
+            zcacao_dock_manager_v1_send_app_connected(resource, app->app_id);
+        }
+    }
 }
 
 bool cwl_dock_init(CWLServer *server) {
