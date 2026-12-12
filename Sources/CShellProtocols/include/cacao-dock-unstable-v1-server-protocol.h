@@ -22,8 +22,8 @@ struct wl_resource;
  *
  * A private protocol of the Cacao desktop. The window list comes from
  * an existing protocol; this one carries only what no existing protocol
- * does: where minimized windows go, window previews, and the Exposé
- * trigger.
+ * does: where minimized windows go, window previews, the Exposé
+ * trigger, and which apps are still connected with every window closed.
  *
  * Only the dock is expected to bind it. It is unstable: both ends live in
  * the swift-linux-shell repository and change together.
@@ -214,6 +214,17 @@ struct zcacao_dock_manager_v1_interface {
 			    int32_t max_height);
 };
 
+#define ZCACAO_DOCK_MANAGER_V1_APP_CONNECTED 0
+#define ZCACAO_DOCK_MANAGER_V1_APP_DISCONNECTED 1
+
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ */
+#define ZCACAO_DOCK_MANAGER_V1_APP_CONNECTED_SINCE_VERSION 2
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ */
+#define ZCACAO_DOCK_MANAGER_V1_APP_DISCONNECTED_SINCE_VERSION 2
 
 /**
  * @ingroup iface_zcacao_dock_manager_v1
@@ -235,6 +246,28 @@ struct zcacao_dock_manager_v1_interface {
  * @ingroup iface_zcacao_dock_manager_v1
  */
 #define ZCACAO_DOCK_MANAGER_V1_GET_PREVIEW_SINCE_VERSION 1
+
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ * Sends an app_connected event to the client owning the resource.
+ * @param resource_ The client's resource
+ */
+static inline void
+zcacao_dock_manager_v1_send_app_connected(struct wl_resource *resource_, const char *app_id)
+{
+	wl_resource_post_event(resource_, ZCACAO_DOCK_MANAGER_V1_APP_CONNECTED, app_id);
+}
+
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ * Sends an app_disconnected event to the client owning the resource.
+ * @param resource_ The client's resource
+ */
+static inline void
+zcacao_dock_manager_v1_send_app_disconnected(struct wl_resource *resource_, const char *app_id)
+{
+	wl_resource_post_event(resource_, ZCACAO_DOCK_MANAGER_V1_APP_DISCONNECTED, app_id);
+}
 
 /**
  * @ingroup iface_zcacao_dock_preview_v1
