@@ -135,11 +135,21 @@ final class RunningWindows: ObservableObject {
     private func update(_ window: RunningWindow) {
         if let index = windows.firstIndex(where: { $0.id == window.id }) {
             if windows[index] != window {
+                let named = windows[index].appID != window.appID
                 windows[index] = window
+                if named { noteApp(of: window) }
             }
         } else {
             windows.append(window)
+            noteApp(of: window)
         }
+    }
+
+    /// Tells the badges an app has a window, when its `app_id` is known:
+    /// that is how an app with no launcher entry is found on the bus.
+    private func noteApp(of window: RunningWindow) {
+        guard let appID = window.appID, !appID.isEmpty else { return }
+        LauncherBadges.shared.sawWindow(appID: appID)
     }
 
     private func remove(_ id: UInt32) {
