@@ -138,8 +138,10 @@ struct zcacao_dock_manager_v1_listener {
 	 * connected, with or without a window now. Sent once for each such
 	 * app_id when the manager is bound, and when one comes to be.
 	 *
-	 * Windows of X11 apps aren't counted: they all come through one
-	 * client, which stays.
+	 * The windows of X11 apps all come through one client, which
+	 * stays, so an X11 app is connected while the process its window
+	 * names is running, and its app_id is the window's class. One
+	 * whose window names no process isn't counted.
 	 * @since 2
 	 */
 	void (*app_connected)(void *data,
