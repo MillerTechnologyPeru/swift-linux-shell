@@ -212,6 +212,7 @@ void cwl_toplevel_did_map(CWLToplevel *toplevel) {
     CWLServer *server = toplevel->server;
     toplevel->mapped = true;
     handle_create(toplevel);
+    cwl_dock_toplevel_seen(toplevel);
     if (server->callbacks.toplevel_mapped) {
         server->callbacks.toplevel_mapped(server->callbacks.context, toplevel);
     }
@@ -309,6 +310,7 @@ static void toplevel_set_title(struct wl_listener *listener, void *data) {
 
 static void toplevel_set_app_id(struct wl_listener *listener, void *data) {
     CWLToplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
+    cwl_dock_toplevel_seen(toplevel);
     cwl_toplevel_details_changed(toplevel);
 }
 
