@@ -44,11 +44,12 @@ if(CACAO_SHELL_BUILD_APPS AND CMAKE_SYSTEM_NAME STREQUAL Linux)
 endif()
 
 # The lock screen's PAM service. Without it the lock screen asks as logging
-# in at a console does.
+# in at a console does. PAM reads /etc/pam.d whatever the prefix: the full
+# path is /etc under a /usr prefix, where the relative one is /usr/etc.
 if(CACAO_SHELL_BUILD_APPS AND CMAKE_SYSTEM_NAME STREQUAL Linux)
   install(FILES
       cacao-lockscreen.pam
-    DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/pam.d
+    DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/pam.d
     RENAME cacao-lockscreen)
 endif()
 
