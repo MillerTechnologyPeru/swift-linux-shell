@@ -153,6 +153,36 @@ struct LauncherEntriesTests {
         await launcherEntries.stop()
         await dock.close()
     }
+
+    @Test func anAppThatOwnsItsIDIsRunningUntilItLeaves() async throws {
+        let bus = try await PrivateBus.start()
+        defer { bus.stop() }
+        let dock = try await DBusConnection.connect(to: bus.address)
+        let launcherEntries = LauncherEntries(connection: dock)
+        let updates = try await launcherEntries.start()
+        let app = try await DBusConnection.connect(to: bus.address)
+        _ = try await app.requestName(DBusBusName(rawValue: "org.example.Notes")!)
+
+        // Nothing is known of it until it shows a window.
+        #expect(await launcherEntries.entries["org.example.Notes"] == nil)
+        await launcherEntries.sawWindow(appID: "org.example.Notes")
+        let found = await next(updates) { $0["org.example.Notes"] != nil }
+        let state = try #require(found?["org.example.Notes"])
+        #expect(state.isEmpty)
+        #expect(state.sender != nil)
+
+        // An app that owns no such name, or has no name to own, gets none.
+        await launcherEntries.sawWindow(appID: "org.example.Absent")
+        await launcherEntries.sawWindow(appID: "notes")
+        #expect(await launcherEntries.entries.keys.sorted() == ["org.example.Notes"])
+
+        await app.close()
+        let gone = await next(updates) { $0["org.example.Notes"] == nil }
+        #expect(gone != nil)
+
+        await launcherEntries.stop()
+        await dock.close()
+    }
 }
 
 @Suite struct LauncherMenuAddressTests {
