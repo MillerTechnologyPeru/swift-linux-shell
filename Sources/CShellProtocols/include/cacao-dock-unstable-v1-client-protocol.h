@@ -19,8 +19,8 @@ extern "C" {
  *
  * A private protocol of the Cacao desktop. The window list comes from
  * an existing protocol; this one carries only what no existing protocol
- * does: where minimized windows go, window previews, and the Exposé
- * trigger.
+ * does: where minimized windows go, window previews, the Exposé
+ * trigger, and which apps are still connected with every window closed.
  *
  * Only the dock is expected to bind it. It is unstable: both ends live in
  * the swift-linux-shell repository and change together.
@@ -126,12 +126,62 @@ enum zcacao_dock_manager_v1_expose_mode {
 };
 #endif /* ZCACAO_DOCK_MANAGER_V1_EXPOSE_MODE_ENUM */
 
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ * @struct zcacao_dock_manager_v1_listener
+ */
+struct zcacao_dock_manager_v1_listener {
+	/**
+	 * an app that has shown a window is connected
+	 *
+	 * A client has shown a window with this app_id and is still
+	 * connected, with or without a window now. Sent once for each such
+	 * app_id when the manager is bound, and when one comes to be.
+	 *
+	 * Windows of X11 apps aren't counted: they all come through one
+	 * client, which stays.
+	 * @since 2
+	 */
+	void (*app_connected)(void *data,
+			      struct zcacao_dock_manager_v1 *zcacao_dock_manager_v1,
+			      const char *app_id);
+	/**
+	 * the app's last client has gone
+	 *
+	 * Every client that showed a window with this app_id has
+	 * disconnected.
+	 * @since 2
+	 */
+	void (*app_disconnected)(void *data,
+				 struct zcacao_dock_manager_v1 *zcacao_dock_manager_v1,
+				 const char *app_id);
+};
+
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ */
+static inline int
+zcacao_dock_manager_v1_add_listener(struct zcacao_dock_manager_v1 *zcacao_dock_manager_v1,
+				    const struct zcacao_dock_manager_v1_listener *listener, void *data)
+{
+	return wl_proxy_add_listener((struct wl_proxy *) zcacao_dock_manager_v1,
+				     (void (**)(void)) listener, data);
+}
+
 #define ZCACAO_DOCK_MANAGER_V1_DESTROY 0
 #define ZCACAO_DOCK_MANAGER_V1_SET_MINIMIZE_TARGET 1
 #define ZCACAO_DOCK_MANAGER_V1_UNSET_MINIMIZE_TARGET 2
 #define ZCACAO_DOCK_MANAGER_V1_SHOW_EXPOSE 3
 #define ZCACAO_DOCK_MANAGER_V1_GET_PREVIEW 4
 
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ */
+#define ZCACAO_DOCK_MANAGER_V1_APP_CONNECTED_SINCE_VERSION 2
+/**
+ * @ingroup iface_zcacao_dock_manager_v1
+ */
+#define ZCACAO_DOCK_MANAGER_V1_APP_DISCONNECTED_SINCE_VERSION 2
 
 /**
  * @ingroup iface_zcacao_dock_manager_v1
