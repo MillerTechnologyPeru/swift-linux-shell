@@ -19,8 +19,8 @@ import CDockClient
 /// (`Protocols/cacao-dock-unstable-v1.xml`), bound on the window list's
 /// connection, and `RunningWindows` says when that connection has been
 /// read. Under a compositor without the protocol, such as sway, there are
-/// none. X11 apps aren't among them: their windows all come through one
-/// client.
+/// none. An X11 app is among them while the process its window names is
+/// running, since its windows come through the X server's one client.
 @MainActor
 final class ConnectedApps: ObservableObject {
 
