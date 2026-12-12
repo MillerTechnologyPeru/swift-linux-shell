@@ -4,7 +4,8 @@
 //
 //  The dock's end of the private dock protocol
 //  (Protocols/cacao-dock-unstable-v1.xml): where each app's windows
-//  minimize to, the Exposé trigger, and pictures of windows.
+//  minimize to, the Exposé trigger, pictures of windows, and which apps
+//  are connected with every window closed.
 //
 //  Minimize targets are rectangles on the dock's own surface, so for them
 //  the manager is bound on the Wayland connection that surface lives on,
@@ -17,6 +18,7 @@
 #ifndef C_DOCK_CLIENT_H
 #define C_DOCK_CLIENT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct CDCClient CDCClient;
@@ -62,8 +64,18 @@ typedef void (*CDCPreviewCallback)(void *context, const uint8_t *pixels,
 void cdc_client_get_preview(CDCClient *client, void *toplevel, int32_t max_width, int32_t max_height,
                             CDCPreviewCallback callback, void *context);
 
-/// Calls back for the pictures that have arrived, without reading from the
-/// connection: its owner does that.
+/// An app that has shown a window is connected, or its last client has
+/// gone. The app_id is valid during the call only.
+typedef void (*CDCAppCallback)(void *context, const char *app_id, bool connected);
+
+/// Asks to be told which apps are connected, with or without a window:
+/// each one there is at the next `cdc_client_dispatch`, then each change.
+/// Set it before the first dispatch, or the apps already there are missed.
+/// A compositor with the first version of the protocol tells nothing.
+void cdc_client_set_app_callback(CDCClient *client, CDCAppCallback callback, void *context);
+
+/// Calls back for the pictures that have arrived and the apps that came
+/// or went, without reading from the connection: its owner does that.
 void cdc_client_dispatch(CDCClient *client);
 
 /// Unbinds the manager, which removes the minimize targets set through it.
