@@ -26,14 +26,14 @@
   <description summary="private link between the Cacao dock and compositor">
     A private protocol of the Cacao desktop. The window list comes from
     an existing protocol; this one carries only what no existing protocol
-    does: where minimized windows go, window previews, and the Exposé
-    trigger.
+    does: where minimized windows go, window previews, the Exposé
+    trigger, and which apps are still connected with every window closed.
 
     Only the dock is expected to bind it. It is unstable: both ends live in
     the swift-linux-shell repository and change together.
   </description>
 
-  <interface name="zcacao_dock_manager_v1" version="1">
+  <interface name="zcacao_dock_manager_v1" version="2">
     <description summary="the dock's requests to the compositor">
       A global the compositor advertises for the dock.
     </description>
@@ -91,6 +91,26 @@
       <arg name="max_width" type="int"/>
       <arg name="max_height" type="int"/>
     </request>
+
+    <event name="app_connected" since="2">
+      <description summary="an app that has shown a window is connected">
+        A client has shown a window with this app_id and is still
+        connected, with or without a window now. Sent once for each such
+        app_id when the manager is bound, and when one comes to be.
+
+        Windows of X11 apps aren't counted: they all come through one
+        client, which stays.
+      </description>
+      <arg name="app_id" type="string"/>
+    </event>
+
+    <event name="app_disconnected" since="2">
+      <description summary="the app's last client has gone">
+        Every client that showed a window with this app_id has
+        disconnected.
+      </description>
+      <arg name="app_id" type="string"/>
+    </event>
   </interface>
 
   <interface name="zcacao_dock_preview_v1" version="1">
