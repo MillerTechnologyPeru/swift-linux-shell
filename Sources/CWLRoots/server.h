@@ -211,6 +211,9 @@ struct CWLServer {
     struct wl_event_source *expose_timer;
     struct wl_list previews;  // struct cwl_preview.link
     struct wl_list minimize_targets;  // struct cwl_minimize_target.link
+    /// The dock managers bound, by their resources' links.
+    struct wl_list dock_managers;
+    struct wl_list dock_apps;  // struct cwl_dock_app.link
     struct wlr_foreign_toplevel_manager_v1 *foreign_toplevels;
 
     // An interactive move or resize.
@@ -656,6 +659,10 @@ bool cwl_dock_minimize_target(CWLServer *server, const char *app_id, struct wlr_
 
 /// Frees the minimize targets.
 void cwl_dock_finish(CWLServer *server);
+
+/// A window was shown, or named its app: its client is counted as that
+/// app's until it disconnects, and the dock told.
+void cwl_dock_toplevel_seen(CWLToplevel *toplevel);
 
 // MARK: server.c
 
