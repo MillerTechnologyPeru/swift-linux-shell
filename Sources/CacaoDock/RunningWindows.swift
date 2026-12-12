@@ -123,12 +123,14 @@ final class RunningWindows: ObservableObject {
             print("[CacaoDock] Lost the connection to the compositor's window list")
             // The pictures are asked for on the same connection.
             WindowPreviews.shared.disconnect()
+            ConnectedApps.shared.disconnect()
             ctl_client_disconnect(client)
             self.client = nil
             windows = []
             return
         }
         WindowPreviews.shared.dispatch()
+        ConnectedApps.shared.dispatch()
     }
     #endif
 
