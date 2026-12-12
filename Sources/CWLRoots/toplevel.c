@@ -702,7 +702,12 @@ void cwl_toplevel_set_maximized(CWLToplevel *toplevel, bool maximized) {
     toplevel->maximized = maximized;
 #if CWL_XWAYLAND
     if (toplevel->xwayland_surface) {
+        // 0.19 split maximized into its horizontal and vertical halves.
+#if CWL_WLR_AT_LEAST(0, 19)
+        wlr_xwayland_surface_set_maximized(toplevel->xwayland_surface, maximized, maximized);
+#else
         wlr_xwayland_surface_set_maximized(toplevel->xwayland_surface, maximized);
+#endif
     }
 #endif
     if (toplevel->xdg_toplevel) {
