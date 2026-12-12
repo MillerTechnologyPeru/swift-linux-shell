@@ -370,8 +370,14 @@ static void xwayland_ready(struct wl_listener *listener, void *data) {
     struct wlr_xcursor *cursor = wlr_xcursor_manager_get_xcursor(server->cursor_manager, "default", 1);
     if (cursor && cursor->image_count > 0) {
         struct wlr_xcursor_image *image = cursor->images[0];
+        // 0.19 takes the image as a buffer rather than raw pixels.
+#if CWL_WLR_AT_LEAST(0, 19)
+        wlr_xwayland_set_cursor(server->xwayland, wlr_xcursor_image_get_buffer(image),
+                                image->hotspot_x, image->hotspot_y);
+#else
         wlr_xwayland_set_cursor(server->xwayland, image->buffer, image->width * 4,
                                 image->width, image->height, image->hotspot_x, image->hotspot_y);
+#endif
     }
 }
 
