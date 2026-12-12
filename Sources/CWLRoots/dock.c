@@ -16,6 +16,8 @@
 #include <drm_fourcc.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #include <wlr/types/wlr_buffer.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
@@ -181,8 +183,13 @@ struct cwl_dock_app {
     struct wl_list link;
     CWLServer *server;
     char *app_id;
+    /// A Wayland app's client, and NULL for an X11 app.
     struct wl_client *client;
     struct wl_listener client_destroy;
+    /// An X11 app's process, watched until it ends, and 0 for a Wayland app.
+    pid_t pid;
+    int pidfd;
+    struct wl_event_source *exited;
 };
 
 static bool app_is_connected(CWLServer *server, const char *app_id) {
@@ -212,13 +219,21 @@ static void app_send(CWLServer *server, const char *app_id, bool connected) {
 
 static void app_free(struct cwl_dock_app *app) {
     wl_list_remove(&app->link);
-    wl_list_remove(&app->client_destroy.link);
+    if (app->client) {
+        wl_list_remove(&app->client_destroy.link);
+    }
+    if (app->exited) {
+        wl_event_source_remove(app->exited);
+    }
+    if (app->pid) {
+        close(app->pidfd);
+    }
     free(app->app_id);
     free(app);
 }
 
-static void app_client_destroy(struct wl_listener *listener, void *data) {
-    struct cwl_dock_app *app = wl_container_of(listener, app, client_destroy);
+/// Forgets a client or a process, and says so when it was its app's last.
+static void app_gone(struct cwl_dock_app *app) {
     CWLServer *server = app->server;
     char *app_id = app->app_id;
     app->app_id = NULL;
@@ -230,11 +245,66 @@ static void app_client_destroy(struct wl_listener *listener, void *data) {
     free(app_id);
 }
 
+static void app_client_destroy(struct wl_listener *listener, void *data) {
+    struct cwl_dock_app *app = wl_container_of(listener, app, client_destroy);
+    app_gone(app);
+}
+
+static int app_exited(int fd, uint32_t mask, void *data) {
+    app_gone(data);
+    return 0;
+}
+
+#if CWL_XWAYLAND
+/// Every X11 window comes through the one X server's client, so an X11 app
+/// is known by the process its window names, and connected until that ends.
+static void x_toplevel_seen(CWLToplevel *toplevel) {
+    CWLServer *server = toplevel->server;
+    const char *app_id = toplevel->xwayland_surface->class;
+    pid_t pid = toplevel->xwayland_surface->pid;
+    if (!toplevel->mapped || !app_id || !*app_id || pid <= 0) {
+        return;
+    }
+    struct cwl_dock_app *app;
+    wl_list_for_each(app, &server->dock_apps, link) {
+        if (app->pid == pid && strcmp(app->app_id, app_id) == 0) {
+            return;
+        }
+    }
+    // A process that has already gone, or one on another computer whose
+    // number is nobody's here, fails this and isn't kept.
+    int pidfd = (int)syscall(SYS_pidfd_open, pid, 0);
+    if (pidfd < 0) {
+        return;
+    }
+    bool known = app_is_connected(server, app_id);
+    app = calloc(1, sizeof(*app));
+    if (!app || !(app->app_id = strdup(app_id))) {
+        free(app);
+        close(pidfd);
+        return;
+    }
+    app->server = server;
+    app->pid = pid;
+    app->pidfd = pidfd;
+    wl_list_insert(server->dock_apps.prev, &app->link);
+    app->exited = wl_event_loop_add_fd(wl_display_get_event_loop(server->display), pidfd,
+                                       WL_EVENT_READABLE, app_exited, app);
+    if (!app->exited) {
+        app_free(app);
+        return;
+    }
+    if (!known) {
+        app_send(server, app_id, true);
+    }
+}
+#endif
+
 void cwl_dock_toplevel_seen(CWLToplevel *toplevel) {
     CWLServer *server = toplevel->server;
 #if CWL_XWAYLAND
-    // Every X11 window comes through the one X server's client.
     if (toplevel->xwayland_surface) {
+        x_toplevel_seen(toplevel);
         return;
     }
 #endif
