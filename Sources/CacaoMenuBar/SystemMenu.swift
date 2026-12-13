@@ -27,6 +27,9 @@ struct SystemMenu: View {
 
     @Environment(\.openWindow) private var openWindow
 
+    /// Watched for Settings being installed or removed.
+    @ObservedObject private var apps = InstalledAppsModel.shared
+
     var body: some View {
         Menu {
             Button("About This Computer") {
@@ -256,8 +259,9 @@ final class SystemActions {
     /// Opens the menu bar's windows, for requests from the window server.
     var openWindow: OpenWindowAction?
 
-    /// Every installed app, for the Settings app and apps' names.
-    private let installed = DesktopEntry.installed()
+    /// Every installed app, for the Settings app and apps' names, kept up
+    /// to date: Settings installed later is found.
+    private var installed: [DesktopEntry] { AppCatalog.shared.entries }
 
     private var connection: DBusConnection?
 
@@ -305,15 +309,8 @@ final class SystemActions {
     }
 
     func openSettings() {
-        guard let entry = settingsEntry, let commandLine = entry.commandLine else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = commandLine
-        do {
-            try process.run()
-        } catch {
-            print("[CacaoMenuBar] Could not open \(entry.id): \(error)")
-        }
+        guard let entry = settingsEntry else { return }
+        AppLauncher.launch(entry)
     }
 
     /// The apps with windows open, by name.
@@ -378,6 +375,9 @@ final class SystemActions {
             Volume.shared.step(up: false)
         case .volumeMute:
             Volume.shared.toggleMute()
+        case .showApps:
+            // The dock's.
+            break
         }
     }
 
