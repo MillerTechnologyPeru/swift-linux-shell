@@ -48,6 +48,14 @@ final class AppMenus: ObservableObject {
         return names.contains(first.title.lowercased()) ? first : nil
     }
 
+    /// The focused app's name from its desktop entry, for the application
+    /// menu's title: an app may title its menu with its program's name.
+    /// Nil for an app with no entry, whose menu keeps its own title.
+    var entryName: String? {
+        guard let appID else { return nil }
+        return installed.first { $0.matches(appID: appID) }?.name
+    }
+
     /// The menus after the application menu.
     var otherMenus: [DBusMenuItem] {
         appMenu == nil ? menus : Array(menus.dropFirst())
