@@ -120,7 +120,7 @@ struct MenuBarView: View {
                 // else the default one, or the desktop's with no window
                 // focused.
                 if let appMenu = appMenus.appMenu {
-                    BarMenu(menu: appMenu, isAppMenu: true)
+                    BarMenu(menu: appMenu, isAppMenu: true, title: appMenus.entryName)
                 } else if let appName = appMenus.appName {
                     DefaultAppMenu(appName: appName)
                 } else {
@@ -174,11 +174,16 @@ struct BarMenu: View {
 
     let isAppMenu: Bool
 
+    /// The title shown in place of the menu's own: the app's name from its
+    /// desktop entry, for the app menu, which an app may title with its
+    /// program's name.
+    var title: String? = nil
+
     var body: some View {
         Menu {
             MenuItems(menu: menu)
         } label: {
-            Text(menu.title)
+            Text(title ?? menu.title)
                 .fontWeight(isAppMenu ? .semibold : .regular)
                 .lineLimit(1)
         }
