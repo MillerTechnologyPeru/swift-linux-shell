@@ -12,6 +12,7 @@
 //  minimize to its icon, and the icon's menu shows them in Exposé. The
 //  menu also keeps an app in the dock or removes it. Minimized windows are
 //  shown as small pictures before the trash, and a click brings one back.
+//  The Apps icon, first, opens every installed app in a grid (AppGrid).
 //
 
 import CacaoDrawing
@@ -36,7 +37,9 @@ struct CacaoDockApp: App {
         // running apps without launchers, some minimized windows, and the
         // trash.
         .defaultSize(
-            width: DockView.width(iconCount: KeptLaunchers.shared.capacity + DockView.minimizedSlots + 1),
+            // The launchers and running apps, the minimized windows, the
+            // trash, and the Apps icon.
+            width: DockView.width(iconCount: KeptLaunchers.shared.capacity + DockView.minimizedSlots + 2),
             height: DockView.height
         )
         .windowLayer(
@@ -46,6 +49,20 @@ struct CacaoDockApp: App {
             keyboardInteractivity: .none,
             namespace: "cacao-dock",
             // The dock draws what it's on, seen through with effects on.
+            isOpaque: false
+        )
+
+        // Every app, over the whole screen and everything on it, taking
+        // the keyboard for its search.
+        Window("Apps", id: AppGrid.windowID) {
+            AppGridWindow()
+        }
+        .defaultSize(width: 1280, height: 800)
+        .windowLayer(
+            .overlay,
+            edges: [.top, .bottom, .leading, .trailing],
+            keyboardInteractivity: .exclusive,
+            namespace: "cacao-apps",
             isOpaque: false
         )
     }
@@ -218,8 +235,19 @@ struct DockView: View {
             }
     }
 
+    @Environment(\.openWindow) private var openWindow
+
+    @Environment(\.dismissWindow) private var dismissWindow
+
     var body: some View {
         HStack(spacing: Self.spacing) {
+            Button {
+                AppGrid.shared.toggle()
+            } label: {
+                LauncherIcon(systemName: "square.grid.3x3", title: "Apps")
+            }
+            .buttonStyle(.plain)
+            .help("Apps")
             ForEach(launchers, id: \.id) { entry in
                 let state = badges.state(for: entry)
                 LauncherButton(entry: entry, windows: running.windows(of: entry), state: state, menu: menus.menu(for: state),
@@ -274,6 +302,10 @@ struct DockView: View {
         .onChange(of: running.windows, initial: true) {
             DockLink.shared.setApps(openApps)
             previews.follow(running.windows)
+        }
+        .onAppear {
+            AppGrid.shared.openWindow = openWindow
+            AppGrid.shared.dismissWindow = dismissWindow
         }
     }
 
