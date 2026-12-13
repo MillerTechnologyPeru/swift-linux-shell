@@ -63,8 +63,8 @@ final class AppMenus: ObservableObject {
     /// Where the focused window's menu is, when the compositor says.
     private var menuAddress: FocusedWindow.Menu?
 
-    /// Every installed app, for naming the focused one.
-    private let installed = DesktopEntry.installed()
+    /// Every installed app, for naming the focused one, kept up to date.
+    private var installed: [DesktopEntry] { AppCatalog.shared.entries }
 
     private init() {
         Task { await connect() }
