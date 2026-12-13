@@ -8,16 +8,49 @@ import Foundation
 /// An application's freedesktop desktop entry: what the dock shows for a
 /// launcher, and how running windows are matched to it.
 ///
-/// Only the `[Desktop Entry]` group is read, and localized keys are ignored
-/// for now.
+/// The `[Desktop Entry]` group is read, with its localized keys in the
+/// language of the session, and the `[Desktop Action …]` groups it lists.
 public struct DesktopEntry: Equatable, Hashable, Sendable {
+
+    /// Something else the app does, from a `[Desktop Action …]` group: what
+    /// an icon's menu offers beside opening it, such as Steam's Library.
+    public struct Action: Equatable, Hashable, Sendable {
+
+        /// The action's ID, the group's name after `Desktop Action`.
+        public let id: String
+
+        public var name: String
+
+        public var icon: String?
+
+        /// The command line, with field codes still in it.
+        public var exec: String?
+
+        public init(id: String, name: String, icon: String? = nil, exec: String? = nil) {
+            self.id = id
+            self.name = name
+            self.icon = icon
+            self.exec = exec
+        }
+
+        /// The command to run, split into arguments with field codes removed.
+        public var commandLine: [String]? {
+            DesktopEntry.commandLine(exec)
+        }
+    }
+
 
     /// The desktop file ID: the file's path below `applications/` with `/`
     /// replaced by `-` and without `.desktop`. Wayland `app_id`s usually
     /// match it.
     public let id: String
 
+    /// The name, in the session's language when the entry has it there.
     public var name: String
+
+    /// The name as written in `Name`, without a language: searched beside
+    /// the translation.
+    public var untranslatedName: String
 
     public var genericName: String?
 
@@ -41,7 +74,24 @@ public struct DesktopEntry: Equatable, Hashable, Sendable {
     /// Whether the entry is deleted, as when a user overrides a system one.
     public var hidden: Bool
 
+    /// Whether it runs in a terminal.
     public var terminal: Bool
+
+    /// Words it's found by, in the session's language when it has them.
+    public var keywords: [String]
+
+    /// The desktops it's only shown in, when not empty.
+    public var onlyShowIn: [String]
+
+    /// The desktops it isn't shown in.
+    public var notShowIn: [String]
+
+    /// A program that has to be installed for the entry to be shown: a
+    /// path, or a name looked for in `PATH`.
+    public var tryExec: String?
+
+    /// The other things it does, in the order the entry lists them.
+    public var actions: [Action]
 
     public init(
         id: String,
@@ -54,10 +104,17 @@ public struct DesktopEntry: Equatable, Hashable, Sendable {
         categories: [String] = [],
         noDisplay: Bool = false,
         hidden: Bool = false,
-        terminal: Bool = false
+        terminal: Bool = false,
+        untranslatedName: String? = nil,
+        keywords: [String] = [],
+        onlyShowIn: [String] = [],
+        notShowIn: [String] = [],
+        tryExec: String? = nil,
+        actions: [Action] = []
     ) {
         self.id = id
         self.name = name
+        self.untranslatedName = untranslatedName ?? name
         self.genericName = genericName
         self.comment = comment
         self.icon = icon
@@ -67,6 +124,11 @@ public struct DesktopEntry: Equatable, Hashable, Sendable {
         self.noDisplay = noDisplay
         self.hidden = hidden
         self.terminal = terminal
+        self.keywords = keywords
+        self.onlyShowIn = onlyShowIn
+        self.notShowIn = notShowIn
+        self.tryExec = tryExec
+        self.actions = actions
     }
 }
 
@@ -76,45 +138,130 @@ public extension DesktopEntry {
 
     /// Parses the contents of a desktop file. Returns nil if it is not an
     /// application or has no name.
-    init?(id: String, contents: String) {
-        var values = [String: String]()
-        var inMainGroup = false
+    ///
+    /// - Parameter languages: The languages to read localized keys in, most
+    ///   wanted first, as `Locale.desktopLanguages` gives them; by default
+    ///   the session's.
+    init?(id: String, contents: String, languages: [String] = DesktopEntry.sessionLanguages) {
+        // Each group's keys, localized ones with their language: Name[es].
+        var groups = [String: [String: String]]()
+        var group: String?
         for rawLine in contents.split(whereSeparator: \.isNewline) {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
             if line.isEmpty || line.hasPrefix("#") {
                 continue
             }
             if line.hasPrefix("[") {
-                inMainGroup = line == "[Desktop Entry]"
+                group = line.hasSuffix("]") ? String(line.dropFirst().dropLast()) : nil
                 continue
             }
-            guard inMainGroup, let separator = line.firstIndex(of: "=") else {
+            guard let group, let separator = line.firstIndex(of: "=") else {
                 continue
             }
             let key = line[..<separator].trimmingCharacters(in: .whitespaces)
-            // Localized keys such as Name[es] are skipped.
-            guard key.contains("[") == false else {
-                continue
-            }
             let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
-            values[key] = Self.unescape(value)
+            // The first of a key wins, as the specification has it.
+            if groups[group, default: [:]][key] == nil {
+                groups[group, default: [:]][key] = value
+            }
         }
-        guard values["Type"] == "Application", let name = values["Name"] else {
+        guard let values = groups["Desktop Entry"], values["Type"] == "Application",
+              let untranslatedName = values["Name"].map(Self.unescape)
+        else {
             return nil
+        }
+        func localized(_ key: String, in values: [String: String]) -> String? {
+            for language in languages {
+                if let value = values["\(key)[\(language)]"] { return Self.unescape(value) }
+            }
+            return values[key].map(Self.unescape)
+        }
+        func list(_ key: String, localized isLocalized: Bool = false) -> [String] {
+            let raw = isLocalized
+                ? languages.lazy.compactMap { values["\(key)[\($0)]"] }.first ?? values[key]
+                : values[key]
+            return raw.map(Self.splitList) ?? []
+        }
+        let actions = list("Actions").compactMap { actionID -> Action? in
+            guard let action = groups["Desktop Action \(actionID)"], let name = localized("Name", in: action) else {
+                return nil
+            }
+            return Action(id: actionID, name: name, icon: action["Icon"].map(Self.unescape), exec: action["Exec"].map(Self.unescape))
         }
         self.init(
             id: id,
-            name: name,
-            genericName: values["GenericName"],
-            comment: values["Comment"],
-            icon: values["Icon"],
-            exec: values["Exec"],
-            startupWMClass: values["StartupWMClass"],
-            categories: values["Categories"]?.split(separator: ";").map(String.init) ?? [],
+            name: localized("Name", in: values) ?? untranslatedName,
+            genericName: localized("GenericName", in: values),
+            comment: localized("Comment", in: values),
+            icon: values["Icon"].map(Self.unescape),
+            exec: values["Exec"].map(Self.unescape),
+            startupWMClass: values["StartupWMClass"].map(Self.unescape),
+            categories: list("Categories"),
             noDisplay: values["NoDisplay"] == "true",
             hidden: values["Hidden"] == "true",
-            terminal: values["Terminal"] == "true"
+            terminal: values["Terminal"] == "true",
+            untranslatedName: untranslatedName,
+            keywords: list("Keywords", localized: true),
+            onlyShowIn: list("OnlyShowIn"),
+            notShowIn: list("NotShowIn"),
+            tryExec: values["TryExec"].map(Self.unescape),
+            actions: actions
         )
+    }
+
+    /// The languages of the session, most wanted first, for localized keys:
+    /// from `LC_ALL`, `LC_MESSAGES` or `LANG`, as the specification matches
+    /// them. `es_PE.UTF-8@euro` gives `es_PE@euro`, `es_PE`, `es@euro`, `es`.
+    static var sessionLanguages: [String] {
+        languages(environment: ProcessInfo.processInfo.environment)
+    }
+
+    static func languages(environment: [String: String]) -> [String] {
+        let locale = ["LC_ALL", "LC_MESSAGES", "LANG"].lazy
+            .compactMap { environment[$0] }
+            .first { !$0.isEmpty } ?? ""
+        guard locale != "C", locale != "POSIX", !locale.hasPrefix("C.") else { return [] }
+        var rest = Substring(locale)
+        var modifier: Substring?
+        if let at = rest.firstIndex(of: "@") {
+            modifier = rest[rest.index(after: at)...]
+            rest = rest[..<at]
+        }
+        if let dot = rest.firstIndex(of: ".") {
+            rest = rest[..<dot]
+        }
+        let parts = rest.split(separator: "_", maxSplits: 1)
+        guard let language = parts.first.map(String.init), !language.isEmpty else { return [] }
+        let country = parts.count > 1 ? String(parts[1]) : nil
+        var languages = [String]()
+        if let country, let modifier { languages.append("\(language)_\(country)@\(modifier)") }
+        if let country { languages.append("\(language)_\(country)") }
+        if let modifier { languages.append("\(language)@\(modifier)") }
+        languages.append(language)
+        return languages
+    }
+
+    /// A list value, `a;b;c;`, split on the semicolons that aren't escaped.
+    private static func splitList(_ value: String) -> [String] {
+        var items = [String]()
+        var current = ""
+        var escaped = false
+        for character in value {
+            if escaped {
+                current.append(character == ";" ? ";" : "\\")
+                if character != ";" { current.append(character) }
+                escaped = false
+            } else if character == "\\" {
+                escaped = true
+            } else if character == ";" {
+                items.append(unescape(current))
+                current = ""
+            } else {
+                current.append(character)
+            }
+        }
+        if !current.isEmpty { items.append(unescape(current)) }
+        return items.filter { !$0.isEmpty }
     }
 
     /// Whether a window with this Wayland `app_id` belongs to the entry.
@@ -128,6 +275,10 @@ public extension DesktopEntry {
     /// The command to run, split into arguments with field codes removed.
     /// Files and URLs are not passed yet.
     var commandLine: [String]? {
+        Self.commandLine(exec)
+    }
+
+    static func commandLine(_ exec: String?) -> [String]? {
         guard let exec else {
             return nil
         }
@@ -246,5 +397,55 @@ public extension DesktopEntry {
         return entries.values
             .filter { !$0.hidden }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}
+
+// MARK: - Showing and finding
+
+public extension DesktopEntry {
+
+    /// The desktops of the session, from `XDG_CURRENT_DESKTOP`: Cacao's
+    /// session sets `Cacao`, which is assumed without it.
+    static func currentDesktops(environment: [String: String] = ProcessInfo.processInfo.environment) -> [String] {
+        let desktops = (environment["XDG_CURRENT_DESKTOP"] ?? "").split(separator: ":").map(String.init)
+        return desktops.isEmpty ? ["Cacao"] : desktops
+    }
+
+    /// Whether a program is installed: an absolute path that can be run,
+    /// or a name found in `PATH`.
+    static func isInstalled(_ program: String, environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        let fileManager = FileManager.default
+        if program.hasPrefix("/") {
+            return fileManager.isExecutableFile(atPath: program)
+        }
+        let path = environment["PATH"].flatMap { $0.isEmpty ? nil : $0 } ?? "/usr/local/bin:/usr/bin:/bin"
+        return path.split(separator: ":").contains { fileManager.isExecutableFile(atPath: "\($0)/\(program)") }
+    }
+
+    /// Whether launchers list it on these desktops: not `NoDisplay` or
+    /// `Hidden`, in `OnlyShowIn` when that names any, not in `NotShowIn`,
+    /// and with its `TryExec` program installed.
+    func isShown(
+        desktops: [String] = DesktopEntry.currentDesktops(),
+        isInstalled: (String) -> Bool = { DesktopEntry.isInstalled($0) }
+    ) -> Bool {
+        if noDisplay || hidden { return false }
+        let desktops = Set(desktops.map { $0.lowercased() })
+        if !onlyShowIn.isEmpty, desktops.isDisjoint(with: onlyShowIn.map { $0.lowercased() }) { return false }
+        if !desktops.isDisjoint(with: notShowIn.map { $0.lowercased() }) { return false }
+        if let tryExec, !tryExec.isEmpty, !isInstalled(tryExec) { return false }
+        return true
+    }
+
+    /// Whether it's found by a search: each word of it is in the name,
+    /// the untranslated name, the generic name, a keyword or the comment,
+    /// ignoring case and accents. An empty search finds everything.
+    func matches(search: String) -> Bool {
+        let words = search.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        let fields = [name, untranslatedName, genericName ?? "", comment ?? ""] + keywords
+        return words.allSatisfy { word in
+            fields.contains { $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
     }
 }
