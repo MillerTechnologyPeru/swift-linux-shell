@@ -58,8 +58,8 @@ enum Launchers {
     static let limit = 12
 
     /// Every installed app, for the launchers, and for naming running apps
-    /// without one.
-    static let installed = DesktopEntry.installed()
+    /// without one: kept up to date as apps are installed and removed.
+    @MainActor static var installed: [DesktopEntry] { AppCatalog.shared.entries }
 
     /// Entries found after the others were read, by app ID; nil for an app
     /// that had none when it was first looked for.
@@ -75,17 +75,10 @@ enum Launchers {
         return entry
     }
 
-    /// Starts an app from its desktop entry.
-    static func launch(_ entry: DesktopEntry) {
-        guard let commandLine = entry.commandLine else { return }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = commandLine
-        do {
-            try process.run()
-        } catch {
-            print("[CacaoDock] Could not launch \(entry.id): \(error)")
-        }
+    /// Starts an app from its desktop entry, or one of its actions, in a
+    /// terminal for an app that runs in one.
+    static func launch(_ entry: DesktopEntry, action: DesktopEntry.Action? = nil) {
+        AppLauncher.launch(entry, action: action)
     }
 
     /// Shows the trash in Files, which takes `--trash` for it. A Files
