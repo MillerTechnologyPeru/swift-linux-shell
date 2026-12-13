@@ -92,6 +92,11 @@ final class DesktopPolicy: WindowPolicy {
             server.requestShellAction(action)
             return true
         }
+        if shortcut.matches(keysym: Shortcut.space, super: true) {
+            // Command-Space: every app, in the dock's grid.
+            server.requestShellAction(.showApps)
+            return true
+        }
         if shortcut.matches(keysym: Shortcut.space, control: true) {
             // Control-Space: the next keyboard layout, when there's more
             // than one. With one, the key is the app's.
