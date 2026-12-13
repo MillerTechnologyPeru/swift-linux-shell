@@ -156,8 +156,9 @@ Every installed app, in one place: a full-screen grid opened from the dock, like
 State on 2026-12-13: the shell's half is written.
 
 - **Written.** `AppCatalog`, `DirectoryWatcher` and `AppLauncher` in CacaoShellKit, with `DesktopEntry` reading localized names, keywords, `OnlyShowIn`, `NotShowIn`, `TryExec` and actions. The dock, its kept launchers and the menu bar follow the catalog. The grid, its Apps icon and ⌘Space, tried in a headless session: search, Escape, ⌘Space to open and close, and Return to open the selected app.
-- **Waiting on Cacao.** The arrows move the selection only with PureSwift/Cacao#110: Cacao gave a focused text field the key before any `onKeyPress` handler on it, unlike SwiftUI.
-- **Left.** Files' Applications place, then shipping in the image.
+- **Cacao.** The arrows move the selection since PureSwift/Cacao#110: Cacao gave a focused text field the key before any `onKeyPress` handler on it, unlike SwiftUI.
+- **Files.** The Applications place is in core-apps (#33).
+- **Left.** Shipping in the image.
 
 ### File manager and desktop
 
