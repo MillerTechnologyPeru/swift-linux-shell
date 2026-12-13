@@ -52,5 +52,9 @@ public enum WindowServerActions {
         case volumeUp = "volume-up"
         case volumeDown = "volume-down"
         case volumeMute = "volume-mute"
+
+        /// Every app, in the dock's grid, for Command-Space. The dock
+        /// opens it, or closes it when it's open.
+        case showApps = "show-apps"
     }
 }
