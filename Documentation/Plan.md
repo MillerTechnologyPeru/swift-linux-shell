@@ -132,6 +132,29 @@ State on 2026-12-01:
 - **Dock protocol.** The dock sets each open app's minimize target to its icon, and an icon's menu shows the app's windows in Exposé.
 - **Minimized windows.** A minimized window is shown as a small picture of itself before the trash, with its title, and a click brings it back. The picture is the compositor's preview, taken when the window is minimized, and it's still under its app's icon too, where it minimizes to. Three have room; more are under their apps' icons only. Under a compositor without the dock protocol there are no pictures. Not done: a window minimizing to its picture and not its app's icon, and the dock growing to fit.
 
+### All apps
+
+Every installed app, in one place: a full-screen grid opened from the dock, like Launchpad, and an Applications place in Files (swift-linux-core-apps, `Documentation/Files.md`). Both list the same desktop entries, so the image's apps, Steam, EmulationStation, AppRuntime bundles and Flatpak apps all appear. The grid is on the desktop too; tablet mode (phase 11) reuses it as its home screen.
+
+- **One live list, `AppCatalog` (CacaoShellKit).** The installed desktop entries, sorted by name, from every `applications` folder of `XDG_DATA_HOME` and `XDG_DATA_DIRS`, as `DesktopEntry.installed()` reads them now. AppRuntime apps come in through `/var/lib/linux-app/.exports/share`, which Swift Linux's `/etc/profile.d/linux-app.sh` adds, and Flatpak's through its own profile script.
+  - Watched with inotify, from Glibc. A folder that doesn't exist yet, such as the user's Flatpak exports before the first install or `/var/lib/linux-app/.exports` before the first `linux-app install --system`, is watched through its nearest existing parent until it appears.
+  - Reloaded 300 ms after the last change, so an install that writes many files reloads once.
+  - The dock's `Launchers` and `KeptLaunchers` defaults, the menu bar's `SystemActions` and `AppMenus` all use it, in place of reading the entries once at startup. "System Settings…" enables itself once Settings is installed, a new app appears without logging out, and a removed one leaves the dock.
+  - Shown: not `NoDisplay` or `Hidden` (which `DesktopEntry` reads already), `OnlyShowIn` and `NotShowIn` against `Cacao`, and `TryExec` found. Read as well: `Keywords`, localized `Name[xx]`, and `Desktop Action` groups, such as Steam's Store and Library.
+- **Launching (CacaoShellKit).** One `launch(_:)` replaces the dock's `Launchers.launch` and the system menu's `openSettings`. A `Terminal=true` entry runs in the first terminal found, in the same order as Files' `FileOpener.terminals` (`x-terminal-emulator` first, foot later), as `<terminal> -e …`. An action runs its own `Exec`.
+- **The grid (CacaoDock).** A full-screen window, id `apps`, on the overlay layer, anchored to all four edges, taking the keyboard, and see-through. The menu bar's overlay windows are all centred (`edges: []`), so this is the first one anchored to every edge: checked first. It's in the dock's process, which shares the catalog and the kept launchers with it.
+  - A search field with the cursor in it, over a scrolling grid of 64-point icons and names, alphabetical. Search matches the name, generic name, keywords and comment.
+  - Typing filters, the arrows move the selection, Return opens, Esc closes. A click opens an app and closes the grid; a click on empty space closes it.
+  - An icon's menu: Open, the entry's actions, then "Keep in Dock" or "Remove from Dock".
+  - Scrolls, rather than pages as Launchpad does: simpler with a mouse.
+  - The grid's view is apart from its window, for tablet mode's home screen.
+- **Opening it.** A fixed Apps icon (`square.grid.3x3`) first in the dock, with `DockView.width` given one more slot, and ⌘Space, which the window server sends the dock over the dock protocol. ⌘Space because the grid opens on its search field, so it's both Launchpad and Spotlight; many keyboards have no Launchpad key (F4), and Super alone fires by accident around ⌘-shortcuts.
+- **Tests (CacaoShellKitTests).** Reloading on change in temporary folders: an entry added, removed and replaced, a folder made after watching starts, and a folder reached through a symlink. Search, localized names included. `OnlyShowIn`, `NotShowIn` and `TryExec`. Terminal and action command lines.
+- **Shipping.** Commits to the shell, then core-apps, then `cacao-shell` and `core-apps` bumped in buildroot-ports and swift-linux's `ports`. Then a Cacao x86_64 image in QEMU: the grid from the dock and ⌘Space, search, htop in a terminal, Steam's actions, an entry dropped into `~/.local/share/applications` appearing in the grid and Files without logging out, and "System Settings…" enabled. The image has no `linux-app` yet (LinuxAppRuntime isn't packaged), so no AppRuntime guest is installed in that test.
+- **Not in this.** The Software app, core-apps' Flathub store, in the image: it needs its CMake build, a Flathub remote for the user, and `linux-app` packaged for its AppRuntime half. Its own step.
+
+State on 2026-12-13: planned.
+
 ### File manager and desktop
 
 - The window is a `NavigationSplitView` with a sectioned sidebar, an icon grid, a toolbar and search. Cacao's coverage doc lists all of these as supported.
