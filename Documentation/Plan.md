@@ -148,12 +148,16 @@ Every installed app, in one place: a full-screen grid opened from the dock, like
   - An icon's menu: Open, the entry's actions, then "Keep in Dock" or "Remove from Dock".
   - Scrolls, rather than pages as Launchpad does: simpler with a mouse.
   - The grid's view is apart from its window, for tablet mode's home screen.
-- **Opening it.** A fixed Apps icon (`square.grid.3x3`) first in the dock, with `DockView.width` given one more slot, and ⌘Space, which the window server sends the dock over the dock protocol. ⌘Space because the grid opens on its search field, so it's both Launchpad and Spotlight; many keyboards have no Launchpad key (F4), and Super alone fires by accident around ⌘-shortcuts.
+- **Opening it.** A fixed Apps icon (`square.grid.3x3`) first in the dock, with `DockView.width` given one more slot, and ⌘Space, which the window server sends as a `show-apps` action on its `ActionRequested` D-Bus signal, like its other shortcuts; the dock answers it and the menu bar ignores it. ⌘Space because the grid opens on its search field, so it's both Launchpad and Spotlight; many keyboards have no Launchpad key (F4), and Super alone fires by accident around ⌘-shortcuts.
 - **Tests (CacaoShellKitTests).** Reloading on change in temporary folders: an entry added, removed and replaced, a folder made after watching starts, and a folder reached through a symlink. Search, localized names included. `OnlyShowIn`, `NotShowIn` and `TryExec`. Terminal and action command lines.
 - **Shipping.** Commits to the shell, then core-apps, then `cacao-shell` and `core-apps` bumped in buildroot-ports and swift-linux's `ports`. Then a Cacao x86_64 image in QEMU: the grid from the dock and ⌘Space, search, htop in a terminal, Steam's actions, an entry dropped into `~/.local/share/applications` appearing in the grid and Files without logging out, and "System Settings…" enabled. The image has no `linux-app` yet (LinuxAppRuntime isn't packaged), so no AppRuntime guest is installed in that test.
 - **Not in this.** The Software app, core-apps' Flathub store, in the image: it needs its CMake build, a Flathub remote for the user, and `linux-app` packaged for its AppRuntime half. Its own step.
 
-State on 2026-12-13: planned.
+State on 2026-12-13: the shell's half is written.
+
+- **Written.** `AppCatalog`, `DirectoryWatcher` and `AppLauncher` in CacaoShellKit, with `DesktopEntry` reading localized names, keywords, `OnlyShowIn`, `NotShowIn`, `TryExec` and actions. The dock, its kept launchers and the menu bar follow the catalog. The grid, its Apps icon and ⌘Space, tried in a headless session: search, Escape, ⌘Space to open and close, and Return to open the selected app.
+- **Waiting on Cacao.** The arrows move the selection only with PureSwift/Cacao#110: Cacao gave a focused text field the key before any `onKeyPress` handler on it, unlike SwiftUI.
+- **Left.** Files' Applications place, then shipping in the image.
 
 ### File manager and desktop
 
