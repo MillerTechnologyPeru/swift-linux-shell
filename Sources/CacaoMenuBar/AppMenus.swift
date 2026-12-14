@@ -63,6 +63,10 @@ final class AppMenus: ObservableObject {
 
     private var connection: DBusConnection?
 
+    /// The menu registrar, when this process serves it: X11 apps' menus,
+    /// by window.
+    private var registrar: AppMenuRegistrar?
+
     private var reader: DBusMenuReader?
 
     /// Follows the focused app's menu, replaced when focus moves.
@@ -114,7 +118,14 @@ final class AppMenus: ObservableObject {
         do {
             let connection = try await DBusConnection.connect(to: .session)
             self.connection = connection
-            if try await !AppMenuRegistrar(connection: connection).start() {
+            let registrar = AppMenuRegistrar(connection: connection)
+            if try await registrar.start() {
+                self.registrar = registrar
+                // An X11 window's menu, registered after it took focus.
+                await registrar.onChange { [weak self] window in
+                    Task { @MainActor in self?.registrationChanged(window: window) }
+                }
+            } else {
                 print("[CacaoMenuBar] Another process is the menu registrar")
             }
             // Re-read when an app's menu name changes owner: an app started
@@ -146,6 +157,11 @@ final class AppMenus: ObservableObject {
         focusChanged(to: focused.appID, menu: focused.menu)
     }
 
+    private func registrationChanged(window: UInt32) {
+        guard window == FocusedApp.shared.x11Window, let appID else { return }
+        follow(appID)
+    }
+
     private func menuNameChanged(appID: String) {
         guard appID == self.appID else { return }
         follow(appID)
@@ -167,10 +183,15 @@ final class AppMenus: ObservableObject {
         Task { await previous?.stop() }
         guard let appID, let connection else { return }
         let address = menuAddress
+        let registrar = registrar
+        let x11Window = FocusedApp.shared.x11Window
         following = Task { [weak self] in
             let reader: DBusMenuReader
             if let address {
                 reader = DBusMenuReader(connection: connection, service: address.service, path: address.path)
+            } else if let registrar, let x11Window, let registered = await registrar.windows[x11Window] {
+                // An X11 window's, as it registered it.
+                reader = DBusMenuReader(connection: connection, service: registered.service, path: registered.path)
             } else if let found = await AppMenuDiscovery.reader(forAppID: appID, on: connection) {
                 reader = found
             } else {

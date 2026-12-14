@@ -50,6 +50,8 @@ user = "greeter"
 
 `cacao-greeter` runs the login screen in a window server of its own, which ends once someone has logged in. The login screen offers the sessions in `/usr/share/wayland-sessions` and `/usr/local/share/wayland-sessions`.
 
+The menu bar also runs on an X11 session, under a window manager that follows EWMH (Openbox, Xfwm, KWin and the like): it's a dock along the top of the screen that keeps windows below it, and follows focus through the window manager's `_NET_ACTIVE_WINDOW`. It shows the focused app's menu from the window's `_KDE_NET_WM_APPMENU_*` properties, the menu registrar, or the bus name made from the window's class, and the status items of the session's StatusNotifierItems.
+
 The compositor can also be run nested in another Wayland or X11 session:
 
 ```sh
