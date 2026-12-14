@@ -386,8 +386,11 @@ void cwl_xwayland_init(CWLServer *server) {
     if (server->xwayland || !server->compositor) {
         return;
     }
-    // The X server starts when the first X11 app connects.
-    server->xwayland = wlr_xwayland_create(server->display, server->compositor, true);
+    // The X server starts with the session, not when the first X11 app
+    // connects: started lazily, an app launched from the dock waited on
+    // Xwayland's start-up, and one that gave up first (Steam's bootstrap
+    // checks the display at once) never showed a window.
+    server->xwayland = wlr_xwayland_create(server->display, server->compositor, false);
     if (!server->xwayland) {
         wlr_log(WLR_INFO, "No X server, so no X11 apps");
         unsetenv("DISPLAY");
