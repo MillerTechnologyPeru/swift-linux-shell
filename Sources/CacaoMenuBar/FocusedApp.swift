@@ -19,7 +19,10 @@ import CToplevelList
 /// compositor's `org.pureswift.Cacao.WindowServer1` interface, which takes
 /// the address from the appmenu protocol. Under other compositors, such as
 /// sway, focus comes from the wlr-foreign-toplevel-management window list,
-/// the window marked activated, and the menu is found by `app_id`.
+/// the window marked activated, and the menu is found by `app_id`. On an X11
+/// session focus comes from the window manager's window list (`X11Windows`),
+/// and the menu from the window's properties, the menu registrar or the
+/// window's class.
 @MainActor
 final class FocusedApp {
 
@@ -48,7 +51,13 @@ final class FocusedApp {
 
     #if os(Linux)
     private var client: OpaquePointer?
+
+    /// The X11 window manager's window list, on an X11 session.
+    private var x11: X11Windows?
     #endif
+
+    /// The focused X11 window, on an X11 session, for the menu registrar.
+    private(set) var x11Window: UInt32?
 
     private init() {
         #if os(Linux)
@@ -77,7 +86,12 @@ final class FocusedApp {
             }
         }
         client = ctl_client_connect(callbacks)
-        guard client != nil else {
+        if client == nil, let x11 = X11Windows() {
+            print("[CacaoMenuBar] Following focus through the X11 window manager")
+            self.x11 = x11
+            readX11()
+        }
+        guard client != nil || x11 != nil else {
             print("[CacaoMenuBar] The compositor has no window list, so the menu bar can't follow focus")
             return
         }
@@ -151,6 +165,12 @@ final class FocusedApp {
     /// menu's Quit, for apps that serve no menu of their own.
     func closeFocusedApp() {
         #if os(Linux)
+        if let x11, let appID {
+            for (id, window) in x11.windows where window.appID == appID {
+                x11.close(id)
+            }
+            return
+        }
         guard let client, let appID else { return }
         for (id, window) in windows where window.appID == appID {
             ctl_client_close(client, id)
@@ -165,6 +185,13 @@ final class FocusedApp {
 
     #if os(Linux)
     private func poll() {
+        if let x11 {
+            if x11.poll() {
+                readX11()
+                update()
+            }
+            return
+        }
         guard let client else { return }
         if !ctl_client_poll(client) {
             print("[CacaoMenuBar] Lost the connection to the compositor's window list")
@@ -174,14 +201,34 @@ final class FocusedApp {
             update()
         }
     }
+
+    /// The window list as the X11 window manager has it.
+    private func readX11() {
+        guard let x11 else { return }
+        windows = x11.windows.mapValues { ($0.appID, false) }
+        x11Window = x11.activeWindow
+        if let active = x11.activeWindow, let window = x11.windows[active] {
+            windows[active] = (window.appID, true)
+            x11Menu = window.menu.flatMap { menu in
+                DBusBusName(rawValue: menu.service).flatMap { service in
+                    DBusObjectPath(rawValue: menu.path).map { FocusedWindow.Menu(service: service, path: $0) }
+                }
+            }
+        } else {
+            x11Menu = nil
+        }
+    }
     #endif
+
+    /// The focused X11 window's menu, from its properties.
+    private var x11Menu: FocusedWindow.Menu?
 
     private func update() {
         var focused: (appID: String, menu: FocusedWindow.Menu?)?
         if usesWindowServer {
             focused = reportedWindow.map { ($0.appID, $0.menu) }
         } else if let activated = windows.values.first(where: \.isActivated) {
-            focused = activated.appID.map { ($0, nil) }
+            focused = activated.appID.map { ($0, x11Menu) }
         }
         if focused == nil, let appID, windows.values.contains(where: { $0.appID == appID }) {
             // Focus went to no window: to the desktop, or to the menu bar
