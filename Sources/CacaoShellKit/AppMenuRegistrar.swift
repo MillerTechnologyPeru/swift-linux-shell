@@ -11,8 +11,8 @@ import DBus
 /// The menu bar serves it mainly as a signal. Qt apps, Perry and Cacao
 /// apps hide their own menu bar while the name has an owner, because a
 /// global menu bar shows their menus. Wayland apps tie menus to windows
-/// with the appmenu protocol instead, so the registrations are only kept
-/// for the X11 apps that will come with XWayland.
+/// with the appmenu protocol instead; on an X11 session, and for X11 apps
+/// under XWayland, the menu bar reads the focused window's menu here.
 public actor AppMenuRegistrar {
 
     /// A window's registered menu.
@@ -27,6 +27,14 @@ public actor AppMenuRegistrar {
     public private(set) var windows = [UInt32: Registration]()
 
     private var ownerChanges: Task<Void, Never>?
+
+    private var changeHandler: (@Sendable (UInt32) -> Void)?
+
+    /// Calls `handler` with a window's ID each time its menu is registered
+    /// or unregistered.
+    public func onChange(_ handler: @escaping @Sendable (UInt32) -> Void) {
+        changeHandler = handler
+    }
 
     public init(connection: DBusConnection) {
         self.connection = connection
@@ -71,11 +79,13 @@ public actor AppMenuRegistrar {
 
     private func register(window: UInt32, service: DBusBusName, path: DBusObjectPath) async {
         windows[window] = Registration(service: service, path: path)
+        changeHandler?(window)
         try? await emit("WindowRegistered", [.uint32(window), .string(service.rawValue), .objectPath(path)])
     }
 
     private func unregister(window: UInt32) async {
         guard windows.removeValue(forKey: window) != nil else { return }
+        changeHandler?(window)
         try? await emit("WindowUnregistered", [.uint32(window)])
     }
 
