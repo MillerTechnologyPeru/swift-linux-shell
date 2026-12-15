@@ -57,11 +57,18 @@ static void layer_surface_map(struct wl_listener *listener, void *data) {
     if (surface->output) {
         cwl_output_arrange_layers(surface->output);
     }
+    if (cwl_layer_surface_fades(surface)) {
+        cwl_fade_in(surface->server, surface->scene->tree);
+    }
     cwl_server_update_layer_focus(surface->server);
 }
 
 static void layer_surface_unmap(struct wl_listener *listener, void *data) {
     struct cwl_layer_surface *surface = wl_container_of(listener, surface, unmap);
+    if (surface->output && cwl_layer_surface_fades(surface)) {
+        cwl_layer_surface_fade_out(surface);
+        cwl_fade_finish(surface->server, surface->scene->tree);
+    }
     if (surface->output) {
         cwl_output_arrange_layers(surface->output);
     }
@@ -110,6 +117,7 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
     }
     // Its buffer in the scene may be new.
     cwl_layer_surface_update_blur(surface);
+    cwl_fade_committed(server, surface->scene->tree);
 }
 
 static void layer_surface_destroy(struct wl_listener *listener, void *data) {
