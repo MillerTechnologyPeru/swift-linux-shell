@@ -18,10 +18,11 @@
 #ifdef CACAO_SCENEFX
 
 /// The surfaces that are seen through: the dock, the menu bar, the grid of
-/// apps and the app switcher. Menus cover what's behind them.
+/// apps, the app switcher and the volume's display. Menus cover what's
+/// behind them.
 static bool is_seen_through(const char *namespace) {
     static const char *const namespaces[] = {
-        "cacao-dock", "cacao-menu-bar", "cacao-apps", "cacao-app-switcher",
+        "cacao-dock", "cacao-menu-bar", "cacao-apps", "cacao-app-switcher", "cacao-level",
     };
     for (size_t i = 0; namespace && i < sizeof(namespaces) / sizeof(namespaces[0]); i++) {
         if (strcmp(namespace, namespaces[i]) == 0) {
