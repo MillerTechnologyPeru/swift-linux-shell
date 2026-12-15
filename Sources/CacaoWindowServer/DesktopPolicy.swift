@@ -11,8 +11,8 @@ import Foundation
 /// usable area and take focus, a click focuses and raises, and when the
 /// focused window goes away the one focused before it takes over.
 ///
-/// Maximized windows fill the area the menu bar and dock leave; full-screen
-/// ones cover the whole screen, above both. Minimized windows are hidden
+/// Maximized windows fill the area the menu bar and dock leave, and ones
+/// dropped at a side of the screen half of it; full-screen ones cover the whole screen, above both. Minimized windows are hidden
 /// until the dock or another app brings them back.
 @MainActor
 final class DesktopPolicy: WindowPolicy {
@@ -28,11 +28,10 @@ final class DesktopPolicy: WindowPolicy {
     /// The last press on a title bar, to tell a double click.
     private var lastTitleBarPress: (window: ObjectIdentifier, time: Date)?
 
-    /// The last press a window asked to be moved by, and whether it was
-    /// maximized then: a window that draws its own title bar asks to be
-    /// moved at each press on it, so a second one soon after is a double
-    /// click there.
-    private var lastMoveRequest: (window: ObjectIdentifier, time: Date, wasMaximized: Bool)?
+    /// The last press a window asked to be moved by: a window that draws its
+    /// own title bar asks to be moved at each press on it, so a second one
+    /// soon after is a double click there.
+    private var lastMoveRequest: (window: ObjectIdentifier, time: Date)?
 
     /// How soon a second press on a title bar is a double click.
     let doubleClickInterval: TimeInterval = 0.4
@@ -59,17 +58,15 @@ final class DesktopPolicy: WindowPolicy {
         focusNext(after: window, server: server)
     }
 
+    func hardwareKey(_ shortcut: Shortcut, server: WindowServer) -> Bool {
+        // Whatever is held with them. The menu bar has the connections to
+        // the sound server and the system.
+        guard let action = Shortcut.hardwareKeys[shortcut.keysym] else { return false }
+        server.requestShellAction(action)
+        return true
+    }
+
     func shortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool {
-        // The volume keys, whatever is held with them: the menu bar has the
-        // sound server's connection.
-        for (keysym, action) in [
-            (Shortcut.volumeUp, WindowServerActions.Action.volumeUp),
-            (Shortcut.volumeDown, .volumeDown),
-            (Shortcut.volumeMute, .volumeMute),
-        ] where shortcut.keysym == keysym {
-            server.requestShellAction(action)
-            return true
-        }
         if switchApps(shortcut, server: server) {
             return true
         }
@@ -135,10 +132,12 @@ final class DesktopPolicy: WindowPolicy {
         window.appID ?? window.title
     }
 
-    /// The windows to switch between: every one, minimized and on other
-    /// spaces too, but for status items', which go away by themselves.
+    /// The windows to switch between: every one, minimized too, but for
+    /// status items', which go away by themselves. Those on other spaces are
+    /// among them unless the settings say not.
     private static func switchableWindows(_ server: WindowServer) -> [Window] {
-        server.mappedWindows.filter { $0.statusItemAnchor == nil }
+        let space = server.options[.switchesWithinSpace] ? server.currentSpace : nil
+        return server.mappedWindows.filter { $0.statusItemAnchor == nil && (space == nil || $0.space == space) }
     }
 
     /// Command-Tab for the app used before, and Shift-Command-Tab the other
@@ -227,6 +226,12 @@ final class DesktopPolicy: WindowPolicy {
         }
     }
 
+    func hotCorner(server: WindowServer) {
+        // An app that fills the screen has its corners too.
+        guard server.focusedWindow?.isFullscreen != true else { return }
+        expose(.allWindows, appID: nil, server: server)
+    }
+
     func exposeChose(_ window: Window?, server: WindowServer) {
         endExpose(focusing: window, server: server)
     }
@@ -280,7 +285,7 @@ final class DesktopPolicy: WindowPolicy {
 
     /// Control and a digit: that space.
     private func spaceShortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool {
-        guard shortcut.combination == [.control], let space = (0..<WindowServer.spaceCount).first(where: {
+        guard shortcut.combination == [.control], let space = (0..<min(server.spaceCount, 9)).first(where: {
             shortcut.keysym == UInt32(UInt8(ascii: "1")) + UInt32($0)
         }) else { return false }
         show(space: space, server: server)
@@ -289,7 +294,7 @@ final class DesktopPolicy: WindowPolicy {
 
     /// Shows a space and focuses the window used last on it.
     func show(space: Int, server: WindowServer) {
-        guard (0..<WindowServer.spaceCount).contains(space), space != server.currentSpace else { return }
+        guard (0..<server.spaceCount).contains(space), space != server.currentSpace else { return }
         if exposeMode != nil {
             endExpose(focusing: nil, server: server)
         }
@@ -303,10 +308,22 @@ final class DesktopPolicy: WindowPolicy {
 
     /// Moves a window to another space, and goes there with it.
     func move(_ window: Window, toSpace space: Int, server: WindowServer) {
-        guard (0..<WindowServer.spaceCount).contains(space), space != window.space else { return }
+        guard (0..<server.spaceCount).contains(space), space != window.space else { return }
         window.setSpace(space)
         server.showSpace(space)
         server.focus(window)
+    }
+
+    /// With fewer, the windows on those that went are on the last, which is
+    /// shown if one of them was.
+    func spacesChanged(server: WindowServer) {
+        let last = server.spaceCount - 1
+        for window in server.mappedWindows where window.space > last {
+            window.setSpace(last)
+        }
+        if server.currentSpace > last {
+            show(space: last, server: server)
+        }
     }
 
     // MARK: Title bars
@@ -328,9 +345,8 @@ final class DesktopPolicy: WindowPolicy {
             return
         }
         lastTitleBarPress = (ObjectIdentifier(window), now)
-        // Dragging the title bar moves the window; a maximized one stays.
-        if !window.isMaximized, !window.isFullscreen {
-            window.beginMove()
+        if !window.isFullscreen {
+            beginMove(window)
         }
     }
 
@@ -367,8 +383,8 @@ final class DesktopPolicy: WindowPolicy {
             }
             let area = server.usableArea(of: window)
             guard area.width > 0, area.height > 0 else { continue }
-            if window.isMaximized {
-                window.setFrame(area)
+            if let tile = window.isMaximized ? .whole : window.tile {
+                window.setFrame(CWLBox(tile.frame(in: .init(area))))
                 continue
             }
             let geometry = window.geometry
@@ -388,31 +404,119 @@ final class DesktopPolicy: WindowPolicy {
         if let last = lastMoveRequest, last.window == ObjectIdentifier(window),
            now.timeIntervalSince(last.time) < doubleClickInterval {
             // A double click on a title bar the window draws zooms, as one
-            // on the compositor's does. A maximized window was restored by
-            // the first press, which is the zoom already.
+            // on the compositor's does.
             lastMoveRequest = nil
-            if !last.wasMaximized {
-                windowRequestedMaximize(window, true, server: server)
-            }
+            windowRequestedMaximize(window, !window.isMaximized, server: server)
             return
         }
-        lastMoveRequest = (ObjectIdentifier(window), now, window.isMaximized)
-        if window.isMaximized {
-            // Dragging a maximized window restores its size first.
-            restore(window)
+        lastMoveRequest = (ObjectIdentifier(window), now)
+        beginMove(window)
+    }
+
+    /// A window being dragged by its title bar.
+    private struct Drag {
+
+        /// Where it was and is to be again if it's maximized at the end.
+        var frame: CWLBox
+
+        /// Where the pointer was first.
+        var start: CGPoint?
+
+        /// Whether it fills a part of the screen still, until it's dragged
+        /// far enough to have its own size back.
+        var isFilling: Bool
+
+        /// What it would be dropped into.
+        var tile: WindowTile?
+    }
+
+    private var drag: Drag?
+
+    /// How far a window that fills a part of the screen is dragged before
+    /// it comes away.
+    private let detachDistance: CGFloat = 12
+
+    private func beginMove(_ window: Window) {
+        drag = Drag(frame: window.geometry, isFilling: window.isMaximized || window.tile != nil)
+        window.beginMove()
+    }
+
+    func windowDragged(_ window: Window, to point: CGPoint, phase: CWLDragPhase, server: WindowServer) {
+        guard var drag else { return }
+        switch phase {
+        case CWLDragPhaseMoved:
+            let start = drag.start ?? point
+            drag.start = start
+            if drag.isFilling {
+                guard hypot(point.x - start.x, point.y - start.y) >= detachDistance else { break }
+                detach(window, from: &drag, at: point)
+            }
+            guard server.options[.tilesAtEdges], window.statusItemAnchor == nil else { break }
+            let areas = server.areas(at: point)
+            let tile = WindowTile(x: point.x, y: point.y, in: .init(areas.screen))
+            if tile != drag.tile {
+                drag.tile = tile
+                server.showDropArea(tile.map { CWLBox($0.frame(in: .init(areas.usable))) })
+            }
+        case CWLDragPhaseDropped where !drag.isFilling && drag.tile != nil:
+            self.drag = nil
+            window.restoreFrame = drag.frame
+            let frame = CWLBox(drag.tile!.frame(in: .init(server.areas(at: point).usable)))
+            if drag.tile == .whole {
+                window.setMaximized(true)
+            } else {
+                window.setTile(drag.tile)
+            }
+            window.setFrame(frame)
+            return
+        default:
+            // One that didn't come away is where it was.
+            if drag.isFilling {
+                window.move(x: drag.frame.x, y: drag.frame.y)
+            }
+            self.drag = nil
+            return
         }
+        self.drag = drag
+    }
+
+    /// Gives a window that filled a part of the screen its own size back,
+    /// under the pointer.
+    private func detach(_ window: Window, from drag: inout Drag, at point: CGPoint) {
+        let filled = drag.frame
+        let own = window.restoreFrame ?? filled
+        drag.isFilling = false
+        drag.frame = own
+        window.restoreFrame = nil
+        if window.isMaximized {
+            window.setMaximized(false)
+        }
+        window.setTile(nil)
+        window.setFrame(CWLBox(WindowTile.detached(
+            (Int(own.width), Int(own.height)), from: .init(filled), x: point.x, y: point.y
+        )))
+        // Held where the pointer is on it now.
         window.beginMove()
     }
 
     func windowRequestedResize(_ window: Window, edges: CWLEdges, server: WindowServer) {
         guard !window.isMaximized, !window.isFullscreen else { return }
+        if window.tile != nil {
+            // It has a size of its own from here.
+            window.setTile(nil)
+            window.restoreFrame = nil
+        }
         window.beginResize(edges: edges)
     }
 
     func windowRequestedMaximize(_ window: Window, _ maximized: Bool, server: WindowServer) {
         guard maximized != window.isMaximized, !window.isFullscreen else { return }
         if maximized {
-            window.restoreFrame = window.geometry
+            if window.tile != nil {
+                window.setTile(nil)
+            } else {
+                window.restoreFrame = window.geometry
+            }
             window.setMaximized(true)
             window.setFrame(server.usableArea(of: window))
         } else {
@@ -423,7 +527,7 @@ final class DesktopPolicy: WindowPolicy {
     func windowRequestedFullscreen(_ window: Window, _ fullscreen: Bool, server: WindowServer) {
         guard fullscreen != window.isFullscreen else { return }
         if fullscreen {
-            if !window.isMaximized {
+            if !window.isMaximized, window.tile == nil {
                 window.restoreFrame = window.geometry
             }
             let screen = server.outputBox(of: window)
@@ -432,8 +536,8 @@ final class DesktopPolicy: WindowPolicy {
             server.focus(window)
         } else {
             window.setFullscreen(false)
-            if window.isMaximized {
-                window.setFrame(server.usableArea(of: window))
+            if let tile = window.isMaximized ? .whole : window.tile {
+                window.setFrame(CWLBox(tile.frame(in: .init(server.usableArea(of: window)))))
             } else if let frame = window.restoreFrame {
                 window.setFrame(frame)
                 window.restoreFrame = nil
@@ -517,5 +621,19 @@ final class DesktopPolicy: WindowPolicy {
         }
         cascadeIndex += 1
         window.move(x: x, y: y)
+    }
+}
+
+extension WindowTile.Area {
+
+    init(_ box: CWLBox) {
+        self.init(x: Int(box.x), y: Int(box.y), width: Int(box.width), height: Int(box.height))
+    }
+}
+
+extension CWLBox {
+
+    init(_ area: WindowTile.Area) {
+        self.init(x: Int32(area.x), y: Int32(area.y), width: Int32(area.width), height: Int32(area.height))
     }
 }
