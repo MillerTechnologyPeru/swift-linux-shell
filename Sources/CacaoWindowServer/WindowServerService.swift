@@ -10,8 +10,8 @@ import Foundation
 /// The window server's interface to the shell on the session bus,
 /// `org.pureswift.Cacao.WindowServer1`: which window has focus, for the
 /// menu bar to show its menus, the session's actions, Log Out and Force
-/// Quit, the keyboard's layouts, and the screens, for Settings to turn
-/// and scale.
+/// Quit, the keyboard's layouts, the screens, for Settings to turn and
+/// scale, and the kinds of pointing device.
 ///
 /// The event loop keeps the main thread, so the service runs on its own.
 /// `update` and `request` hand it changes, in order, and return at once.
@@ -26,6 +26,7 @@ final class WindowServerService: Sendable {
         case keyboard(KeyboardLayoutSelection)
         case screens([ArrangedScreen])
         case switcher(AppSwitcher)
+        case pointingDevices(Set<PointingDevices.Kind>)
     }
 
     /// What the shell asked for.
@@ -69,6 +70,11 @@ final class WindowServerService: Sendable {
     /// Tells the dock the apps being switched between, or none.
     func update(_ switcher: AppSwitcher) {
         events.yield(.switcher(switcher))
+    }
+
+    /// Tells Settings the kinds of pointing device, as they come and go.
+    func update(_ pointingDevices: Set<PointingDevices.Kind>) {
+        events.yield(.pointingDevices(pointingDevices))
     }
 
     /// Asks the shell to show an action's dialog.
@@ -124,6 +130,12 @@ final class WindowServerService: Sendable {
                     try await connection.emit(
                         AppSwitcher.appSwitcherChangedSignal,
                         arguments: switcher.arguments
+                    )
+                case let .pointingDevices(kinds):
+                    guard await current.set(kinds) else { continue }
+                    try await connection.emit(
+                        PointingDevices.pointingDevicesChangedSignal,
+                        arguments: PointingDevices.arguments(for: kinds)
                     )
                 }
             } catch {
@@ -211,6 +223,13 @@ final class WindowServerService: Sendable {
                 ) { call in
                     try await Self.changeScreen(call.arguments, perform: perform)
                 },
+                .init(
+                    name: PointingDevices.getPointingDevices,
+                    outputSignature: PointingDevices.signature,
+                    outputNames: PointingDevices.argumentNames
+                ) { _ in
+                    PointingDevices.arguments(for: await current.pointingDevices)
+                },
             ],
             signals: [
                 .init(
@@ -238,12 +257,17 @@ final class WindowServerService: Sendable {
                     signature: AppSwitcher.signature,
                     argumentNames: AppSwitcher.argumentNames
                 ),
+                .init(
+                    name: PointingDevices.pointingDevicesChanged,
+                    signature: PointingDevices.signature,
+                    argumentNames: PointingDevices.argumentNames
+                ),
             ]
         )
     }
 
-    /// The focused window, the keyboard's layouts and the screens, for the
-    /// methods to answer with.
+    /// The focused window, the keyboard's layouts, the screens and the
+    /// pointing devices, for the methods to answer with.
     private actor Current {
 
         private(set) var window: FocusedWindow?
@@ -268,6 +292,14 @@ final class WindowServerService: Sendable {
         func set(_ screens: [ArrangedScreen]) -> Bool {
             guard screens != self.screens else { return false }
             self.screens = screens
+            return true
+        }
+
+        private(set) var pointingDevices: Set<PointingDevices.Kind> = []
+
+        func set(_ kinds: Set<PointingDevices.Kind>) -> Bool {
+            guard kinds != pointingDevices else { return false }
+            pointingDevices = kinds
             return true
         }
     }
