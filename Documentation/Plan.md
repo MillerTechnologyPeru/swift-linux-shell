@@ -131,7 +131,7 @@ State on 2026-12-01:
 
 ### Dock
 
-- A layer-shell surface on the bottom edge.
+- A rounded panel just off the bottom edge, in a layer-shell surface as wide as the screen.
 - Pinned launchers come from desktop entries. Running apps come from the compositor's window list, matched by Wayland `app_id`.
 - Badges, progress and per-app dock menus use `com.canonical.Unity.LauncherEntry`, the existing D-Bus interface for launcher badges, so no new one is needed.
 - Holds minimized windows and the trash.
@@ -139,11 +139,14 @@ State on 2026-12-01:
 State on 2026-12-01:
 
 - **Written.** The layer surface, launchers from desktop entries, running apps from the window list, focusing and minimizing an app's window with a click, and badges, progress, urgency and dock menus from launcher entries.
-- **Launchers.** An icon's menu keeps an app in the dock or removes it, saved in `$XDG_CONFIG_HOME/cacao/dock.json`. Until then the launchers are Files, Software and Settings, after the Apps icon, those that are installed. Dragging a launcher along the dock moves it to where it's dropped, with the others stepping aside on the way, and the order is saved the same way. Running apps without a launcher aren't dragged, and nothing is dragged into or out of the dock. The dock keeps the width it opened with.
+- **Launchers.** An icon's menu keeps an app in the dock or removes it, saved in `$XDG_CONFIG_HOME/cacao/dock.json`. Until then the launchers are Files, Software and Settings, after the Apps icon, those that are installed. Dragging a launcher along the dock moves it to where it's dropped, with the others stepping aside on the way, and the order is saved the same way. Running apps without a launcher aren't dragged, and nothing is dragged into or out of the dock.
+- **The panel.** It's as wide as what's in it, and its icons shrink when there are too many for the screen, down to 24 points. A layer surface keeps the size it opened with, so the surface is as wide as the screen, sees through around the panel, and takes the pointer on the panel only. An icon has no name under it: the name shows over it while the pointer is there. `DockLayout` has the sizes. Magnification was left out on purpose.
+- **Starting an app.** Its icon bounces until it has a window, for eight seconds at most. With effects off it doesn't.
+- **Hiding.** With `autohide` in `org.pureswift.cacao.dock` on, the dock slides out of sight when the pointer leaves it, and comes back when the pointer is at the screen's edge under it. Windows then have its room: the window server follows the same setting, since a layer surface here can't change the room it asks for. Off by default, and Settings has no switch for it yet.
 - **Left.** An app whose icon the themes don't have at all has the placeholder symbol, as does one they have only as an SVG where the system can't draw one; the others have their icons, from their desktop entries. GNOME's own apps, whose icons Debian has only as SVGs, have theirs in the VM: seen in the dock on 2026-12-10. The trash is drawn from the dock's own vector drawing, from Kenney's Game Icons (CC0), and a click starts `files --trash`, which Files answers once swift-linux-core-apps#23 is in.
 - **Dock menus.** An app's launcher entry can name a `quicklist`, a `com.canonical.dbusmenu` object on its connection. The dock reads it and shows its items, with submenus, checkmarks and disabled items, at the top of the icon's menu, above the dock's own items. Choosing one sends the app the click, and the menu follows the app's changes until the app leaves the bus. Items' icons and shortcuts are not shown. Cacao apps don't export a dock menu yet.
 - **Dock protocol.** The dock sets each open app's minimize target to its icon, and an icon's menu shows the app's windows in Exposé.
-- **Minimized windows.** A minimized window is shown as a small picture of itself before the trash, with its title, and a click brings it back. The picture is the compositor's preview, taken when the window is minimized, and it's still under its app's icon too, where it minimizes to. Three have room; more are under their apps' icons only. Under a compositor without the dock protocol there are no pictures. Not done: a window minimizing to its picture and not its app's icon, and the dock growing to fit.
+- **Minimized windows.** A minimized window is shown as a small picture of itself before the trash, and a click brings it back. The picture is the compositor's preview, taken when the window is minimized, and it's still under its app's icon too, where it minimizes to. Three are shown; more are under their apps' icons only. Under a compositor without the dock protocol there are no pictures. Not done: a window minimizing to its picture and not its app's icon.
 
 ### All apps
 
