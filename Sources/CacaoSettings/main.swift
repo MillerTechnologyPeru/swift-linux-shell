@@ -25,7 +25,8 @@ func log(_ message: String) {
 let store = SettingsStore()
 
 if CommandLine.arguments.contains("--environment") {
-    for variable in SessionLocale.environment(options: await store.settings.options) {
+    let options = await store.settings.options
+    for variable in SessionLocale.environment(options: options) + SessionProxy.environment(options: options) {
         print("\(variable.name)=\(variable.value)")
     }
     exit(EXIT_SUCCESS)
