@@ -10,12 +10,16 @@
 #if defined(__linux__)
 
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include <signal.h>
 #include <sys/eventfd.h>
 #include <unistd.h>
 #include <linux/input-event-codes.h>
 #include <wlr/version.h>
+#include <wlr/backend/drm.h>
+#include <wlr/types/wlr_touch.h>
+#include <wlr/util/box.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/xcursor.h>
@@ -74,6 +78,14 @@ static void server_new_output(struct wl_listener *listener, void *data) {
     struct wlr_output_mode *mode = wlr_output_preferred_mode(wlr_output);
     if (mode) {
         wlr_output_state_set_mode(&state, mode);
+    }
+    // A panel mounted sideways or upside down in its case, as in many
+    // handhelds and tablets (a portrait panel in a landscape GPD Win), is
+    // turned the right way up. The kernel knows which panels are, from
+    // its quirk table or the firmware, and says so in the connector's
+    // "panel orientation" property.
+    if (wlr_output_is_drm(wlr_output)) {
+        wlr_output_state_set_transform(&state, wlr_drm_connector_get_panel_orientation(wlr_output));
     }
     wlr_output_commit_state(wlr_output, &state);
     wlr_output_state_finish(&state);
@@ -352,6 +364,7 @@ static void server_new_input(struct wl_listener *listener, void *data) {
         cwl_server_add_keyboard(server, device);
         break;
     case WLR_INPUT_DEVICE_POINTER:
+    case WLR_INPUT_DEVICE_TOUCH:
         wlr_cursor_attach_input_device(server->cursor, device);
         break;
     default:
@@ -551,21 +564,21 @@ static void cursor_motion_absolute(struct wl_listener *listener, void *data) {
     process_cursor_motion(server, event->time_msec);
 }
 
-static void cursor_button(struct wl_listener *listener, void *data) {
-    CWLServer *server = wl_container_of(listener, server, cursor_button);
-    struct wlr_pointer_button_event *event = data;
+/// A button pressed or released where the cursor is, by a mouse or a
+/// finger on a touchscreen.
+static void handle_button(CWLServer *server, uint32_t time_msec, uint32_t button, enum wl_pointer_button_state button_state) {
     cwl_idle_activity(server);
-    if (event->state != WL_POINTER_BUTTON_STATE_PRESSED) {
+    if (button_state != WL_POINTER_BUTTON_STATE_PRESSED) {
         if (server->cursor_mode != CWL_CURSOR_PASSTHROUGH) {
             // The end of a move or resize.
             cwl_server_end_grab(server);
         }
-        if (server->title_bar_pressed && event->button == BTN_LEFT) {
+        if (server->title_bar_pressed && button == BTN_LEFT) {
             CWLToplevel *pressed = server->title_bar_pressed;
             server->title_bar_pressed = NULL;
             cwl_title_bar_notify_button(server, pressed, false);
         }
-        wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
+        wlr_seat_pointer_notify_button(server->seat, time_msec, button, button_state);
         return;
     }
     // A status item's place is told from the screen it was clicked on.
@@ -575,7 +588,7 @@ static void cursor_button(struct wl_listener *listener, void *data) {
     if (server->locked) {
         double lsx, lsy;
         struct wlr_surface *under = surface_at(server, server->cursor->x, server->cursor->y, &lsx, &lsy);
-        wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
+        wlr_seat_pointer_notify_button(server->seat, time_msec, button, button_state);
         cwl_lock_focus(server, under);
         return;
     }
@@ -587,7 +600,7 @@ static void cursor_button(struct wl_listener *listener, void *data) {
         bool on_shell = under && wlr_layer_surface_v1_try_from_wlr_surface(wlr_surface_get_root_surface(under)) &&
             !cwl_expose_toplevel_at(server, server->cursor->x, server->cursor->y);
         if (!on_shell) {
-            if (event->button == BTN_LEFT && server->callbacks.expose_window_chosen) {
+            if (button == BTN_LEFT && server->callbacks.expose_window_chosen) {
                 server->callbacks.expose_window_chosen(server->callbacks.context,
                     cwl_expose_toplevel_at(server, server->cursor->x, server->cursor->y));
             }
@@ -605,7 +618,7 @@ static void cursor_button(struct wl_listener *listener, void *data) {
     // resizes it, as the window would from its own edges.
     uint32_t border_edges;
     CWLToplevel *border_owner = cwl_frame_border_at(server, server->cursor->x, server->cursor->y, &border_edges);
-    if (border_owner && event->button == BTN_LEFT) {
+    if (border_owner && button == BTN_LEFT) {
         if (server->callbacks.toplevel_clicked) {
             server->callbacks.toplevel_clicked(server->callbacks.context, border_owner);
         }
@@ -619,7 +632,7 @@ static void cursor_button(struct wl_listener *listener, void *data) {
     double bar_x, bar_y;
     CWLToplevel *bar_owner = cwl_title_bar_at(server, server->cursor->x, server->cursor->y, &bar_x, &bar_y);
     if (bar_owner) {
-        if (event->button == BTN_LEFT) {
+        if (button == BTN_LEFT) {
             server->title_bar_pressed = bar_owner;
             cwl_title_bar_notify_button(server, bar_owner, true);
         } else if (server->callbacks.toplevel_clicked) {
@@ -627,7 +640,7 @@ static void cursor_button(struct wl_listener *listener, void *data) {
         }
         return;
     }
-    wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
+    wlr_seat_pointer_notify_button(server->seat, time_msec, button, button_state);
     double sx, sy;
     struct wlr_surface *surface = surface_at(server, server->cursor->x, server->cursor->y, &sx, &sy);
     // A layer surface that takes the keyboard when clicked, such as the menu
@@ -647,6 +660,12 @@ static void cursor_button(struct wl_listener *listener, void *data) {
     }
 }
 
+static void cursor_button(struct wl_listener *listener, void *data) {
+    CWLServer *server = wl_container_of(listener, server, cursor_button);
+    struct wlr_pointer_button_event *event = data;
+    handle_button(server, event->time_msec, event->button, event->state);
+}
+
 static void cursor_axis(struct wl_listener *listener, void *data) {
     CWLServer *server = wl_container_of(listener, server, cursor_axis);
     struct wlr_pointer_axis_event *event = data;
@@ -658,6 +677,112 @@ static void cursor_axis(struct wl_listener *listener, void *data) {
 static void cursor_frame(struct wl_listener *listener, void *data) {
     CWLServer *server = wl_container_of(listener, server, cursor_frame);
     wlr_seat_pointer_notify_frame(server->seat);
+}
+
+// MARK: Touch
+
+/// The screen a touchscreen is on: the built-in panel, which is what
+/// touchscreens are, or the first screen.
+static struct wlr_output *touch_output(CWLServer *server) {
+    struct cwl_output *output;
+    wl_list_for_each(output, &server->outputs, link) {
+        const char *name = output->wlr_output->name;
+        if (strncmp(name, "eDP", 3) == 0 || strncmp(name, "DSI", 3) == 0 || strncmp(name, "LVDS", 4) == 0) {
+            return output->wlr_output;
+        }
+    }
+    if (wl_list_empty(&server->outputs)) {
+        return NULL;
+    }
+    output = wl_container_of(server->outputs.next, output, link);
+    return output->wlr_output;
+}
+
+/// Where a touch is in the layout. A touchscreen reports where it was
+/// touched across the panel as the panel is made, before the screen's
+/// transform turns it; the same transform turns the point, so a finger
+/// lands under what the screen shows there.
+static bool touch_point(CWLServer *server, double x, double y, double *lx, double *ly) {
+    struct wlr_output *output = touch_output(server);
+    if (!output) {
+        return false;
+    }
+    struct wlr_box layout_box;
+    wlr_output_layout_get_box(server->output_layout, output, &layout_box);
+    if (wlr_box_empty(&layout_box) || output->width <= 0 || output->height <= 0) {
+        return false;
+    }
+    // In the panel's own pixels, then turned as the screen is turned.
+    struct wlr_box point = {
+        .x = (int)(x * output->width), .y = (int)(y * output->height), .width = 1, .height = 1,
+    };
+    struct wlr_box turned;
+    wlr_box_transform(&turned, &point, output->transform, output->width, output->height);
+    int width, height;
+    wlr_output_transformed_resolution(output, &width, &height);
+    *lx = layout_box.x + (turned.x + 0.5) / width * layout_box.width;
+    *ly = layout_box.y + (turned.y + 0.5) / height * layout_box.height;
+    return true;
+}
+
+/// A touch moves the cursor and works as the left button, the first finger
+/// only: apps and the shell take it as they take a click and a drag.
+static void touch_down(struct wl_listener *listener, void *data) {
+    CWLServer *server = wl_container_of(listener, server, touch_down);
+    struct wlr_touch_down_event *event = data;
+    cwl_idle_activity(server);
+    if (server->touch_pressed) {
+        return;
+    }
+    double lx, ly;
+    if (!touch_point(server, event->x, event->y, &lx, &ly)) {
+        return;
+    }
+    server->touch_pressed = true;
+    server->touch_id = event->touch_id;
+    wlr_cursor_warp_closest(server->cursor, NULL, lx, ly);
+    process_cursor_motion(server, event->time_msec);
+    handle_button(server, event->time_msec, BTN_LEFT, WL_POINTER_BUTTON_STATE_PRESSED);
+    wlr_seat_pointer_notify_frame(server->seat);
+}
+
+static void touch_motion(struct wl_listener *listener, void *data) {
+    CWLServer *server = wl_container_of(listener, server, touch_motion);
+    struct wlr_touch_motion_event *event = data;
+    cwl_idle_activity(server);
+    if (!server->touch_pressed || event->touch_id != server->touch_id) {
+        return;
+    }
+    double lx, ly;
+    if (!touch_point(server, event->x, event->y, &lx, &ly)) {
+        return;
+    }
+    wlr_cursor_warp_closest(server->cursor, NULL, lx, ly);
+    process_cursor_motion(server, event->time_msec);
+    wlr_seat_pointer_notify_frame(server->seat);
+}
+
+static void touch_lifted(CWLServer *server, uint32_t time_msec) {
+    server->touch_pressed = false;
+    handle_button(server, time_msec, BTN_LEFT, WL_POINTER_BUTTON_STATE_RELEASED);
+    wlr_seat_pointer_notify_frame(server->seat);
+}
+
+static void touch_up(struct wl_listener *listener, void *data) {
+    CWLServer *server = wl_container_of(listener, server, touch_up);
+    struct wlr_touch_up_event *event = data;
+    cwl_idle_activity(server);
+    if (server->touch_pressed && event->touch_id == server->touch_id) {
+        touch_lifted(server, event->time_msec);
+    }
+}
+
+static void touch_cancel(struct wl_listener *listener, void *data) {
+    CWLServer *server = wl_container_of(listener, server, touch_cancel);
+    struct wlr_touch_cancel_event *event = data;
+    if (server->touch_pressed && event->touch_id == server->touch_id) {
+        touch_lifted(server, event->time_msec);
+    }
 }
 
 static void seat_request_cursor(struct wl_listener *listener, void *data) {
@@ -838,6 +963,14 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     wl_signal_add(&server->cursor->events.axis, &server->cursor_axis);
     server->cursor_frame.notify = cursor_frame;
     wl_signal_add(&server->cursor->events.frame, &server->cursor_frame);
+    server->touch_down.notify = touch_down;
+    wl_signal_add(&server->cursor->events.touch_down, &server->touch_down);
+    server->touch_motion.notify = touch_motion;
+    wl_signal_add(&server->cursor->events.touch_motion, &server->touch_motion);
+    server->touch_up.notify = touch_up;
+    wl_signal_add(&server->cursor->events.touch_up, &server->touch_up);
+    server->touch_cancel.notify = touch_cancel;
+    wl_signal_add(&server->cursor->events.touch_cancel, &server->touch_cancel);
 
     server->new_input.notify = server_new_input;
     wl_signal_add(&server->backend->events.new_input, &server->new_input);
@@ -931,6 +1064,10 @@ void cwl_server_destroy(CWLServer *server) {
         wl_list_remove(&server->cursor_button.link);
         wl_list_remove(&server->cursor_axis.link);
         wl_list_remove(&server->cursor_frame.link);
+        wl_list_remove(&server->touch_down.link);
+        wl_list_remove(&server->touch_motion.link);
+        wl_list_remove(&server->touch_up.link);
+        wl_list_remove(&server->touch_cancel.link);
         wl_list_remove(&server->new_input.link);
         wl_list_remove(&server->request_cursor.link);
         wl_list_remove(&server->request_set_selection.link);
