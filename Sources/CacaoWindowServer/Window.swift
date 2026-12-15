@@ -34,7 +34,11 @@ final class Window {
 
     private(set) var isFullscreen = false
 
-    /// Where the window was before it was maximized or made full screen,
+    /// The half of the screen it fills, or `nil`. One that fills all of it
+    /// is maximized.
+    private(set) var tile: WindowTile?
+
+    /// Where the window was before it was tiled, maximized or made full screen,
     /// to go back to.
     var restoreFrame: CWLBox?
 
@@ -136,6 +140,17 @@ final class Window {
         isMaximized = maximized
         cwl_toplevel_set_maximized(toplevel, maximized)
         updateTitleBar()
+    }
+
+    /// Has the window know it fills half of the screen, or doesn't.
+    func setTile(_ tile: WindowTile?) {
+        self.tile = tile
+        let edges: CWLEdges? = switch tile {
+        case .left: CWLEdgeLeft
+        case .right: CWLEdgeRight
+        case .whole, nil: nil
+        }
+        cwl_toplevel_set_tiled(toplevel, edges.map { $0.rawValue | CWLEdgeTop.rawValue | CWLEdgeBottom.rawValue } ?? 0)
     }
 
     /// Puts the window over the whole output, or back. A fullscreen window
