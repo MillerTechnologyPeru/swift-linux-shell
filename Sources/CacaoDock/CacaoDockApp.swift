@@ -13,6 +13,7 @@
 //  menu also keeps an app in the dock or removes it. Minimized windows are
 //  shown as small pictures before the trash, and a click brings one back.
 //  The Apps icon, first, opens every installed app in a grid (AppGrid).
+//  While Command-Tab switches apps, the dock shows them (AppSwitcherPanel).
 //
 
 import CacaoDrawing
@@ -65,6 +66,20 @@ struct CacaoDockApp: App {
             namespace: "cacao-apps",
             isOpaque: false
         )
+
+        // The open apps while Command-Tab switches between them. The window
+        // server keeps the keyboard.
+        Window("App Switcher", id: AppSwitcherPanel.windowID) {
+            AppSwitcherView()
+        }
+        .defaultSize(width: 1280, height: 800)
+        .windowLayer(
+            .overlay,
+            edges: [.top, .bottom, .leading, .trailing],
+            keyboardInteractivity: .none,
+            namespace: "cacao-app-switcher",
+            isOpaque: false
+        )
     }
 }
 
@@ -91,6 +106,12 @@ enum Launchers {
         let entry = DesktopEntry.named(appID)
         foundLater[appID] = .some(entry)
         return entry
+    }
+
+    /// A running app's name: its desktop entry's, or the end of its ID when
+    /// it has none.
+    @MainActor static func name(forAppID appID: String) -> String {
+        entry(forAppID: appID)?.name ?? appID.split(separator: ".").last.map(String.init) ?? appID
     }
 
     /// Starts an app from its desktop entry, or one of its actions, in a
@@ -307,6 +328,8 @@ struct DockView: View {
         .onAppear {
             AppGrid.shared.openWindow = openWindow
             AppGrid.shared.dismissWindow = dismissWindow
+            AppSwitcherPanel.shared.openWindow = openWindow
+            AppSwitcherPanel.shared.dismissWindow = dismissWindow
         }
     }
 
@@ -352,7 +375,7 @@ struct DockView: View {
                 // With no desktop entry, the app_id's last part: CacaoDemo for
                 // org.pureswift.CacaoDemo.
                 let entry = Launchers.entry(forAppID: appID)
-                let name = entry?.name ?? appID.split(separator: ".").last.map(String.init) ?? appID
+                let name = Launchers.name(forAppID: appID)
                 apps.append(OtherApp(id: appID, name: name, entry: entry, windows: [window]))
             }
         }
