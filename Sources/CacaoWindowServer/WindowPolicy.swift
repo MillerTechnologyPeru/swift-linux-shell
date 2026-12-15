@@ -75,7 +75,7 @@ protocol WindowPolicy: AnyObject {
 }
 
 /// A key pressed with modifiers, for the shell's own shortcuts.
-struct Shortcut: Equatable {
+struct Shortcut {
 
     /// The XKB keysym, in lowercase.
     var keysym: UInt32
@@ -91,21 +91,6 @@ struct Shortcut: Equatable {
 
     var hasAlt: Bool { modifiers.rawValue & CWLModifierAlt.rawValue != 0 }
 
-    /// Whether this is a letter with exactly the given modifiers held.
-    func matches(_ letter: Character, super isSuper: Bool = false, shift: Bool = false, control: Bool = false, alt: Bool = false) -> Bool {
-        guard let ascii = letter.asciiValue else { return false }
-        return matches(keysym: UInt32(ascii), super: isSuper, shift: shift, control: control, alt: alt)
-    }
-
-    /// Whether this is a key with exactly the given modifiers held.
-    func matches(keysym: UInt32, super isSuper: Bool = false, shift: Bool = false, control: Bool = false, alt: Bool = false) -> Bool {
-        self.keysym == keysym
-            && hasSuper == isSuper && hasShift == shift && hasControl == control && hasAlt == alt
-    }
-
-    /// XKB's space.
-    static let space: UInt32 = 0x20
-
     /// XKB's Tab, and what it is with Shift held.
     static let tab: UInt32 = 0xff09
     static let backTab: UInt32 = 0xfe20
@@ -115,12 +100,7 @@ struct Shortcut: Equatable {
 
     /// XKB's arrows.
     static let left: UInt32 = 0xff51
-    static let up: UInt32 = 0xff52
     static let right: UInt32 = 0xff53
-    static let down: UInt32 = 0xff54
-
-    /// XKB's F3.
-    static let f3: UInt32 = 0xffc0
 
     /// XKB's volume keys.
     static let volumeDown: UInt32 = 0x1008ff11
