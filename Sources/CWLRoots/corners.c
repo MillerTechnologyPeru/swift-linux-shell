@@ -15,10 +15,6 @@
 
 #ifdef CACAO_SCENEFX
 
-/// The radius of a window's corners, in layout pixels: Cacao's own for a
-/// window.
-static const int corner_radius = 10;
-
 struct rounding {
     struct wlr_surface *surface;
     struct fx_corner_radii radii;
@@ -50,7 +46,8 @@ void cwl_toplevel_update_corners(CWLToplevel *toplevel) {
     struct wlr_surface *surface = toplevel->xdg_toplevel ? toplevel->xdg_toplevel->base->surface
         : NULL;
     // A window that fills the screen has the screen's corners.
-    int radius = server->effects && !cwl_toplevel_fills_screen(toplevel) ? corner_radius : 0;
+    int radius = server->effects && !cwl_toplevel_fills_screen(toplevel) ? CWL_CORNER_RADIUS : 0;
+    toplevel->rounds_top = toplevel->rounds_bottom = false;
     if (surface) {
         // A window that draws a margin around itself, as for a shadow of
         // its own, has its corners inside its surface, where only it can
@@ -60,6 +57,7 @@ void cwl_toplevel_update_corners(CWLToplevel *toplevel) {
         bool fills_surface = geometry.x == 0 && geometry.y == 0 &&
             geometry.width == surface->current.width && geometry.height == surface->current.height;
         int own = fills_surface ? radius : 0;
+        toplevel->rounds_top = toplevel->rounds_bottom = own > 0;
         struct rounding rounding = {
             .surface = surface,
             // Under a title bar, the top corners are the bar's.
@@ -69,9 +67,8 @@ void cwl_toplevel_update_corners(CWLToplevel *toplevel) {
     }
     if (toplevel->title_bar) {
         round_corners(toplevel->title_bar, corner_radii_top(radius));
+        toplevel->rounds_top = radius > 0;
     }
-    // The shadow's middle lies under the window, so where a corner is cut
-    // off the shadow shows, as dark as beside it.
 }
 
 #else
