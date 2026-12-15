@@ -148,6 +148,10 @@ public extension DesktopOption<Bool> {
     /// Whether spaces come as they're used, in place of a fixed number.
     static let spacesAreDynamic = DesktopOption("org.gnome.mutter", "dynamic-workspaces", default: false)
 
+    /// Whether the dock is out of sight until the pointer is at the screen's
+    /// edge, with its room the windows'.
+    static let hidesDock = DesktopOption(DockLayout.namespace, "autohide", default: false)
+
     /// Whether Command-Tab has only the apps of the space shown.
     static let switchesWithinSpace = DesktopOption("org.gnome.shell.app-switcher", "current-workspace-only", default: false)
 }
@@ -268,7 +272,7 @@ extension DesktopOptions {
         AnyOption(.sleepDelayOnPower), AnyOption(.sleepDelayOnBattery),
         AnyOption(.idleActionOnPower), AnyOption(.idleActionOnBattery), AnyOption(.powerButton),
         AnyOption(.hasHotCorner), AnyOption(.tilesAtEdges), AnyOption(.spacesAreDynamic), AnyOption(.spaceCount),
-        AnyOption(.switchesWithinSpace),
+        AnyOption(.switchesWithinSpace), AnyOption(.hidesDock),
         AnyOption(.clockFormat), AnyOption(.clockShowsWeekday), AnyOption(.clockShowsDate), AnyOption(.clockShowsSeconds),
         AnyOption(.language), AnyOption(.region),
         AnyOption(.proxyMode), AnyOption(.proxyIgnoredHosts), AnyOption(.httpProxyHost), AnyOption(.httpProxyPort),
