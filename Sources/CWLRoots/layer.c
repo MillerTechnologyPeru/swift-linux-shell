@@ -67,6 +67,20 @@ static void layer_surface_unmap(struct wl_listener *listener, void *data) {
     cwl_server_update_layer_focus(surface->server);
 }
 
+/// Keeps a surface wider or taller than its screen off the ones beside it.
+static void clip_to_screen(struct cwl_layer_surface *surface, const struct wlr_box *screen) {
+    struct wlr_scene_node *node = &surface->scene->tree->node;
+    if (wlr_box_empty(screen)) {
+        return;
+    }
+    struct wlr_box clip = { screen->x - node->x, screen->y - node->y, screen->width, screen->height };
+    struct wlr_surface_state *state = &surface->layer_surface->surface->current;
+    struct wlr_box whole = { 0, 0, state->width, state->height };
+    bool fits = wlr_box_empty(&whole) ||
+        (clip.x <= 0 && clip.y <= 0 && clip.x + clip.width >= whole.width && clip.y + clip.height >= whole.height);
+    wlr_scene_subsurface_tree_set_clip(node, fits ? NULL : &clip);
+}
+
 static void layer_surface_commit(struct wl_listener *listener, void *data) {
     struct cwl_layer_surface *surface = wl_container_of(listener, surface, commit);
     struct wlr_layer_surface_v1 *layer_surface = surface->layer_surface;
@@ -86,6 +100,9 @@ static void layer_surface_commit(struct wl_listener *listener, void *data) {
     if (layer_surface->initial_commit || layer_surface->current.committed != 0) {
         cwl_output_arrange_layers(surface->output);
     }
+    struct wlr_box screen;
+    wlr_output_layout_get_box(server->output_layout, surface->output->wlr_output, &screen);
+    clip_to_screen(surface, &screen);
     // It may have come to want the keyboard to itself, or stopped.
     if (layer_surface->current.committed & WLR_LAYER_SURFACE_V1_STATE_KEYBOARD_INTERACTIVITY) {
         cwl_server_update_layer_focus(server);
@@ -222,6 +239,7 @@ void cwl_output_arrange_layers(struct cwl_output *output) {
                     continue;
                 }
                 wlr_scene_layer_surface_v1_configure(surface->scene, &full_area, &usable_area);
+                clip_to_screen(surface, &full_area);
             }
         }
     }
