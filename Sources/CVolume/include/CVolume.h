@@ -29,11 +29,24 @@ typedef struct CVLCallbacks {
 /// Returns NULL where there's no client library, as off Linux.
 CVLClient *cvl_client_connect(CVLCallbacks callbacks);
 
-/// Sets the volume of the output sound plays from: 0 to 1.
+/// Sets the volume of the output sound plays from: 0 to 1, or up to 1.5 to
+/// turn it up past full.
 void cvl_client_set_volume(CVLClient *client, double volume);
 
 /// Mutes the output sound plays from, or lets it sound again.
 void cvl_client_set_muted(CVLClient *client, bool muted);
+
+/// The sounds an alert can make.
+typedef enum CVLAlert {
+    CVLAlertChime,
+    CVLAlertDrop,
+    CVLAlertClick,
+    CVLAlertHum,
+} CVLAlert;
+
+/// Plays an alert, at the volume the sound server keeps for them. One still
+/// playing goes on, and another isn't started meanwhile.
+void cvl_client_play_alert(CVLClient *client, CVLAlert alert);
 
 /// Stops following. No callback comes after this returns.
 void cvl_client_disconnect(CVLClient *client);
