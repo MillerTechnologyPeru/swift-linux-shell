@@ -188,6 +188,10 @@ static void keyboard_modifiers(struct wl_listener *listener, void *data) {
     // A keyboard that changed layout itself, as an XKB option's keys do,
     // changes it for the others, and the shell hears.
     CWLServer *server = keyboard->server;
+    if (server->callbacks.modifiers_changed) {
+        server->callbacks.modifiers_changed(server->callbacks.context,
+                                            (CWLModifiers)wlr_keyboard_get_modifiers(keyboard->wlr_keyboard));
+    }
     uint32_t layout = keyboard->wlr_keyboard->modifiers.group;
     if (layout != server->keyboard_layout) {
         server->keyboard_layout = layout;
