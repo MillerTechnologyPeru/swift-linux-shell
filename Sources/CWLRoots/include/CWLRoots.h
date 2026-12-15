@@ -266,6 +266,9 @@ typedef struct CWLServerCallbacks {
     /// in the title bar's coordinates. Up comes wherever the pointer is,
     /// for the press that went down on it.
     void (*toplevel_title_bar_button)(void *context, CWLToplevel *toplevel, double x, double y, bool pressed);
+    /// The pointer moved over a window's title bar, at a point in the title
+    /// bar's coordinates, or left it.
+    void (*toplevel_title_bar_hover)(void *context, CWLToplevel *toplevel, double x, double y, bool inside);
     /// `cwl_server_wake` was called, from any thread.
     void (*woken)(void *context);
     /// During Exposé, a window was clicked, or the desktop (NULL).
@@ -346,6 +349,10 @@ void cwl_server_set_dock_hides(CWLServer *server, bool hides);
 /// Turns the desktop's effects on or off: window shadows, rounded corners
 /// and blur.
 void cwl_server_set_effects(CWLServer *server, bool effects);
+
+/// The color of the line around the frames the compositor draws, with
+/// effects or without. None at first, and none with an alpha of 0.
+void cwl_server_set_frame_line(CWLServer *server, float red, float green, float blue, float alpha);
 
 /// Whether effects have the desktop blurred behind what's seen through, the
 /// dock and the menu bar among them. On at first. Blur is what costs a GPU
