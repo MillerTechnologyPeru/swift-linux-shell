@@ -193,6 +193,7 @@ struct PortalSettings {
             if let value = PortalValue(value) {
                 settings.pointers.take(value, namespace: namespace, key: key)
                 settings.shortcuts.take(value, namespace: namespace, key: key)
+                settings.options.take(value, namespace: namespace, key: key)
             }
         }
     }
