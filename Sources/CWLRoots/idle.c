@@ -70,13 +70,9 @@ static int idle_timeout(void *data) {
     return 0;
 }
 
-void cwl_server_set_screens_on(CWLServer *server, bool on) {
-    if (server->screens_off == !on) {
-        return;
-    }
-    server->screens_off = !on;
+static void turn(struct wl_list *outputs, bool on) {
     struct cwl_output *output;
-    wl_list_for_each(output, &server->outputs, link) {
+    wl_list_for_each(output, outputs, link) {
         struct wlr_output_state state;
         wlr_output_state_init(&state);
         wlr_output_state_set_enabled(&state, on);
@@ -86,9 +82,19 @@ void cwl_server_set_screens_on(CWLServer *server, bool on) {
         }
         wlr_output_state_finish(&state);
         if (on) {
+            output->needs_tint = true;
             wlr_output_schedule_frame(output->wlr_output);
         }
     }
+}
+
+void cwl_server_set_screens_on(CWLServer *server, bool on) {
+    if (server->screens_off == !on) {
+        return;
+    }
+    server->screens_off = !on;
+    turn(&server->outputs, on);
+    turn(&server->mirrors, on);
     wlr_log(WLR_INFO, "The screens are %s", on ? "on" : "off");
 }
 
