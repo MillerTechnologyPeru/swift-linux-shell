@@ -116,11 +116,19 @@ bool cwl_toplevel_wants_title_bar(CWLToplevel *toplevel) {
     return decoration && decoration->decoration->scheduled_mode == WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 }
 
+void cwl_toplevel_drop_title_bar_buffer(CWLToplevel *toplevel) {
+    if (toplevel->title_bar_buffer) {
+        wlr_buffer_unlock(toplevel->title_bar_buffer);
+        toplevel->title_bar_buffer = NULL;
+    }
+}
+
 void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32_t pixel_width, int32_t pixel_height, int32_t bytes_per_row, int32_t width, int32_t height) {
     if (!pixels || pixel_width <= 0 || pixel_height <= 0 || width <= 0 || height <= 0) {
         if (toplevel->title_bar) {
             wlr_scene_node_destroy(&toplevel->title_bar->node);
             toplevel->title_bar = NULL;
+            cwl_toplevel_drop_title_bar_buffer(toplevel);
             toplevel->title_bar_height = 0;
             cwl_toplevel_layout_frame(toplevel);
         }
@@ -135,7 +143,8 @@ void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32
     } else {
         toplevel->title_bar = wlr_scene_buffer_create(toplevel->scene_tree, buffer);
     }
-    // The scene keeps its own reference.
+    cwl_toplevel_drop_title_bar_buffer(toplevel);
+    toplevel->title_bar_buffer = wlr_buffer_lock(buffer);
     wlr_buffer_drop(buffer);
     if (!toplevel->title_bar) {
         return;
