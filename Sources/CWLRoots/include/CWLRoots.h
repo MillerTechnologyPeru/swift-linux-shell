@@ -173,6 +173,13 @@ typedef enum CWLExposeMode {
     CWLExposeModeDesktop = 2
 } CWLExposeMode;
 
+/// How far a window's move by the pointer is.
+typedef enum CWLDragPhase {
+    CWLDragPhaseMoved = 0,
+    CWLDragPhaseDropped = 1,
+    CWLDragPhaseCancelled = 2,
+} CWLDragPhase;
+
 /// What the shim reports to Swift. Every callback runs on the thread that
 /// called `cwl_server_run`, and any may be NULL.
 typedef struct CWLServerCallbacks {
@@ -211,8 +218,18 @@ typedef struct CWLServerCallbacks {
     void (*lock_screen_gone)(void *context);
     /// No one has pressed a key or moved the pointer for the time set
     /// with `cwl_server_set_idle_timeout`, and no app holds idleness off.
-    /// Told once, until someone is back.
+    /// Told once, until someone is back, and again after
+    /// `cwl_server_wait_idle`.
     void (*idle)(void *context);
+    /// Someone is back, after `idle`.
+    void (*idle_ended)(void *context);
+    /// The pointer moved a window, or the button holding it was let go, or
+    /// the move ended without that, as when the window closed. The point is
+    /// where the pointer is, in the layout.
+    void (*toplevel_dragged)(void *context, CWLToplevel *toplevel, double x, double y, CWLDragPhase phase);
+    /// The pointer came into the top left corner of the first screen, with
+    /// no button down.
+    void (*hot_corner)(void *context);
     /// The dock asked for Exposé. `app_id` is NULL unless the mode is
     /// CWLExposeModeAppWindows.
     void (*expose_requested)(void *context, CWLExposeMode mode, const char *app_id);
@@ -301,7 +318,7 @@ void cwl_toplevel_show_preview(CWLToplevel *toplevel, CWLBox box);
 /// Hides a window for as long as Exposé lasts.
 void cwl_toplevel_hide_for_expose(CWLToplevel *toplevel);
 
-/// How many spaces there are: desktops of their own windows, one shown at a
+/// How many spaces there can be: desktops of their own windows, one shown at a
 /// time.
 int32_t cwl_server_space_count(void);
 
@@ -430,6 +447,22 @@ bool cwl_server_is_locked(CWLServer *server);
 /// never, as at first.
 void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds);
 
+/// Calls `idle` once more after some seconds, if no one is back by then.
+/// For use in the callback.
+void cwl_server_wait_idle(CWLServer *server, uint32_t seconds);
+
+/// Has the session be as if someone pressed a key, as when the computer
+/// wakes: the screens come on, and the wait for idleness starts over.
+void cwl_server_note_activity(CWLServer *server);
+
+/// Darkens every screen, fading to how much: from 0, not at all and at
+/// once, to 1 for black.
+void cwl_server_set_dimming(CWLServer *server, double amount);
+
+/// Shows where a window being moved would go if it were dropped, under it,
+/// in a color with its alpha, from 0 to 1; or nothing, with an empty box.
+void cwl_server_show_drop_area(CWLServer *server, CWLBox box, double red, double green, double blue, double alpha);
+
 /// Turns every screen off, or back on. They also come back on with the
 /// next key or pointer move.
 void cwl_server_set_screens_on(CWLServer *server, bool on);
@@ -499,6 +532,10 @@ void cwl_toplevel_begin_resize(CWLToplevel *toplevel, CWLEdges edges);
 /// Tells the window, and the window list, whether it's maximized. The
 /// policy sets its position and size.
 void cwl_toplevel_set_maximized(CWLToplevel *toplevel, bool maximized);
+
+/// Tells the window which of its edges are against something else, so it
+/// draws them square; `CWLEdgeNone` for none.
+void cwl_toplevel_set_tiled(CWLToplevel *toplevel, uint32_t edges);
 
 /// Tells the window, and the window list, whether it's full screen, and
 /// puts it above the menu bar and dock or back among the windows. The
