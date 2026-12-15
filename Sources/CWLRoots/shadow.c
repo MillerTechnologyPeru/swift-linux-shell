@@ -113,6 +113,7 @@ static struct wlr_buffer *frame_image_create(CWLServer *server, unsigned kind, i
 void cwl_server_drop_frame_images(CWLServer *server) {
     for (size_t i = 0; i < sizeof(server->frame_images) / sizeof(server->frame_images[0]); i++) {
         if (server->frame_images[i]) {
+            wlr_buffer_unlock(server->frame_images[i]);
             wlr_buffer_drop(server->frame_images[i]);
             server->frame_images[i] = NULL;
         }
@@ -137,7 +138,10 @@ static struct wlr_buffer *frame_image(CWLServer *server, unsigned kind) {
         server->frame_image_scale = scale;
     }
     if (!server->frame_images[kind]) {
-        server->frame_images[kind] = frame_image_create(server, kind, scale);
+        struct wlr_buffer *image = frame_image_create(server, kind, scale);
+        // Held, or the scene lets go of it once it has drawn it, and a
+        // window that fades away has no shadow to copy.
+        server->frame_images[kind] = image ? wlr_buffer_lock(image) : NULL;
     }
     return server->frame_images[kind];
 }
