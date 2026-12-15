@@ -34,6 +34,10 @@ public struct ArrangedScreen: Equatable, Sendable {
     /// Its Wayland output transform.
     public var transform: Int
 
+    /// The transform that has it the right way up, for a panel mounted
+    /// sideways or upside down in its case.
+    public var panelTransform: Int
+
     public init(
         name: String,
         model: String = "",
@@ -44,7 +48,8 @@ public struct ArrangedScreen: Equatable, Sendable {
         physicalWidth: Int = 0,
         physicalHeight: Int = 0,
         scale: Double = 1,
-        transform: Int = 0
+        transform: Int = 0,
+        panelTransform: Int = 0
     ) {
         self.name = name
         self.model = model
@@ -56,16 +61,22 @@ public struct ArrangedScreen: Equatable, Sendable {
         self.physicalHeight = physicalHeight
         self.scale = scale
         self.transform = transform
+        self.panelTransform = panelTransform
     }
 
     /// Its width as it's turned, in points.
     public var width: Int {
-        points(rotation.swapsSides ? pixelHeight : pixelWidth)
+        points(isOnItsSide ? pixelHeight : pixelWidth)
     }
 
     /// Its height as it's turned, in points.
     public var height: Int {
-        points(rotation.swapsSides ? pixelWidth : pixelHeight)
+        points(isOnItsSide ? pixelWidth : pixelHeight)
+    }
+
+    /// Whether its transform swaps its width and height.
+    private var isOnItsSide: Bool {
+        !transform.isMultiple(of: 2)
     }
 
     /// The whole points in some pixels, as the window server has them.
@@ -73,8 +84,9 @@ public struct ArrangedScreen: Equatable, Sendable {
         scale > 0 ? Int(Float(pixels) / Float(scale)) : pixels
     }
 
+    /// How far it's turned from the right way up.
     public var rotation: ScreenRotation {
-        ScreenRotation(transform: transform)
+        ScreenRotation(transform: transform, panel: panelTransform)
     }
 
     /// The scales it can have.
@@ -121,7 +133,7 @@ public extension ArrangedScreen {
         var screens = screens
         switch change {
         case let .rotation(rotation):
-            screens[index].transform = rotation.transform(replacing: before.transform)
+            screens[index].transform = rotation.transform(replacing: before.transform, panel: before.panelTransform)
         case let .scale(scale):
             guard let choice = ScreenScale.choice(scale, pixelWidth: before.pixelWidth, pixelHeight: before.pixelHeight) else { return nil }
             screens[index].scale = choice
