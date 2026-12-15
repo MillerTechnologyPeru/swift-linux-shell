@@ -23,11 +23,19 @@ struct NotificationServerTests {
         replaces: UInt32 = 0,
         actions: [String] = [],
         urgency: UInt8? = nil,
-        timeout: Int32 = -1
+        timeout: Int32 = -1,
+        entry: String? = nil,
+        isTransient: Bool = false
     ) async throws -> UInt32 {
         var hints: [DBusMessageArgument.Dictionary.Entry] = []
         if let urgency {
             hints.append(.init(key: .string("urgency"), value: .variant(.init(.byte(urgency)))))
+        }
+        if let entry {
+            hints.append(.init(key: .string("desktop-entry"), value: .variant(.init(.string(entry)))))
+        }
+        if isTransient {
+            hints.append(.init(key: .string("transient"), value: .variant(.init(.boolean(true)))))
         }
         let reply = try await app.callMethod(
             destination: ShellDBus.notificationsName,
@@ -141,6 +149,75 @@ struct NotificationServerTests {
         await shell.close()
     }
 
+    /// A notification stays in the list once its banner is gone, and one
+    /// its app wants gone doesn't.
+    @Test func staysInTheListAfterItsBanner() async throws {
+        let bus = try await PrivateBus.start()
+        defer { bus.stop() }
+        let shell = try await DBusConnection.connect(to: bus.address)
+        let server = NotificationServer(connection: shell)
+        #expect(try await server.start())
+        let app = try await DBusConnection.connect(to: bus.address)
+        let mail = try await notify(app, summary: "New Mail")
+        let track = try await notify(app, summary: "Now Playing", isTransient: true)
+        #expect(await server.kept.map(\.id) == [track, mail])
+        await server.bannerEnded(mail)
+        await server.bannerEnded(track)
+        #expect(await server.kept.map(\.id) == [mail])
+        await server.closeAll()
+        #expect(await server.kept.isEmpty)
+        // The oldest go when there are many.
+        for number in 0 ..< NotificationServer.limit + 3 {
+            _ = try await notify(app, summary: "\(number)")
+        }
+        #expect(await server.kept.count == NotificationServer.limit)
+        #expect(await server.kept.last?.summary == "3")
+        await app.close()
+        await shell.close()
+    }
+
+    @Test func followsTheRules() async throws {
+        let bus = try await PrivateBus.start()
+        defer { bus.stop() }
+        let shell = try await DBusConnection.connect(to: bus.address)
+        let server = NotificationServer(connection: shell)
+        #expect(try await server.start())
+        let app = try await DBusConnection.connect(to: bus.address)
+        var options = DesktopOptions()
+        options[.appsWithoutNotifications] = ["ads"]
+        options[.appsWithoutBanners] = ["mail"]
+        options[.appsWithLockScreenDetails] = ["mail"]
+        await server.follow(NotificationRules(options))
+
+        // An app with none gets its ID, and that's all.
+        #expect(try await notify(app, summary: "Buy", entry: "ads.desktop") != 0)
+        #expect(await server.kept.isEmpty)
+
+        let mail = try await notify(app, summary: "Hello", body: "Dear", entry: "mail")
+        let chat = try await notify(app, summary: "Secret", entry: "chat")
+        #expect(await server.kept.map(\.showsBanner) == [true, false])
+        #expect(await server.kept.map(\.appID) == ["chat", "mail"])
+
+        var shown = LockScreenNotification.follow(on: app).makeAsyncIterator()
+        #expect(await shown.next() == [
+            LockScreenNotification(id: chat, appName: "Tests"),
+            LockScreenNotification(id: mail, appName: "Tests", summary: "Hello", body: "Dear"),
+        ])
+
+        // Do Not Disturb keeps banners and sounds back, but not what's
+        // critical.
+        options[.showsBanners] = false
+        options[.notifiesOnLockScreen] = false
+        await server.follow(NotificationRules(options))
+        #expect(await shown.next() == [])
+        _ = try await notify(app, summary: "Later", entry: "chat")
+        _ = try await notify(app, summary: "Battery", urgency: 2, entry: "power")
+        #expect(await server.kept.prefix(2).map(\.showsBanner) == [true, false])
+        #expect(await server.kept.prefix(2).map(\.isSilent) == [true, true])
+        await app.close()
+        await shell.close()
+    }
+
     @Test func actionInvokedClosesAsDismissed() async throws {
         let bus = try await PrivateBus.start()
         defer { bus.stop() }
@@ -200,4 +277,18 @@ struct NotificationServerTests {
         await app.close()
         await shell.close()
     }
+}
+
+@Test func lockScreenCountsWhatItMayNotSay() {
+    let notifications = [
+        LockScreenNotification(id: 4, appName: "Chat"),
+        LockScreenNotification(id: 3, appName: "Mail", summary: "Hello", body: "Dear"),
+        LockScreenNotification(id: 2, appName: "Chat"),
+        LockScreenNotification(id: 1, appName: "Clock"),
+    ]
+    #expect(LockScreenNotification.lines(notifications) == [
+        LockScreenNotification(id: 4, appName: "Chat", summary: "2 Notifications"),
+        LockScreenNotification(id: 3, appName: "Mail", summary: "Hello", body: "Dear"),
+        LockScreenNotification(id: 1, appName: "Clock", summary: "1 Notification"),
+    ])
 }
