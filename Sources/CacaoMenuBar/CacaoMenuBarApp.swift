@@ -71,6 +71,21 @@ struct CacaoMenuBarApp: App {
             namespace: "cacao-notification"
         )
 
+        // The volume or a brightness, as the keyboard's keys change it:
+        // above the dock, and gone by itself.
+        Window("Level", id: LevelDisplay.windowID) {
+            LevelDisplayView()
+        }
+        .defaultSize(width: LevelDisplayView.width, height: LevelDisplayView.height)
+        .windowLayer(
+            .overlay,
+            edges: [.bottom],
+            margins: EdgeInsets(top: 0, leading: 0, bottom: 32, trailing: 0),
+            keyboardInteractivity: .none,
+            namespace: "cacao-level",
+            isOpaque: false
+        )
+
         // A password asked for an app, as the session's polkit agent.
         Window("Authentication", id: Authentication.windowID) {
             AuthenticationDialog()
@@ -345,10 +360,9 @@ struct StatusArea: View {
             // Items with menus look like the rest of the bar's.
             .menuStyle(.borderlessButton)
             KeyboardStatus()
-            BluetoothStatus()
             NetworkStatus()
-            VolumeStatus()
             BatteryStatus()
+            ControlCenterStatus()
             NotificationStatus()
             Clock()
         }
