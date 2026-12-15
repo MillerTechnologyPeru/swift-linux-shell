@@ -730,6 +730,14 @@ void cwl_toplevel_set_maximized(CWLToplevel *toplevel, bool maximized) {
     }
 }
 
+void cwl_toplevel_set_tiled(CWLToplevel *toplevel, uint32_t edges) {
+    // Apps that don't know the state can't be told; X11 has none.
+    if (toplevel->xdg_toplevel &&
+        wl_resource_get_version(toplevel->xdg_toplevel->resource) >= XDG_TOPLEVEL_STATE_TILED_LEFT_SINCE_VERSION) {
+        wlr_xdg_toplevel_set_tiled(toplevel->xdg_toplevel, edges);
+    }
+}
+
 void cwl_toplevel_set_fullscreen(CWLToplevel *toplevel, bool fullscreen) {
     if (toplevel->xdg_toplevel) {
         wlr_xdg_toplevel_set_fullscreen(toplevel->xdg_toplevel, fullscreen);
@@ -782,6 +790,7 @@ void cwl_toplevel_set_size(CWLToplevel *toplevel, int32_t width, int32_t height)
 void cwl_toplevel_focus(CWLToplevel *toplevel) {}
 void cwl_toplevel_close(CWLToplevel *toplevel) {}
 void cwl_toplevel_set_maximized(CWLToplevel *toplevel, bool maximized) {}
+void cwl_toplevel_set_tiled(CWLToplevel *toplevel, uint32_t edges) {}
 void cwl_toplevel_set_fullscreen(CWLToplevel *toplevel, bool fullscreen) {}
 void cwl_toplevel_set_minimized(CWLToplevel *toplevel, bool minimized) {}
 
