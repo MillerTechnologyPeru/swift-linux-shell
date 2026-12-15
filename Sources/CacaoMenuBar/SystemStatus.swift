@@ -27,6 +27,9 @@ final class SystemStatus: ObservableObject {
 
     @Published private(set) var powerModes = PowerModes()
 
+    /// Whether the menu bar says how full the battery is.
+    @Published private(set) var showsBatteryPercentage = false
+
     private var connection: DBusConnection?
 
     /// Kept, because each follows its service only while it lives.
@@ -40,6 +43,11 @@ final class SystemStatus: ObservableObject {
 
     private init() {
         Task { await run() }
+        Task {
+            for await options in DesktopOptions.follow("org.gnome.desktop.interface") {
+                showsBatteryPercentage = options[.showsBatteryPercentage]
+            }
+        }
     }
 
     /// Puts the computer in another power mode. The mode shown changes
@@ -81,7 +89,9 @@ final class SystemStatus: ObservableObject {
             batteryProperties = battery
             following.append(Task { [weak self] in
                 for await properties in updates {
-                    self?.battery = BatteryState(properties: properties ?? [:])
+                    let battery = BatteryState(properties: properties ?? [:])
+                    self?.battery = battery
+                    PowerKeeper.shared.batteryChanged(battery)
                 }
             })
         } catch {
@@ -163,6 +173,10 @@ struct BatteryStatus: View {
                     }
                     if battery.isPresent {
                         Image(systemName: battery.symbolName)
+                        if status.showsBatteryPercentage {
+                            Text("\(Int(battery.percentage.rounded()))%")
+                                .font(.system(size: 12))
+                        }
                     }
                 }
             }
