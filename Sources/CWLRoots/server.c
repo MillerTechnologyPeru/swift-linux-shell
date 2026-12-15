@@ -382,6 +382,9 @@ static void server_new_input(struct wl_listener *listener, void *data) {
         cwl_server_add_keyboard(server, device);
         break;
     case WLR_INPUT_DEVICE_POINTER:
+        cwl_pointers_add(server, device);
+        wlr_cursor_attach_input_device(server->cursor, device);
+        break;
     case WLR_INPUT_DEVICE_TOUCH:
         wlr_cursor_attach_input_device(server->cursor, device);
         break;
@@ -890,6 +893,7 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     wl_list_init(&server->outputs);
     wl_list_init(&server->toplevels);
     wl_list_init(&server->keyboards);
+    wl_list_init(&server->pointing_devices);
     wl_list_init(&server->appmenus);
     wl_list_init(&server->status_windows);
     wl_list_init(&server->minimize_targets);
