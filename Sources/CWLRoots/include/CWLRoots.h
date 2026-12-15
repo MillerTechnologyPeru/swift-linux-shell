@@ -285,6 +285,10 @@ typedef struct CWLServerCallbacks {
 /// The version of wlroots the shim was built against.
 const char *cwl_wlroots_version(void);
 
+/// Whether the shim was built on SceneFX, whose renderer draws the rounded
+/// corners and the blur and needs OpenGL ES.
+bool cwl_has_effects_renderer(void);
+
 /// Creates the display, backend, renderer and protocol globals. The backend
 /// is chosen by wlroots: DRM on a VT, or nested in an existing Wayland or X11
 /// session. Returns NULL if any of them fails.
@@ -339,8 +343,14 @@ void cwl_toplevel_set_space(CWLToplevel *toplevel, int32_t space);
 /// whatever it asks for. Off at first.
 void cwl_server_set_dock_hides(CWLServer *server, bool hides);
 
-/// Turns the desktop's effects on or off: window shadows, for now.
+/// Turns the desktop's effects on or off: window shadows, rounded corners
+/// and blur.
 void cwl_server_set_effects(CWLServer *server, bool effects);
+
+/// Whether effects have the desktop blurred behind what's seen through, the
+/// dock and the menu bar among them. On at first. Blur is what costs a GPU
+/// the most.
+void cwl_server_set_blurs(CWLServer *server, bool blurs);
 
 /// Changes the cursor theme and its size, and draws the cursor on screen
 /// from it. NULL is the system's default theme, and a size no theme has is
