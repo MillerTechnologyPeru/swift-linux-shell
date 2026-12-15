@@ -384,10 +384,13 @@ final class SystemActions {
             lockScreen()
         case .volumeUp:
             Volume.shared.step(up: true)
+            LevelDisplay.shared.show(Volume.shared.state)
         case .volumeDown:
             Volume.shared.step(up: false)
+            LevelDisplay.shared.show(Volume.shared.state)
         case .volumeMute:
             Volume.shared.toggleMute()
+            LevelDisplay.shared.show(Volume.shared.state)
         case .brightnessUp:
             PowerKeeper.shared.step(.screen(), up: true)
         case .brightnessDown:
