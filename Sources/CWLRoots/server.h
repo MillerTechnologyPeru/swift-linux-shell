@@ -253,6 +253,8 @@ struct CWLServer {
     /// The window whose title bar the left button went down on, until it
     /// comes up.
     CWLToplevel *title_bar_pressed;
+    /// The window whose title bar the pointer is over.
+    CWLToplevel *title_bar_hovered;
     // A finger on a touchscreen, working as the left button.
     bool touch_pressed;
     int32_t touch_id;
@@ -265,8 +267,13 @@ struct CWLServer {
 
     /// Whether the dock hides itself, and so keeps no room.
     bool dock_hides;
-    /// The one shadow image every window's shadow is cut from.
-    struct wlr_buffer *shadow_image;
+    /// The images windows' shadows and lines are cut from, by what they
+    /// show (shadow.c), and the pixels they have to a point.
+    struct wlr_buffer *frame_images[32];
+    int frame_image_scale;
+    /// The color of the line around frames, premultiplied by nothing:
+    /// its last part is how opaque it is, and zero is no line.
+    float frame_line[4];
     /// The window that's activated, which has the keyboard unless a layer
     /// surface took it.
     CWLToplevel *focused_toplevel;
@@ -370,6 +377,11 @@ struct CWLToplevel {
     /// once it's been shown.
     struct wlr_scene_tree *shadow;
     struct wlr_scene_buffer *shadow_pieces[9];
+    /// The image the pieces are cut from.
+    struct wlr_buffer *shadow_image;
+    /// Whether the frame's corners are rounded (corners.c), which the
+    /// shadow and the line follow.
+    bool rounds_top, rounds_bottom;
     /// The minimize animation running, if any.
     struct cwl_animation *animation;
     /// The window during Exposé, if it's in it.
@@ -590,10 +602,21 @@ struct wlr_scene_tree *cwl_toplevel_parent_tree(CWLToplevel *toplevel);
 /// Adds the window's shadow tree, below the rest of its frame.
 void cwl_toplevel_create_shadow(CWLToplevel *toplevel);
 
-/// Shows the shadow around the window's frame, or hides it.
+/// Shows the shadow and the line around the window's frame, or hides them,
+/// with its corners rounded first.
 void cwl_toplevel_update_shadow(CWLToplevel *toplevel);
 
+/// Deepens the shadow of a window that came to the front, or lightens it.
+void cwl_toplevel_focus_changed(CWLToplevel *toplevel);
+
+/// Forgets the images, which are drawn again as windows need them.
+void cwl_server_drop_frame_images(CWLServer *server);
+
 // MARK: corners.c
+
+/// The radius of a window's corners, in layout pixels: Cacao's own for a
+/// window.
+#define CWL_CORNER_RADIUS 10
 
 /// Rounds the window's corners, or squares them: rounded with effects on,
 /// unless it fills the screen. Without SceneFX, nothing.
@@ -633,6 +656,10 @@ CWLToplevel *cwl_title_bar_at(CWLServer *server, double lx, double ly, double *x
 /// title bar) whose resize border is at a point in the layout, and the
 /// edges the point is beyond.
 CWLToplevel *cwl_frame_border_at(CWLServer *server, double lx, double ly, uint32_t *edges);
+
+/// Tells Swift which title bar the pointer is over and where, and which one
+/// it left.
+void cwl_title_bar_update_hover(CWLServer *server);
 
 /// Tells Swift the left button went down or up on a window's title bar.
 void cwl_title_bar_notify_button(CWLServer *server, CWLToplevel *toplevel, bool pressed);
