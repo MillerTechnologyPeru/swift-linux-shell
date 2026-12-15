@@ -12,6 +12,7 @@
 
 #if defined(__linux__)
 
+#include <math.h>
 #include <stdlib.h>
 #include <pulse/pulseaudio.h>
 
@@ -22,6 +23,9 @@ struct CVLClient {
     /// How many channels the output has, to set every one's volume.
     uint8_t channels;
     bool available;
+    /// The alert playing.
+    pa_stream *alert;
+    CVLAlert alert_kind;
     /// Waiting to connect again, after the server went.
     pa_time_event *reconnect;
 };
@@ -69,6 +73,7 @@ static void subscribed_event(pa_context *context, pa_subscription_event_type_t t
 }
 
 static void context_state(pa_context *context, void *data);
+static void drop_alert(CVLClient *client);
 
 /// Makes the connection, which waits for a server when none runs.
 static bool connect_context(CVLClient *client) {
@@ -93,6 +98,7 @@ static void reconnect(pa_mainloop_api *api, pa_time_event *event, const struct t
     CVLClient *client = data;
     api->time_free(event);
     client->reconnect = NULL;
+    drop_alert(client);
     if (client->context) {
         pa_context_set_state_callback(client->context, NULL, NULL);
         pa_context_set_subscribe_callback(client->context, NULL, NULL);
@@ -170,8 +176,8 @@ void cvl_client_set_volume(CVLClient *client, double volume) {
     }
     if (volume < 0) {
         volume = 0;
-    } else if (volume > 1) {
-        volume = 1;
+    } else if (volume > 1.5) {
+        volume = 1.5;
     }
     pa_threaded_mainloop_lock(client->loop);
     if (client->context && client->available && client->channels > 0) {
@@ -199,12 +205,123 @@ void cvl_client_set_muted(CVLClient *client, bool muted) {
     pa_threaded_mainloop_unlock(client->loop);
 }
 
+// MARK: Alerts
+
+#define ALERT_RATE 44100
+
+/// How long each lasts, in seconds.
+static const double alert_lengths[] = { 0.8, 0.35, 0.08, 0.5 };
+
+/// A moment of an alert, from -1 to 1.
+static double alert_sample(CVLAlert alert, double time) {
+    double turn = 2 * M_PI * time;
+    switch (alert) {
+    case CVLAlertChime:
+        // Two bells, the second a fourth above and a little after.
+        return 0.3 * exp(-6 * time) * (sin(turn * 784) + 0.3 * sin(turn * 2352)) +
+            (time > 0.12 ? 0.3 * exp(-6 * (time - 0.12)) * sin(turn * 1047) : 0);
+    case CVLAlertDrop:
+        // A tone that rises as it fades.
+        return 0.5 * exp(-12 * time) * sin(2 * M_PI * (500 * time + 1400 * time * time));
+    case CVLAlertClick:
+        return 0.6 * exp(-90 * time) * (sin(turn * 1800) + 0.5 * sin(turn * 3100));
+    case CVLAlertHum: {
+        double swell = sin(M_PI * time / alert_lengths[CVLAlertHum]);
+        return 0.35 * swell * (sin(turn * 220) + 0.5 * sin(turn * 330));
+    }
+    }
+    return 0;
+}
+
+static void drop_alert(CVLClient *client) {
+    if (client->alert) {
+        pa_stream_set_state_callback(client->alert, NULL, NULL);
+        pa_stream_set_write_callback(client->alert, NULL, NULL);
+        pa_stream_disconnect(client->alert);
+        pa_stream_unref(client->alert);
+        client->alert = NULL;
+    }
+}
+
+static void alert_played(pa_stream *stream, int success, void *data) {
+    CVLClient *client = data;
+    if (client->alert == stream) {
+        drop_alert(client);
+    }
+}
+
+static void alert_state(pa_stream *stream, void *data) {
+    CVLClient *client = data;
+    switch (pa_stream_get_state(stream)) {
+    case PA_STREAM_FAILED:
+    case PA_STREAM_TERMINATED:
+        pa_stream_set_state_callback(stream, NULL, NULL);
+        pa_stream_set_write_callback(stream, NULL, NULL);
+        pa_stream_unref(stream);
+        client->alert = NULL;
+        break;
+    default:
+        break;
+    }
+}
+
+/// The first the server asks for is the whole alert, as it's asked to buffer
+/// that much.
+static void alert_write(pa_stream *stream, size_t size, void *data) {
+    CVLClient *client = data;
+    CVLAlert alert = client->alert_kind;
+    size_t count = (size_t)(alert_lengths[alert] * ALERT_RATE);
+    float *samples = malloc(count * sizeof(*samples));
+    if (samples) {
+        for (size_t i = 0; i < count; i++) {
+            samples[i] = (float)alert_sample(alert, (double)i / ALERT_RATE);
+        }
+        pa_stream_write(stream, samples, count * sizeof(*samples), free, 0, PA_SEEK_RELATIVE);
+    }
+    pa_stream_set_write_callback(stream, NULL, NULL);
+    // Once it's all there, since draining nothing is over at once.
+    pa_operation *operation = pa_stream_drain(stream, alert_played, client);
+    if (operation) {
+        pa_operation_unref(operation);
+    }
+}
+
+void cvl_client_play_alert(CVLClient *client, CVLAlert alert) {
+    if (!client) {
+        return;
+    }
+    pa_threaded_mainloop_lock(client->loop);
+    if (client->context && pa_context_get_state(client->context) == PA_CONTEXT_READY && !client->alert) {
+        pa_sample_spec format = { .format = PA_SAMPLE_FLOAT32NE, .rate = ALERT_RATE, .channels = 1 };
+        // The server keeps how loud alerts are by this role.
+        pa_proplist *properties = pa_proplist_new();
+        pa_proplist_sets(properties, PA_PROP_MEDIA_ROLE, "event");
+        pa_stream *stream = pa_stream_new_with_proplist(client->context, "Alert", &format, NULL, properties);
+        pa_proplist_free(properties);
+        if (stream) {
+            client->alert = stream;
+            client->alert_kind = alert;
+            pa_stream_set_state_callback(stream, alert_state, client);
+            pa_stream_set_write_callback(stream, alert_write, client);
+            uint32_t bytes = (uint32_t)(alert_lengths[alert] * ALERT_RATE) * sizeof(float);
+            pa_buffer_attr buffer = {
+                .maxlength = bytes * 2, .tlength = bytes, .prebuf = 0, .minreq = (uint32_t)-1, .fragsize = (uint32_t)-1,
+            };
+            if (pa_stream_connect_playback(stream, NULL, &buffer, 0, NULL, NULL) < 0) {
+                drop_alert(client);
+            }
+        }
+    }
+    pa_threaded_mainloop_unlock(client->loop);
+}
+
 void cvl_client_disconnect(CVLClient *client) {
     if (!client) {
         return;
     }
     pa_threaded_mainloop_lock(client->loop);
     client->callbacks.changed = NULL;
+    drop_alert(client);
     if (client->reconnect) {
         pa_threaded_mainloop_get_api(client->loop)->time_free(client->reconnect);
         client->reconnect = NULL;
@@ -228,6 +345,7 @@ void cvl_client_disconnect(CVLClient *client) {
 CVLClient *cvl_client_connect(CVLCallbacks callbacks) { return 0; }
 void cvl_client_set_volume(CVLClient *client, double volume) {}
 void cvl_client_set_muted(CVLClient *client, bool muted) {}
+void cvl_client_play_alert(CVLClient *client, CVLAlert alert) {}
 void cvl_client_disconnect(CVLClient *client) {}
 
 #endif
