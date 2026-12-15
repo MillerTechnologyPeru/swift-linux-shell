@@ -19,7 +19,7 @@ import Testing
 
     @Test func readAllPatterns() {
         let settings = AppearanceSettings()
-        #expect(settings.portalValues(matching: []).count == 11)
+        #expect(settings.portalValues(matching: []).count == 12)
         #expect(Set(settings.portalValues(matching: ["org.gnome.*"]).keys) == [
             "org.gnome.desktop.interface",
             "org.gnome.desktop.wm.preferences",
