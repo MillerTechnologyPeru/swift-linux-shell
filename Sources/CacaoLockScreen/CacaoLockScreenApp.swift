@@ -10,6 +10,7 @@
 //
 
 import CacaoSDL
+import CacaoShellKit
 import Foundation
 
 @main
@@ -52,6 +53,17 @@ final class LockSession: ObservableObject {
 
     /// Whether the last password tried was wrong.
     @Published var didFail = false
+
+    /// What came while it's locked, or before, as the settings let it be
+    /// shown.
+    @Published var notifications: [LockScreenNotification] = []
+
+    /// Follows the notifications until the program ends.
+    func followNotifications() async {
+        for await notifications in LockScreenNotification.follow() {
+            self.notifications = LockScreenNotification.lines(notifications)
+        }
+    }
 
     /// The user's full name, or their login name.
     let userName: String = {
@@ -107,6 +119,7 @@ struct LockView: View {
                     }
                     .foregroundStyle(.white)
                 }
+                LockScreenNotifications(notifications: session.notifications)
                 Spacer()
                 Text(session.userName)
                     .font(.system(size: 17, weight: .semibold))
@@ -136,6 +149,9 @@ struct LockView: View {
             }
             isFocused = true
         }
+        .task {
+            await session.followNotifications()
+        }
         .onChange(of: session.isChecking) { _, isChecking in
             // The field takes the keyboard back for the next try.
             if !isChecking {
@@ -162,4 +178,42 @@ struct LockView: View {
         formatter.setLocalizedDateFormatFromTemplate("EEEE MMMM d")
         return formatter
     }()
+}
+
+/// The first few notifications, each in a box below the time.
+private struct LockScreenNotifications: View {
+
+    let notifications: [LockScreenNotification]
+
+    private static let limit = 4
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(Array(notifications.prefix(Self.limit))) { notification in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(notification.appName)
+                        .font(.system(size: 11))
+                        .opacity(0.7)
+                        .lineLimit(1)
+                    Text(notification.summary)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    if !notification.body.isEmpty {
+                        Text(notification.body)
+                            .font(.system(size: 12))
+                            .lineLimit(2)
+                    }
+                }
+                .frame(width: 336, alignment: .leading)
+                .padding(12)
+                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            }
+            if notifications.count > Self.limit {
+                Text("\(notifications.count - Self.limit) more")
+                    .font(.system(size: 12))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.top, notifications.isEmpty ? 0 : 28)
+    }
 }
