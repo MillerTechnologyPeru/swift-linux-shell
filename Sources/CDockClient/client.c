@@ -170,6 +170,53 @@ static const struct zcacao_dock_preview_v1_listener preview_listener = {
     .failed = preview_failed,
 };
 
+// MARK: Input
+
+static void compositor_global(void *data, struct wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
+    struct wl_compositor **compositor = data;
+    if (strcmp(interface, wl_compositor_interface.name) == 0 && !*compositor) {
+        *compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 1);
+    }
+}
+
+static const struct wl_registry_listener compositor_listener = {
+    .global = compositor_global,
+    .global_remove = registry_global_remove,
+};
+
+void cdc_surface_set_input_rect(void *display, void *surface,
+                                int32_t x, int32_t y, int32_t width, int32_t height) {
+    // The dock has one connection, so what makes regions is bound once.
+    static struct wl_compositor *compositor;
+    if (!display || !surface) {
+        return;
+    }
+    if (!compositor) {
+        struct wl_event_queue *queue = wl_display_create_queue(display);
+        struct wl_display *wrapper = wl_proxy_create_wrapper(display);
+        wl_proxy_set_queue((struct wl_proxy *)wrapper, queue);
+        struct wl_registry *registry = wl_display_get_registry(wrapper);
+        wl_proxy_wrapper_destroy(wrapper);
+        wl_registry_add_listener(registry, &compositor_listener, &compositor);
+        wl_display_roundtrip_queue(display, queue);
+        wl_registry_destroy(registry);
+        if (compositor) {
+            // It has no events; the queue goes.
+            wl_proxy_set_queue((struct wl_proxy *)compositor, NULL);
+        }
+        wl_event_queue_destroy(queue);
+    }
+    if (!compositor) {
+        return;
+    }
+    struct wl_region *region = wl_compositor_create_region(compositor);
+    wl_region_add(region, x, y, width, height);
+    wl_surface_set_input_region(surface, region);
+    wl_region_destroy(region);
+    // Committed with the frame being drawn. A commit of our own here would
+    // come in the middle of the caller's, which then isn't shown.
+}
+
 // MARK: API
 
 CDCClient *cdc_client_create(void *display) {
@@ -294,6 +341,9 @@ void cdc_client_get_preview(CDCClient *client, void *toplevel, int32_t max_width
 }
 
 void cdc_client_set_app_callback(CDCClient *client, CDCAppCallback callback, void *context) {}
+
+void cdc_surface_set_input_rect(void *display, void *surface,
+                                int32_t x, int32_t y, int32_t width, int32_t height) {}
 
 void cdc_client_dispatch(CDCClient *client) {}
 
