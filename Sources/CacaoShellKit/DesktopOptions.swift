@@ -131,6 +131,13 @@ public extension DesktopOption<Bool> {
     /// Whether the menu bar says how full the battery is.
     static let showsBatteryPercentage = DesktopOption("org.gnome.desktop.interface", "show-battery-percentage", default: false)
 
+    /// What the menu bar's clock has beside the time.
+    static let clockShowsWeekday = DesktopOption("org.gnome.desktop.interface", "clock-show-weekday", default: true)
+
+    static let clockShowsDate = DesktopOption("org.gnome.desktop.interface", "clock-show-date", default: true)
+
+    static let clockShowsSeconds = DesktopOption("org.gnome.desktop.interface", "clock-show-seconds", default: false)
+
     /// Whether the pointer in the top left corner shows every window.
     static let hasHotCorner = DesktopOption("org.gnome.desktop.interface", "enable-hot-corners", default: false)
 
@@ -172,7 +179,21 @@ public extension DesktopOption<PowerButtonAction> {
     static let powerButton = DesktopOption(PowerOptions.namespace, "power-button-action", default: .interactive)
 }
 
+public extension DesktopOption<ClockFormat> {
+
+    /// How the desktop and GTK apps count hours.
+    static let clockFormat = DesktopOption("org.gnome.desktop.interface", "clock-format", default: .twelveHour)
+}
+
 public extension DesktopOption<String> {
+
+    /// The user's language, and the region whose formats they use, as the C
+    /// library's locales; empty for the system's. The session starts with
+    /// them. GNOME keeps the language with the user's account, which not
+    /// every system has a service for.
+    static let language = DesktopOption("org.pureswift.cacao.locale", "language", default: "")
+
+    static let region = DesktopOption(SessionLocale.regionNamespace, "region", default: "")
 
     /// The picture behind the desktop, as a `file` URI, and the one when
     /// it's dark; empty for the desktop's own.
@@ -248,6 +269,8 @@ extension DesktopOptions {
         AnyOption(.idleActionOnPower), AnyOption(.idleActionOnBattery), AnyOption(.powerButton),
         AnyOption(.hasHotCorner), AnyOption(.tilesAtEdges), AnyOption(.spacesAreDynamic), AnyOption(.spaceCount),
         AnyOption(.switchesWithinSpace),
+        AnyOption(.clockFormat), AnyOption(.clockShowsWeekday), AnyOption(.clockShowsDate), AnyOption(.clockShowsSeconds),
+        AnyOption(.language), AnyOption(.region),
         AnyOption(.wallpaper), AnyOption(.darkWallpaper), AnyOption(.wallpaperPlacement), AnyOption(.wallpaperColor),
     ]
 }
