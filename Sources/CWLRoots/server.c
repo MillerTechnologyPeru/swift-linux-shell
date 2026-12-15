@@ -17,7 +17,6 @@
 #include <unistd.h>
 #include <linux/input-event-codes.h>
 #include <wlr/version.h>
-#include <wlr/backend/drm.h>
 #include <wlr/types/wlr_touch.h>
 #include <wlr/util/box.h>
 #include <wlr/interfaces/wlr_keyboard.h>
@@ -81,12 +80,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
     }
     // A panel mounted sideways or upside down in its case, as in many
     // handhelds and tablets (a portrait panel in a landscape GPD Win), is
-    // turned the right way up. The kernel knows which panels are, from
-    // its quirk table or the firmware, and says so in the connector's
-    // "panel orientation" property.
-    if (wlr_output_is_drm(wlr_output)) {
-        wlr_output_state_set_transform(&state, wlr_drm_connector_get_panel_orientation(wlr_output));
-    }
+    // turned the right way up.
+    wlr_output_state_set_transform(&state, cwl_panel_transform(wlr_output));
     // Scaled from the start, so nothing is laid out for another size first.
     if (server->callbacks.new_screen_scale) {
         CWLScreen screen = {
@@ -94,7 +89,8 @@ static void server_new_output(struct wl_listener *listener, void *data) {
             .make = wlr_output->make,
             .model = wlr_output->model,
             .scale = wlr_output->scale,
-            .transform = wlr_output->transform,
+            .transform = cwl_panel_transform(wlr_output),
+            .panel_transform = cwl_panel_transform(wlr_output),
             .pixel_width = mode ? mode->width : wlr_output->width,
             .pixel_height = mode ? mode->height : wlr_output->height,
             .physical_width = wlr_output->phys_width,
