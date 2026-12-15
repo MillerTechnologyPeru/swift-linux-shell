@@ -8,7 +8,7 @@
 //  Like CWLRootsSystem, this module exists so SwiftPM passes its include
 //  and library paths to CWLRoots.
 //
-//  One release is pinned: 0.3, the one for wlroots 0.18.
+//  One release is pinned: 0.5, the one for wlroots 0.20.
 //
 
 #ifndef C_SCENEFX_SYSTEM_H
