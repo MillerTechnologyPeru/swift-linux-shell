@@ -65,6 +65,50 @@ final class DockLink {
         sync()
     }
 
+    /// The panel's frame in the dock's window, where it is when it shows.
+    private var panel = CGRect.zero
+
+    private var isHidden = false
+
+    /// The panel grew or shrank.
+    func setPanel(_ frame: CGRect) {
+        // Its place up and down is the window's, also on its way out.
+        panel = CGRect(
+            x: frame.minX,
+            y: DockLayout.windowHeight - DockLayout.margin - frame.height,
+            width: frame.width,
+            height: frame.height
+        )
+        setInput()
+    }
+
+    /// The panel went out of sight, or came back.
+    func setHidden(_ isHidden: Bool) {
+        self.isHidden = isHidden
+        setInput()
+    }
+
+    /// Has the dock's window, which is as wide as the screen, take the
+    /// pointer on the panel only, and with the panel hidden at the screen's
+    /// edge under it.
+    private func setInput() {
+        #if os(Linux)
+        guard !panel.isEmpty, SDL.currentVideoDriver == "wayland",
+              let display = SDL.globalProperties.pointer("SDL.video.wayland.wl_display"),
+              let surface = HostRuntime.windows.first?.window.properties.pointer("SDL.window.wayland.surface")
+        else { return }
+        // Down to the screen's edge, where the pointer is easily put, and
+        // past it, since the window's height is rounded to whole points.
+        let top = isHidden ? DockLayout.windowHeight - 2 : panel.minY
+        let frame = CGRect(x: panel.minX, y: top, width: panel.width, height: DockLayout.windowHeight - top + 8)
+        cdc_surface_set_input_rect(
+            display, surface,
+            Int32(frame.minX.rounded(.down)), Int32(frame.minY.rounded(.down)),
+            Int32(frame.width.rounded(.up)), Int32(frame.height.rounded(.up))
+        )
+        #endif
+    }
+
     /// The open windows changed: the `app_id`s each icon stands for now.
     func setApps(_ apps: [String: Set<String>]) {
         guard self.apps != apps else { return }
