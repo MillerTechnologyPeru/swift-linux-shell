@@ -151,14 +151,17 @@ struct LoginView: View {
         }
     }
 
+    // Nobody's settings are there yet, so it's the system's locale's way.
     private static let time: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("h:mm")
+        formatter.locale = SessionLocale.locale(region: "")
+        formatter.setLocalizedDateFormatFromTemplate("j:mm")
         return formatter
     }()
 
     private static let day: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = SessionLocale.locale(region: "")
         formatter.setLocalizedDateFormatFromTemplate("EEEE MMMM d")
         return formatter
     }()
