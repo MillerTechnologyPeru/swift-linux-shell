@@ -17,45 +17,79 @@
 
 #ifdef CACAO_SCENEFX
 
-struct blurring {
+/// The surfaces that are seen through: the dock, the menu bar, the grid of
+/// apps and the app switcher. Menus cover what's behind them.
+static bool is_seen_through(const char *namespace) {
+    static const char *const namespaces[] = {
+        "cacao-dock", "cacao-menu-bar", "cacao-apps", "cacao-app-switcher",
+    };
+    for (size_t i = 0; namespace && i < sizeof(namespaces) / sizeof(namespaces[0]); i++) {
+        if (strcmp(namespace, namespaces[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+struct buffer_search {
     struct wlr_surface *surface;
-    bool blurs;
+    struct wlr_scene_buffer *buffer;
 };
 
-/// Blurs behind the surface's own buffer. Its popups are menus, which
-/// cover what's behind them.
-static void blur_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
-    struct blurring *blurring = data;
+/// Finds the surface's own buffer, not a popup's.
+static void find_buffer(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
+    struct buffer_search *search = data;
     struct wlr_scene_surface *scene_surface = wlr_scene_surface_try_from_buffer(buffer);
-    if (!scene_surface || scene_surface->surface != blurring->surface) {
-        return;
-    }
-    if (buffer->backdrop_blur != blurring->blurs) {
-        // Each frame's own backdrop, windows included, and not where the
-        // surface draws nothing.
-        wlr_scene_buffer_set_backdrop_blur_optimized(buffer, false);
-        wlr_scene_buffer_set_backdrop_blur_ignore_transparent(buffer, true);
-        wlr_scene_buffer_set_backdrop_blur(buffer, blurring->blurs);
+    if (scene_surface && scene_surface->surface == search->surface) {
+        search->buffer = buffer;
     }
 }
 
 void cwl_layer_surface_update_blur(struct cwl_layer_surface *surface) {
-    const char *namespace = surface->layer_surface->namespace;
-    bool is_bar = namespace &&
-        (strcmp(namespace, "cacao-dock") == 0 || strcmp(namespace, "cacao-menu-bar") == 0);
-    if (!is_bar) {
+    if (!is_seen_through(surface->layer_surface->namespace)) {
         return;
     }
-    struct blurring blurring = {
-        .surface = surface->layer_surface->surface,
-        .blurs = surface->server->effects,
-    };
-    wlr_scene_node_for_each_buffer(&surface->scene->tree->node, blur_buffer, &blurring);
+    CWLServer *server = surface->server;
+    struct buffer_search search = { .surface = surface->layer_surface->surface };
+    if (server->effects && server->blurs) {
+        wlr_scene_node_for_each_buffer(&surface->scene->tree->node, find_buffer, &search);
+    }
+    if (!search.buffer) {
+        if (surface->blur) {
+            wlr_scene_node_set_enabled(&surface->blur->node, false);
+        }
+        return;
+    }
+    int width = search.surface->current.width;
+    int height = search.surface->current.height;
+    if (!surface->blur) {
+        // It goes with the surface's tree.
+        surface->blur = wlr_scene_blur_create(surface->scene->tree, width, height);
+        if (!surface->blur) {
+            return;
+        }
+        wlr_scene_node_lower_to_bottom(&surface->blur->node);
+    }
+    if (surface->blur->width != width || surface->blur->height != height) {
+        wlr_scene_blur_set_size(surface->blur, width, height);
+    }
+    // Not where the surface draws nothing, such as around the dock's panel.
+    wlr_scene_blur_set_transparency_mask_source(surface->blur, search.buffer);
+    wlr_scene_node_set_enabled(&surface->blur->node, true);
+}
+
+void cwl_server_init_blur(CWLServer *server) {
+    server->blurs = true;
+    // Three passes, each over a picture half as large; then the colors
+    // behind are brought out, as they are behind frosted glass.
+    wlr_scene_set_blur_data(server->scene, 3, 6, 0.01, 1, 0.95, 1.3);
 }
 
 #else
 
 void cwl_layer_surface_update_blur(struct cwl_layer_surface *surface) {}
+
+void cwl_server_init_blur(CWLServer *server) {}
 
 #endif
 
@@ -68,5 +102,17 @@ void cwl_server_update_blur(CWLServer *server) {
         }
     }
 }
+
+void cwl_server_set_blurs(CWLServer *server, bool blurs) {
+    if (server->blurs == blurs) {
+        return;
+    }
+    server->blurs = blurs;
+    cwl_server_update_blur(server);
+}
+
+#else
+
+void cwl_server_set_blurs(CWLServer *server, bool blurs) {}
 
 #endif
