@@ -20,7 +20,8 @@ final class KeptLaunchers: ObservableObject {
     @Published private(set) var entries: [DesktopEntry]
 
     /// How many icons the dock has room for, besides the trash: the
-    /// launchers it opened with and a few running apps without one. A layer
+    /// launchers it opened with, or `Launchers.minimumRoom` when they're
+    /// fewer, and a few running apps without one. A layer
     /// surface keeps the size it opened with, so an app kept later takes
     /// one of the running apps' places until the dock next opens.
     let capacity: Int
@@ -40,15 +41,15 @@ final class KeptLaunchers: ObservableObject {
         self.launchers = launchers
         self.entries = entries
         isSaved = saved != nil
-        capacity = entries.count + DockView.otherAppSlots
+        capacity = max(entries.count, Launchers.minimumRoom) + DockView.otherAppSlots
         observation = AppCatalog.shared.observe { [weak self] in
             self?.appsChanged()
         }
     }
 
-    /// The first apps launchers list, alphabetically.
+    /// Files, Software and Settings, those that are installed.
     private static var defaults: DockLaunchers {
-        .defaults(among: AppCatalog.shared.shown, limit: Launchers.limit)
+        .defaults(among: AppCatalog.shared.shown)
     }
 
     private func appsChanged() {
