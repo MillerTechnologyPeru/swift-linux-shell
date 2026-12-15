@@ -54,7 +54,47 @@ typedef struct CWLScreen {
     int32_t pixel_height;
     int32_t physical_width;
     int32_t physical_height;
+    /// How often it shows a picture, in thousandths of a hertz, or 0 when
+    /// it doesn't say.
+    int32_t refresh;
+    /// Whether it's turned on: one that isn't has an empty box.
+    bool on;
+    /// The connector's name of the screen it shows the same as, or NULL.
+    /// Valid until the screens change.
+    const char *mirrored;
+    /// Whether its refresh rate can vary, and whether it does.
+    bool has_variable_refresh;
+    bool variable_refresh;
+    /// Whether `cwl_server_set_tint` has an effect on it.
+    bool can_be_tinted;
 } CWLScreen;
+
+/// What a screen can show: its size in pixels, and how often it shows a
+/// picture, in thousandths of a hertz.
+typedef struct CWLScreenMode {
+    int32_t width;
+    int32_t height;
+    int32_t refresh;
+    bool preferred;
+} CWLScreenMode;
+
+/// How a screen is to be.
+typedef struct CWLScreenPlacement {
+    const char *name;
+    /// Its top left corner among the screens, in layout coordinates.
+    int32_t x;
+    int32_t y;
+    /// 0 to leave it as it is.
+    float scale;
+    /// A `wl_output_transform`, from 0 to 7.
+    int32_t transform;
+    /// One of its modes, or a width of 0 to leave it as it is.
+    CWLScreenMode mode;
+    bool on;
+    /// The screen it shows the same as, or NULL for one of its own.
+    const char *mirrored;
+    bool variable_refresh;
+} CWLScreenPlacement;
 
 /// The kinds of pointing device the settings tell apart.
 typedef enum CWLPointerKind {
@@ -353,9 +393,13 @@ CWLBox cwl_server_pointer_usable_area(CWLServer *server);
 /// How many screens there are.
 int32_t cwl_server_screen_count(CWLServer *server);
 
-/// A screen, in the order they were found. The first is the one the menu
-/// bar and the dock are on.
+/// A screen. The first is the one the menu bar and the dock are on; those
+/// that show the same as another and those that are off are last.
 CWLScreen cwl_server_screen_at(CWLServer *server, int32_t index);
+
+/// How many modes a screen has, none when it doesn't say, and one of them.
+int32_t cwl_server_screen_mode_count(CWLServer *server, int32_t index);
+CWLScreenMode cwl_server_screen_mode_at(CWLServer *server, int32_t index, int32_t mode);
 
 /// Screens are moved between these two, however many: the windows and the
 /// shell's own surfaces follow at the end, each window with the screen it
@@ -363,11 +407,20 @@ CWLScreen cwl_server_screen_at(CWLServer *server, int32_t index);
 void cwl_server_begin_arranging_screens(CWLServer *server);
 void cwl_server_end_arranging_screens(CWLServer *server);
 
-/// Moves a screen among the others, sets its scale unless that's 0, and
-/// turns it as the `wl_output_transform` says, between
+/// Has a screen be as it's to be, between
 /// `cwl_server_begin_arranging_screens` and its end. False if there's no
-/// screen by the name, or it can't be so, and then it isn't moved.
-bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale, int32_t transform);
+/// screen by the name, or it can't be so, and then it's as it was. One that
+/// shows the same as another is placed after that one, and the last screen
+/// that's on can't be turned off.
+bool cwl_server_place_screen(CWLServer *server, CWLScreenPlacement placement);
+
+/// Has the menu bar, the dock and whatever else of the shell's isn't for
+/// one screen be on a screen that's on and of its own.
+void cwl_server_set_primary_screen(CWLServer *server, const char *name);
+
+/// How much of each color every screen shows, from 0 to 1: all 1 for as
+/// they are, as at first, and less blue and green for warmer.
+void cwl_server_set_tint(CWLServer *server, double red, double green, double blue);
 
 /// Whether the session is locked: a lock screen asked, over
 /// ext-session-lock, and hasn't unlocked since.
