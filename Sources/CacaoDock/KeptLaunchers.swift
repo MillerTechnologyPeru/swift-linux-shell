@@ -19,13 +19,6 @@ final class KeptLaunchers: ObservableObject {
     /// The launchers' desktop entries, in the dock's order.
     @Published private(set) var entries: [DesktopEntry]
 
-    /// How many icons the dock has room for, besides the trash: the
-    /// launchers it opened with, or `Launchers.minimumRoom` when they're
-    /// fewer, and a few running apps without one. A layer
-    /// surface keeps the size it opened with, so an app kept later takes
-    /// one of the running apps' places until the dock next opens.
-    let capacity: Int
-
     private var launchers: DockLaunchers
 
     /// Whether the user has kept, removed or moved a launcher, so the
@@ -41,7 +34,6 @@ final class KeptLaunchers: ObservableObject {
         self.launchers = launchers
         self.entries = entries
         isSaved = saved != nil
-        capacity = max(entries.count, Launchers.minimumRoom) + DockView.otherAppSlots
         observation = AppCatalog.shared.observe { [weak self] in
             self?.appsChanged()
         }
