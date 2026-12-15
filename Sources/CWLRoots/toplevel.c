@@ -218,6 +218,7 @@ void cwl_toplevel_did_map(CWLToplevel *toplevel) {
     }
     cwl_toplevel_title_bar_changed(toplevel);
     cwl_toplevel_update_shadow(toplevel);
+    cwl_fade_in(server, toplevel->scene_tree);
 }
 
 static void toplevel_unmap(struct wl_listener *listener, void *data) {
@@ -242,6 +243,8 @@ void cwl_toplevel_did_unmap(CWLToplevel *toplevel) {
     }
     cwl_toplevel_finish_animation(toplevel);
     cwl_toplevel_drop_preview(toplevel, true);
+    cwl_toplevel_fade_out(toplevel);
+    cwl_fade_finish(server, toplevel->scene_tree);
     handle_destroy(toplevel);
     cwl_toplevel_update_shadow(toplevel);
     if (server->callbacks.toplevel_unmapped) {
@@ -285,6 +288,7 @@ void cwl_toplevel_did_commit(CWLToplevel *toplevel) {
     }
     // Its size, or its maximized and fullscreen states, may have changed.
     cwl_toplevel_update_shadow(toplevel);
+    cwl_fade_committed(toplevel->server, toplevel->scene_tree);
     cwl_toplevel_animation_committed(toplevel);
     cwl_toplevel_preview_committed(toplevel);
 }
@@ -397,6 +401,7 @@ void cwl_toplevel_will_destroy(CWLToplevel *toplevel) {
     }
     cwl_toplevel_cancel_animation(toplevel);
     cwl_toplevel_drop_preview(toplevel, false);
+    cwl_toplevel_drop_title_bar_buffer(toplevel);
     handle_destroy(toplevel);
     if (server->callbacks.toplevel_destroyed) {
         server->callbacks.toplevel_destroyed(server->callbacks.context, toplevel);
