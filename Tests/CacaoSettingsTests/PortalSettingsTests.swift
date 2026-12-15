@@ -163,6 +163,21 @@ struct PortalSettingsTests {
         }
     }
 
+    @Test func pointingDevices() async throws {
+        try await withService { client, store in
+            let touchpad = PointerSettings.touchpadNamespace
+            let speed = try await read(client, touchpad, "speed")
+            #expect(speed == .double(0))
+            try await set(client, touchpad, "speed", .double(0.5))
+            try await set(client, touchpad, "click-method", .string("areas"))
+            try await set(client, touchpad, "send-events", .string("sometimes"))
+            let pointers = await store.settings.pointers
+            #expect(pointers == PointerSettings(touchpadSpeed: 0.5, clickMethod: .areas))
+            let saved = try JSONDecoder().decode(AppearanceSettings.self, from: Data(contentsOf: store.fileURL))
+            #expect(saved.pointers == pointers)
+        }
+    }
+
     @Test func setSavesAndSignalsTheChange() async throws {
         try await withService { client, store in
             let changes = try await client.signals(
