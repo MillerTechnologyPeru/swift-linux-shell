@@ -61,6 +61,9 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
     /// The session's keyboard shortcuts.
     public var shortcuts: KeyboardShortcuts
 
+    /// Everything else, each with a name, a type and a default.
+    public var options: DesktopOptions
+
     /// Seconds without a key pressed or the pointer moved until the
     /// session is idle; 0 for never.
     public var idleDelay: UInt32
@@ -97,6 +100,7 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         keyRepeatInterval: UInt32 = 40,
         pointers: PointerSettings = PointerSettings(),
         shortcuts: KeyboardShortcuts = KeyboardShortcuts(),
+        options: DesktopOptions = DesktopOptions(),
         idleDelay: UInt32 = 300,
         locksWhenIdle: Bool = true
     ) {
@@ -119,6 +123,7 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         self.keyRepeatInterval = keyRepeatInterval
         self.pointers = pointers
         self.shortcuts = shortcuts
+        self.options = options
         self.idleDelay = idleDelay
         self.locksWhenIdle = locksWhenIdle
     }
@@ -147,6 +152,7 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         keyRepeatInterval = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatInterval) ?? defaults.keyRepeatInterval
         pointers = try container.decodeIfPresent(PointerSettings.self, forKey: .pointers) ?? defaults.pointers
         shortcuts = try container.decodeIfPresent(KeyboardShortcuts.self, forKey: .shortcuts) ?? defaults.shortcuts
+        options = try container.decodeIfPresent(DesktopOptions.self, forKey: .options) ?? defaults.options
         idleDelay = try container.decodeIfPresent(UInt32.self, forKey: .idleDelay) ?? defaults.idleDelay
         locksWhenIdle = try container.decodeIfPresent(Bool.self, forKey: .locksWhenIdle) ?? defaults.locksWhenIdle
     }
@@ -239,7 +245,9 @@ public extension AppearanceSettings {
             ],
             KeyboardShortcuts.namespace: shortcuts.portalValues,
         ]
-        return values.merging(pointers.portalValues) { value, _ in value }
+        return values
+            .merging(pointers.portalValues) { value, _ in value }
+            .merging(options.portalValues) { $0.merging($1) { value, _ in value } }
     }
 
     /// GNOME's own name for the color scheme.
