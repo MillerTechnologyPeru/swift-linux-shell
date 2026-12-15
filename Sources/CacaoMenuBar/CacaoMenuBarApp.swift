@@ -349,6 +349,7 @@ struct StatusArea: View {
             NetworkStatus()
             VolumeStatus()
             BatteryStatus()
+            NotificationStatus()
             Clock()
         }
     }
