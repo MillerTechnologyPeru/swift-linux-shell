@@ -549,6 +549,13 @@ static void popup_commit(struct wl_listener *listener, void *data) {
     }
 }
 
+/// One that changes size or moves is kept on its output as it was when it
+/// opened.
+static void popup_reposition(struct wl_listener *listener, void *data) {
+    struct cwl_popup *popup = wl_container_of(listener, popup, reposition);
+    popup_unconstrain(popup);
+}
+
 static void popup_destroy(struct wl_listener *listener, void *data) {
     struct cwl_popup *popup = wl_container_of(listener, popup, destroy);
     // A menu of a layer surface that took the keyboard when clicked, such
@@ -558,6 +565,7 @@ static void popup_destroy(struct wl_listener *listener, void *data) {
         cwl_server_return_keyboard_later(popup->server);
     }
     wl_list_remove(&popup->commit.link);
+    wl_list_remove(&popup->reposition.link);
     wl_list_remove(&popup->destroy.link);
     free(popup);
 }
@@ -586,6 +594,8 @@ void cwl_popup_create(CWLServer *server, struct wlr_xdg_popup *xdg_popup, struct
     popup->server = server;
     popup->xdg_popup = xdg_popup;
     xdg_popup->base->data = wlr_scene_xdg_surface_create(parent_tree, xdg_popup->base);
+    popup->reposition.notify = popup_reposition;
+    wl_signal_add(&xdg_popup->events.reposition, &popup->reposition);
     popup->commit.notify = popup_commit;
     wl_signal_add(&xdg_popup->base->surface->events.commit, &popup->commit);
     popup->destroy.notify = popup_destroy;
