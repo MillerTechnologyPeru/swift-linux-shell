@@ -9,14 +9,22 @@ public struct VolumeState: Equatable, Hashable, Sendable {
     /// Whether there's a sound server with an output to play from.
     public var isAvailable: Bool
 
-    /// From 0 to 1. An output turned up past full elsewhere reads as full.
+    /// From 0 to `limit`. An output turned up past that elsewhere reads as
+    /// it.
     public var volume: Double
+
+    /// How far the volume goes: 1 is full.
+    public var limit: Double
+
+    /// The limit where the settings let sound go past full.
+    public static let louderLimit = 1.5
 
     public var isMuted: Bool
 
-    public init(isAvailable: Bool = false, volume: Double = 0, isMuted: Bool = false) {
+    public init(isAvailable: Bool = false, volume: Double = 0, isMuted: Bool = false, limit: Double = 1) {
         self.isAvailable = isAvailable
-        self.volume = min(max(volume, 0), 1)
+        self.limit = limit
+        self.volume = min(max(volume, 0), limit)
         self.isMuted = isMuted
     }
 
@@ -30,7 +38,7 @@ public struct VolumeState: Equatable, Hashable, Sendable {
         let steps = volume / Self.step
         // Within a hair of a step counts as on it.
         let next = up ? (steps + 0.01).rounded(.down) + 1 : (steps - 0.01).rounded(.up) - 1
-        return min(max(next * Self.step, 0), 1)
+        return min(max(next * Self.step, 0), limit)
     }
 
     /// The symbol in the menu bar: a speaker with more waves the louder it
