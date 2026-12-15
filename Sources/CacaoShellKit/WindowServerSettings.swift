@@ -6,8 +6,9 @@
 /// The settings the window server acts on itself, as it has read them from
 /// the settings portal: the desktop's effects, the cursor theme, the
 /// keyboard's layouts and key repeat, how pointing devices work, the
-/// shortcuts, and when the screen locks. A value it hasn't read is `nil`,
-/// or for pointing devices and shortcuts the settings' default.
+/// shortcuts, when the screen locks, and Night Light. A value it hasn't
+/// read is `nil`, or for pointing devices, shortcuts and the options the
+/// settings' default.
 public struct WindowServerSettings: Equatable, Sendable {
 
     public var effects: Bool?
@@ -36,6 +37,9 @@ public struct WindowServerSettings: Equatable, Sendable {
 
     public var locksWhenIdle: Bool?
 
+    /// The options it reads: see `optionNamespaces`.
+    public var options = DesktopOptions()
+
     public init() { }
 
     /// What a setting changes in the window server.
@@ -48,7 +52,11 @@ public struct WindowServerSettings: Equatable, Sendable {
         case pointers
         case shortcuts
         case idle
+        case options
     }
+
+    /// The namespaces of the options the window server acts on.
+    private static let optionNamespaces: Set = [NightLight.namespace]
 
     private static let interface = "org.gnome.desktop.interface"
     private static let inputSources = "org.gnome.desktop.input-sources"
@@ -70,6 +78,11 @@ public struct WindowServerSettings: Equatable, Sendable {
         (session, "idle-delay"),
         (screensaver, "lock-enabled"),
     ] + pointerKeys + KeyboardShortcuts().portalValues.keys.sorted().map { (KeyboardShortcuts.namespace, $0) }
+        + optionKeys
+
+    private static let optionKeys = DesktopOptions.all
+        .filter { optionNamespaces.contains($0.namespace) }
+        .map { (namespace: $0.namespace, key: $0.key) }
 
     private static let pointerKeys = PointerSettings().portalValues
         .sorted { $0.key < $1.key }
@@ -115,6 +128,9 @@ public struct WindowServerSettings: Equatable, Sendable {
         default:
             if pointers.take(value, namespace: namespace, key: key) {
                 return .pointers
+            }
+            if Self.optionNamespaces.contains(namespace) {
+                return options.take(value, namespace: namespace, key: key) ? .options : nil
             }
             return shortcuts.take(value, namespace: namespace, key: key) ? .shortcuts : nil
         }
