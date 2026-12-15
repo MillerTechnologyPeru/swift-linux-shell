@@ -231,8 +231,9 @@ static bool handle_key(CWLServer *server, struct wlr_keyboard *wlr_keyboard, uin
             }
             return true;
         }
-        // Locked, the shortcuts are off.
-        if (server->locked) {
+        // Locked, the shortcuts are off, but for the computer's own keys,
+        // which the policy sorts out.
+        if (server->locked && !(sym >= 0x1008ff00 && sym <= 0x1008ffff)) {
             continue;
         }
         uint32_t held = modifiers & (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_LOGO);
@@ -470,13 +471,46 @@ void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t 
 
 // MARK: Interactive move and resize
 
-void cwl_server_end_grab(CWLServer *server) {
+void cwl_server_show_drop_area(CWLServer *server, CWLBox box, double red, double green, double blue, double alpha) {
+    if (server->drop_area) {
+        wlr_scene_node_destroy(&server->drop_area->node);
+        server->drop_area = NULL;
+    }
+    CWLToplevel *toplevel = server->grabbed;
+    if (!toplevel || box.width <= 0 || box.height <= 0) {
+        return;
+    }
+    // The scene's colors have their alpha in them already.
+    float color[4] = {(float)(red * alpha), (float)(green * alpha), (float)(blue * alpha), (float)alpha};
+    server->drop_area = wlr_scene_rect_create(cwl_toplevel_parent_tree(toplevel), box.width, box.height, color);
+    if (server->drop_area) {
+        wlr_scene_node_set_position(&server->drop_area->node, box.x, box.y);
+        wlr_scene_node_place_below(&server->drop_area->node, &toplevel->scene_tree->node);
+    }
+}
+
+static void notify_dragged(CWLServer *server, CWLToplevel *toplevel, CWLDragPhase phase) {
+    if (server->callbacks.toplevel_dragged) {
+        server->callbacks.toplevel_dragged(server->callbacks.context, toplevel, server->cursor->x, server->cursor->y, phase);
+    }
+}
+
+static void end_grab(CWLServer *server, bool dropped) {
     // A window being resized is told when it ends, unless it's going.
     if (server->cursor_mode == CWL_CURSOR_RESIZE && server->grabbed && server->grabbed->mapped) {
         cwl_toplevel_set_resizing(server->grabbed, false);
     }
+    CWLToplevel *moved = server->cursor_mode == CWL_CURSOR_MOVE ? server->grabbed : NULL;
     server->cursor_mode = CWL_CURSOR_PASSTHROUGH;
     server->grabbed = NULL;
+    cwl_server_show_drop_area(server, (CWLBox){0}, 0, 0, 0, 0);
+    if (moved) {
+        notify_dragged(server, moved, dropped ? CWLDragPhaseDropped : CWLDragPhaseCancelled);
+    }
+}
+
+void cwl_server_end_grab(CWLServer *server) {
+    end_grab(server, false);
 }
 
 static void process_cursor_move(CWLServer *server) {
@@ -485,6 +519,7 @@ static void process_cursor_move(CWLServer *server) {
                                 server->cursor->x - server->grab_x,
                                 server->cursor->y - server->grab_y);
     cwl_toplevel_moved(toplevel);
+    notify_dragged(server, toplevel, CWLDragPhaseMoved);
 }
 
 static void process_cursor_resize(CWLServer *server) {
@@ -553,7 +588,23 @@ void cwl_toplevel_begin_resize(CWLToplevel *toplevel, CWLEdges edges) {
     begin_grab(toplevel, CWL_CURSOR_RESIZE, (uint32_t)edges);
 }
 
+/// Tells Swift when the pointer comes into the top left corner of the first
+/// screen. It's told once, until the pointer has left.
+static void watch_hot_corner(CWLServer *server) {
+    CWLBox box = cwl_server_output_box(server);
+    bool inside = box.width > 0 && server->cursor->x >= box.x && server->cursor->x < box.x + 1 &&
+        server->cursor->y >= box.y && server->cursor->y < box.y + 1;
+    bool came = inside && !server->in_hot_corner;
+    server->in_hot_corner = inside;
+    // With a button down something is being dragged there.
+    if (came && !server->locked && server->cursor_mode == CWL_CURSOR_PASSTHROUGH &&
+        server->seat->pointer_state.button_count == 0 && server->callbacks.hot_corner) {
+        server->callbacks.hot_corner(server->callbacks.context);
+    }
+}
+
 static void process_cursor_motion(CWLServer *server, uint32_t time) {
+    watch_hot_corner(server);
     if (server->cursor_mode == CWL_CURSOR_MOVE) {
         process_cursor_move(server);
         return;
@@ -612,7 +663,7 @@ static void handle_button(CWLServer *server, uint32_t time_msec, uint32_t button
     if (button_state != WL_POINTER_BUTTON_STATE_PRESSED) {
         if (server->cursor_mode != CWL_CURSOR_PASSTHROUGH) {
             // The end of a move or resize.
-            cwl_server_end_grab(server);
+            end_grab(server, true);
         }
         if (server->title_bar_pressed && button == BTN_LEFT) {
             CWLToplevel *pressed = server->title_bar_pressed;
@@ -1285,6 +1336,7 @@ void cwl_server_set_offers_every_key(CWLServer *server, bool offers) {}
 uint32_t cwl_keysym_from_name(const char *name) { return 0; }
 void cwl_keysym_name(uint32_t keysym, char *name, uint32_t size) {}
 void cwl_toplevel_begin_move(CWLToplevel *toplevel) {}
+void cwl_server_show_drop_area(CWLServer *server, CWLBox box, double red, double green, double blue, double alpha) {}
 void cwl_toplevel_begin_resize(CWLToplevel *toplevel, CWLEdges edges) {}
 
 #endif
