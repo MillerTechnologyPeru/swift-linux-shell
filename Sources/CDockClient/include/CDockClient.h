@@ -78,6 +78,13 @@ void cdc_client_set_app_callback(CDCClient *client, CDCAppCallback callback, voi
 /// or went, without reading from the connection: its owner does that.
 void cdc_client_dispatch(CDCClient *client);
 
+/// Has a surface take the pointer inside a rectangle only, so elsewhere it
+/// goes to what's behind. The display and the surface are the caller's, of
+/// the same connection, and no dock manager is needed: every compositor
+/// does this. It holds from the surface's next frame.
+void cdc_surface_set_input_rect(void *display, void *surface,
+                                int32_t x, int32_t y, int32_t width, int32_t height);
+
 /// Unbinds the manager, which removes the minimize targets set through it.
 /// Call it before the connection closes.
 void cdc_client_destroy(CDCClient *client);
