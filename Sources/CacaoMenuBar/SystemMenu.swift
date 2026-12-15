@@ -74,6 +74,7 @@ struct SystemMenu: View {
         .onAppear {
             // For the window server's requests, which come with no view.
             SystemActions.shared.openWindow = openWindow
+            PowerKeeper.shared.start()
         }
     }
 }
@@ -340,8 +341,10 @@ final class SystemActions {
 
     /// Starts the lock screen, which locks the session and exits once
     /// it's unlocked. The one beside this program, else the one on the
-    /// path.
-    func lockScreen() {
+    /// path. Returns false when it's there already, or can't be started.
+    @discardableResult
+    func lockScreen() -> Bool {
+        guard !isLocked else { return false }
         let name = "CacaoLockScreen"
         let process = Process()
         let beside = Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent(name)
@@ -353,9 +356,19 @@ final class SystemActions {
         }
         do {
             try process.run()
+            lockScreenProcess = process
+            return true
         } catch {
             print("[CacaoMenuBar] Could not start the lock screen: \(error)")
+            return false
         }
+    }
+
+    private var lockScreenProcess: Process?
+
+    /// Whether the lock screen started last is still there.
+    var isLocked: Bool {
+        lockScreenProcess?.isRunning ?? false
     }
 
     // MARK: Requests from the window server
@@ -375,6 +388,20 @@ final class SystemActions {
             Volume.shared.step(up: false)
         case .volumeMute:
             Volume.shared.toggleMute()
+        case .brightnessUp:
+            PowerKeeper.shared.step(.screen(), up: true)
+        case .brightnessDown:
+            PowerKeeper.shared.step(.screen(), up: false)
+        case .keyboardBrightnessUp:
+            PowerKeeper.shared.step(.keyboard(), up: true)
+        case .keyboardBrightnessDown:
+            PowerKeeper.shared.step(.keyboard(), up: false)
+        case .keyboardLight:
+            PowerKeeper.shared.toggleKeyboardLight()
+        case .powerButton:
+            PowerKeeper.shared.pressPowerButton()
+        case .sleep:
+            PowerKeeper.shared.sleep()
         case .showApps:
             // The dock's.
             break
