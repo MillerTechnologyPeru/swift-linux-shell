@@ -143,13 +143,42 @@ final class WindowServer {
                 Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue().idle()
             }
         }
+        callbacks.idle_ended = { context in
+            guard let context else { return }
+            nonisolated(unsafe) let unsafeContext = context
+            MainActor.assumeIsolated {
+                Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue().idleEnded()
+            }
+        }
+        callbacks.hot_corner = { context in
+            guard let context else { return }
+            nonisolated(unsafe) let unsafeContext = context
+            MainActor.assumeIsolated {
+                let server = Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue()
+                if server.options[.hasHotCorner] {
+                    server.policy.hotCorner(server: server)
+                }
+            }
+        }
+        callbacks.toplevel_dragged = { context, toplevel, x, y, phase in
+            WindowServer.dispatch(context, toplevel) { server, toplevel in
+                guard let window = server.windows[toplevel] else { return }
+                server.policy.windowDragged(window, to: CGPoint(x: x, y: y), phase: phase, server: server)
+            }
+        }
         callbacks.key_shortcut = { context, modifiers, keysym in
             guard let context else { return false }
             nonisolated(unsafe) let unsafeContext = context
             return MainActor.assumeIsolated {
                 let server = Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue()
                 let shortcut = Shortcut(keysym: keysym, modifiers: modifiers)
-                return server.recorded(shortcut) || server.policy.shortcut(shortcut, server: server)
+                // Locked, only the computer's own keys work, such as those
+                // for the volume.
+                if server.isLocked {
+                    return server.policy.hardwareKey(shortcut, server: server)
+                }
+                return server.recorded(shortcut) || server.policy.hardwareKey(shortcut, server: server)
+                    || server.policy.shortcut(shortcut, server: server)
             }
         }
         callbacks.expose_requested = { context, mode, appID in
@@ -389,10 +418,26 @@ final class WindowServer {
         case .shortcuts:
             shortcuts = ShortcutTable(settings.shortcuts)
         case .idle:
-            setIdle(delay: settings.screenOffDelay, locks: settings.locksWithScreenOff)
+            screenOffDelay = settings.screenOffDelay
+            locksWhenIdle = settings.locksWithScreenOff
+            updateIdleSchedule()
         case .options:
-            nightLight.follow(NightLight(settings.options))
+            let old = options
+            options = settings.options
+            nightLight.follow(NightLight(options))
+            updateIdleSchedule()
+            if SpaceRules(old) != SpaceRules(options) {
+                policy.spacesChanged(server: self)
+            }
         }
+    }
+
+    /// The options it acts on, such as how windows tile and spaces come.
+    private(set) var options = DesktopOptions()
+
+    /// Whether the session is locked.
+    var isLocked: Bool {
+        server.map(cwl_server_is_locked) ?? false
     }
 
     // MARK: Shortcuts
@@ -553,36 +598,114 @@ final class WindowServer {
         log("Keyboard layout \(description)")
     }
 
-    /// Seconds without input until the screens turn off, as last given to
-    /// the server: never, until the settings are read.
-    private var idleDelay: UInt32 = 0
+    /// Seconds without input until the screens turn off: never, until the
+    /// settings are read.
+    private var screenOffDelay: UInt32 = 0
 
     /// Whether the screen locks then.
     private var locksWhenIdle = false
 
-    private func setIdle(delay seconds: UInt32, locks: Bool) {
-        guard let server, seconds != idleDelay || locks != locksWhenIdle else { return }
-        idleDelay = seconds
-        locksWhenIdle = locks
-        if seconds == 0 {
-            log("The screens stay on when idle")
-        } else {
-            log("The screens turn off\(locks ? " and lock" : "") after \(seconds) seconds idle")
-        }
-        cwl_server_set_idle_timeout(server, seconds)
+    /// Whether the computer runs from its battery.
+    private var isOnBattery = false
+
+    /// What's done as no one is there, and how much of it was.
+    private var idleSchedule = IdleSchedule()
+
+    private var idleStepsDone = 0
+
+    /// How dark the screens are for a while before they turn off.
+    private static let dimming = 0.6
+
+    private func updateIdleSchedule() {
+        let schedule = IdleSchedule(options: options, screenOffDelay: screenOffDelay, isOnBattery: isOnBattery)
+        guard let server, schedule != idleSchedule else { return }
+        idleSchedule = schedule
+        idleStepsDone = 0
+        let steps = schedule.steps.map { "\($0.step) after \($0.after) s" }.joined(separator: ", ")
+        log("Idle\(isOnBattery ? " on the battery" : ""): \(steps.isEmpty ? "nothing" : steps)")
+        cwl_server_set_dimming(server, 0)
+        cwl_server_set_idle_timeout(server, schedule.steps.first?.after ?? 0)
     }
 
-    /// No one has been at the keyboard or the pointer for a while: the
-    /// screens turn off, and the shell starts the lock screen if the
-    /// settings say to and the session isn't locked already. The lock
-    /// screen is there when the screens come back on.
+    /// No one has been at the keyboard or the pointer for a while: the next
+    /// step is taken, and the one after it waited for. When the screens turn
+    /// off, the shell starts the lock screen if the settings say to and the
+    /// session isn't locked already; it's there when they come back on.
     private func idle() {
-        guard let server else { return }
-        if locksWhenIdle, !cwl_server_is_locked(server) {
-            log("Idle; locking the screen")
-            requestShellAction(.lockScreen)
+        guard let server, idleSchedule.steps.indices.contains(idleStepsDone) else { return }
+        let (after, step) = idleSchedule.steps[idleStepsDone]
+        idleStepsDone += 1
+        if idleSchedule.steps.indices.contains(idleStepsDone) {
+            cwl_server_wait_idle(server, idleSchedule.steps[idleStepsDone].after - after)
         }
-        cwl_server_set_screens_on(server, false)
+        switch step {
+        case .dim:
+            cwl_server_set_dimming(server, Self.dimming)
+        case .screensOff:
+            if locksWhenIdle, !isLocked {
+                log("Idle; locking the screen")
+                requestShellAction(.lockScreen)
+            }
+            cwl_server_set_screens_on(server, false)
+        case .sleep:
+            log("Idle; going to sleep")
+            requestShellAction(.sleep)
+        }
+    }
+
+    private func idleEnded() {
+        idleStepsDone = 0
+        if let server {
+            cwl_server_set_dimming(server, 0)
+        }
+    }
+
+    /// Follows what the system says of the computer's power: whether it
+    /// runs from its battery, and when it wakes, which turns the screens on
+    /// as a key would.
+    func followPower() {
+        let queue = mainQueue
+        Task.detached {
+            guard let system = try? await DBusConnection.connect(to: .system) else { return }
+            if let wakes = try? await system.signals(
+                interface: ShellDBus.loginManagerInterface,
+                member: DBusMember(rawValue: "PrepareForSleep")!,
+                path: ShellDBus.loginManagerPath
+            ) {
+                Task.detached {
+                    for await message in wakes where message.arguments.first == .boolean(false) {
+                        queue.async {
+                            guard let server = WindowServer.current?.server else { return }
+                            cwl_server_note_activity(server)
+                        }
+                    }
+                }
+            }
+            let power = ObjectProperties(
+                connection: system,
+                service: ShellDBus.upowerName,
+                path: ShellDBus.upowerPath,
+                interface: ShellDBus.upowerInterface
+            )
+            guard let updates = try? await power.start() else { return }
+            for await properties in updates {
+                let isOnBattery = properties?["OnBattery"] == .boolean(true)
+                queue.async {
+                    guard let server = WindowServer.current, server.isOnBattery != isOnBattery else { return }
+                    server.isOnBattery = isOnBattery
+                    server.updateIdleSchedule()
+                }
+            }
+        }
+    }
+
+    // MARK: Dragging
+
+    /// Shows where the window being dragged would go, or nothing.
+    func showDropArea(_ area: CWLBox?) {
+        guard let server else { return }
+        let accent = TitleBar.tokens.selection.background
+        cwl_server_show_drop_area(server, area ?? CWLBox(), Double(accent.red), Double(accent.green), Double(accent.blue), 0.3)
     }
 
     /// How keys repeat, as last given to the server: its own default at
@@ -696,8 +819,8 @@ final class WindowServer {
     // MARK: Spaces
 
     /// How many spaces there are.
-    static var spaceCount: Int {
-        Int(cwl_server_space_count())
+    var spaceCount: Int {
+        SpaceRules(options).count(used: mappedWindows.map(\.space), current: currentSpace)
     }
 
     /// The space shown.
@@ -722,6 +845,13 @@ final class WindowServer {
     func outputBox(of window: Window) -> CWLBox {
         let middle = Self.middle(of: window.geometry)
         return server.map { cwl_server_output_box_at($0, middle.x, middle.y) } ?? CWLBox()
+    }
+
+    /// The whole of the screen a point is on, and what of it windows have.
+    func areas(at point: CGPoint) -> (screen: CWLBox, usable: CWLBox) {
+        guard let server else { return (CWLBox(), CWLBox()) }
+        let x = Int32(point.x.rounded(.down)), y = Int32(point.y.rounded(.down))
+        return (cwl_server_output_box_at(server, x, y), cwl_server_usable_area_at(server, x, y))
     }
 
     /// The area left for windows on the screen a window is on.
