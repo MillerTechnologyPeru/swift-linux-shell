@@ -18,6 +18,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wlr/backend/drm.h>
 #include <wlr/types/wlr_output_management_v1.h>
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include <wlr/util/box.h>
@@ -186,6 +187,13 @@ static void configuration_test(struct wl_listener *listener, void *data) {
 
 // MARK: For Swift
 
+enum wl_output_transform cwl_panel_transform(struct wlr_output *output) {
+    // The kernel knows which panels are mounted sideways or upside down,
+    // from its quirk table or the firmware, and says so in the connector's
+    // "panel orientation" property.
+    return wlr_output_is_drm(output) ? wlr_drm_connector_get_panel_orientation(output) : WL_OUTPUT_TRANSFORM_NORMAL;
+}
+
 static struct cwl_output *screen_at(CWLServer *server, int32_t index) {
     struct cwl_output *output;
     wl_list_for_each(output, &server->outputs, link) {
@@ -214,6 +222,7 @@ CWLScreen cwl_server_screen_at(CWLServer *server, int32_t index) {
         .box = { box.x, box.y, box.width, box.height },
         .scale = output->wlr_output->scale,
         .transform = output->wlr_output->transform,
+        .panel_transform = cwl_panel_transform(output->wlr_output),
         .pixel_width = output->wlr_output->width,
         .pixel_height = output->wlr_output->height,
         .physical_width = output->wlr_output->phys_width,
