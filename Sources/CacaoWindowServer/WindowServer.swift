@@ -359,6 +359,7 @@ final class WindowServer {
     func followSettings() {
         if let server {
             cwl_server_set_effects(server, AppearanceSettings.defaultEffects)
+            cwl_server_set_blurs(server, options[.blursBackground])
         }
         let queue = mainQueue
         Task.detached {
@@ -428,6 +429,7 @@ final class WindowServer {
             updateIdleSchedule()
             if let server {
                 cwl_server_set_dock_hides(server, options[.hidesDock])
+                cwl_server_set_blurs(server, options[.blursBackground])
             }
             if SpaceRules(old) != SpaceRules(options) {
                 policy.spacesChanged(server: self)
