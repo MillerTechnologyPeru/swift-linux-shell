@@ -225,6 +225,9 @@ struct CWLServer {
     /// The window whose title bar the left button went down on, until it
     /// comes up.
     CWLToplevel *title_bar_pressed;
+    // A finger on a touchscreen, working as the left button.
+    bool touch_pressed;
+    int32_t touch_id;
     /// Whether windows have shadows: the desktop's effects setting.
     bool effects;
     /// The one shadow image every window's shadow is cut from.
@@ -251,6 +254,10 @@ struct CWLServer {
     struct wl_listener cursor_button;
     struct wl_listener cursor_axis;
     struct wl_listener cursor_frame;
+    struct wl_listener touch_down;
+    struct wl_listener touch_motion;
+    struct wl_listener touch_up;
+    struct wl_listener touch_cancel;
     struct wl_listener request_cursor;
     struct wl_listener request_set_selection;
     struct wl_listener request_set_primary_selection;
