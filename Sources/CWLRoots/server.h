@@ -267,6 +267,8 @@ struct CWLServer {
 
     /// Whether the dock hides itself, and so keeps no room.
     bool dock_hides;
+    /// What's fading in and out (fade.c).
+    struct wl_list fades;
     /// The images windows' shadows and lines are cut from, by what they
     /// show (shadow.c), and the pixels they have to a point.
     struct wlr_buffer *frame_images[32];
@@ -391,6 +393,9 @@ struct CWLToplevel {
     bool fullscreen;
     /// The title bar the compositor draws, or NULL.
     struct wlr_scene_buffer *title_bar;
+    /// What it shows, held: the scene lets go of it once it has drawn it,
+    /// and pictures of the window and its fading away have it too.
+    struct wlr_buffer *title_bar_buffer;
     int title_bar_height;
     /// The content's size at the last commit, to tell when it changes.
     int content_width, content_height;
@@ -502,6 +507,29 @@ struct wlr_buffer *cwl_pixel_buffer_create(const void *pixels, int32_t width, in
 /// bar, if it has one.
 void cwl_toplevel_content_offset(CWLToplevel *toplevel, int *x, int *y);
 
+/// Lets go of the title bar's picture.
+void cwl_toplevel_drop_title_bar_buffer(CWLToplevel *toplevel);
+
+// MARK: fade.c
+
+/// Has what a tree shows fade in, with effects on.
+void cwl_fade_in(CWLServer *server, struct wlr_scene_tree *tree);
+
+/// A surface of the tree drew, which put back how opaque it is.
+void cwl_fade_committed(CWLServer *server, struct wlr_scene_tree *tree);
+
+/// Ends a tree's fade at once, with all of it shown.
+void cwl_fade_finish(CWLServer *server, struct wlr_scene_tree *tree);
+
+/// Leaves a copy of a window that's just been unmapped, which fades away.
+void cwl_toplevel_fade_out(CWLToplevel *toplevel);
+
+/// The same for one of the shell's surfaces.
+void cwl_layer_surface_fade_out(struct cwl_layer_surface *surface);
+
+/// Whether a surface of the shell's comes and goes with a fade.
+bool cwl_layer_surface_fades(struct cwl_layer_surface *surface);
+
 // MARK: snapshot.c
 
 /// What a node had before a window was drawn smaller or fainter.
@@ -527,6 +555,9 @@ struct cwl_snapshot {
 /// Keeps what every node of the window's tree has. False for a window with
 /// no frame yet.
 bool cwl_snapshot_take(struct cwl_snapshot *snapshot, CWLToplevel *toplevel);
+
+/// The same for any tree, with its frame in the tree's coordinates.
+bool cwl_snapshot_take_tree(struct cwl_snapshot *snapshot, struct wlr_scene_tree *tree, const struct wlr_box *frame);
 
 /// The frame where it was, in the layout's coordinates.
 struct wlr_box cwl_snapshot_frame_box(struct cwl_snapshot *snapshot);
