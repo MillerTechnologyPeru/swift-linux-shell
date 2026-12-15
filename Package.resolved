@@ -1,5 +1,5 @@
 {
-  "originHash" : "380354901c034a7f946bed3ac765a629118f98e4ac94da8f55b4ee6290b16925",
+  "originHash" : "3023c3ab485a79f173f4c78dfc943384396d7f05dd2b15b5cb6d13f72534ba3e",
   "pins" : [
     {
       "identity" : "cacao",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/PureSwift/Cacao.git",
       "state" : {
         "branch" : "develop",
-        "revision" : "106550105c49bb566f0269723dc22f56f6ade5c0"
+        "revision" : "88aaaa433d8faa75dab068ddd2a1a6fc6982cbc3"
       }
     },
     {
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PureSwift/Silica.git",
       "state" : {
-        "revision" : "b4d06c44327fd4672d68f17705ee53db3157389f",
-        "version" : "3.1.0"
+        "revision" : "eeca18404b86151252bbb0cfa390831e3d60510e",
+        "version" : "3.1.1"
       }
     },
     {
