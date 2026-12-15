@@ -32,11 +32,21 @@ public extension PortalValue {
                 DBusMessageArgument.struct(DBusMessageArgument.Structure([.string(pair.first), .string(pair.second)])!)
             }
             return .array(DBusMessageArgument.Array(type: Self.pairType, elements)!)
+        case let .stringTriples(triples):
+            let elements = triples.map { triple in
+                DBusMessageArgument.struct(DBusMessageArgument.Structure([
+                    .string(triple.first), .string(triple.second), .string(triple.third),
+                ])!)
+            }
+            return .array(DBusMessageArgument.Array(type: Self.tripleType, elements)!)
         }
     }
 
     /// A pair of strings: `(ss)`.
     private static let pairType = DBusSignature.ValueType.struct(DBusSignature.StructureType([.string, .string])!)
+
+    /// Three strings: `(sss)`.
+    private static let tripleType = DBusSignature.ValueType.struct(DBusSignature.StructureType([.string, .string, .string])!)
 
     /// Reads a message argument of one of the types the portal's values
     /// have, out of any variants around it. A color is three doubles.
@@ -73,6 +83,17 @@ public extension PortalValue {
                 pairs.append(StringPair(first, second))
             }
             self = .stringPairs(pairs)
+        case let .array(array) where array.type == Self.tripleType:
+            var triples = [StringTriple]()
+            for element in array {
+                guard case let .struct(structure) = element, structure.count == 3,
+                      case let .string(first) = structure[0],
+                      case let .string(second) = structure[1],
+                      case let .string(third) = structure[2]
+                else { return nil }
+                triples.append(StringTriple(first, second, third))
+            }
+            self = .stringTriples(triples)
         default:
             return nil
         }
