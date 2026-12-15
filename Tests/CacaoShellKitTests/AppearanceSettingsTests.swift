@@ -19,12 +19,15 @@ import Testing
 
     @Test func readAllPatterns() {
         let settings = AppearanceSettings()
-        #expect(settings.portalValues(matching: []).count == 8)
+        #expect(settings.portalValues(matching: []).count == 11)
         #expect(Set(settings.portalValues(matching: ["org.gnome.*"]).keys) == [
             "org.gnome.desktop.interface",
             "org.gnome.desktop.wm.preferences",
             "org.gnome.desktop.input-sources",
             "org.gnome.desktop.peripherals.keyboard",
+            "org.gnome.desktop.peripherals.mouse",
+            "org.gnome.desktop.peripherals.pointingstick",
+            "org.gnome.desktop.peripherals.touchpad",
             "org.gnome.desktop.session",
             "org.gnome.desktop.screensaver",
         ])
