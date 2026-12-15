@@ -59,7 +59,7 @@ public struct WindowServerSettings: Equatable, Sendable {
     /// The namespaces of the options the window server acts on.
     private static let optionNamespaces: Set = [
         NightLight.namespace, PowerOptions.namespace, "org.gnome.mutter", "org.gnome.desktop.wm.preferences",
-        "org.gnome.shell.app-switcher",
+        "org.gnome.shell.app-switcher", DockLayout.namespace,
     ]
 
     /// One of the interface's, whose others are read for themselves.
