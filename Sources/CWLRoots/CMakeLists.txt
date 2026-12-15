@@ -17,6 +17,7 @@ set(sources
   corners.c
   dock.c
   expose.c
+  fade.c
   idle.c
   layer.c
   lock.c
