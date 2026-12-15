@@ -32,13 +32,14 @@ if [ -z "$XCURSOR_THEME" ]; then
     done
 fi
 
-# The user's language and formats, where they've chosen any in Settings.
-# These are the C library's locales' names, so there's nothing to quote. The
-# shell is started with them already.
+# The user's language, formats and proxy, where they've chosen any in
+# Settings, one to a line. The shell is started with them already.
 if [ "$1" != --start-shell ]; then
-    for variable in $(CacaoSettings --environment 2>/dev/null); do
-        export "$variable"
-    done
+    while read -r variable; do
+        [ -n "$variable" ] && export "$variable"
+    done <<VARIABLES
+$(CacaoSettings --environment 2>/dev/null)
+VARIABLES
 fi
 
 case "$1" in
