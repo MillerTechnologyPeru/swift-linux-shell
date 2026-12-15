@@ -52,6 +52,20 @@ protocol WindowPolicy: AnyObject {
     /// the policy took it; otherwise it goes to the focused window.
     func shortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool
 
+    /// One of the computer's own keys was pressed, such as those for the
+    /// volume, which work while the session is locked too. Returns whether
+    /// it was one.
+    func hardwareKey(_ shortcut: Shortcut, server: WindowServer) -> Bool
+
+    /// The pointer moved a window, or let go of it at a point.
+    func windowDragged(_ window: Window, to point: CGPoint, phase: CWLDragPhase, server: WindowServer)
+
+    /// The pointer came into the screen's hot corner.
+    func hotCorner(server: WindowServer)
+
+    /// There are to be more spaces, or fewer.
+    func spacesChanged(server: WindowServer)
+
     /// The modifiers held changed, as when Super is let go.
     func modifiersChanged(_ modifiers: CWLModifiers, server: WindowServer)
 
@@ -102,10 +116,20 @@ struct Shortcut {
     static let left: UInt32 = 0xff51
     static let right: UInt32 = 0xff53
 
-    /// XKB's volume keys.
-    static let volumeDown: UInt32 = 0x1008ff11
-    static let volumeMute: UInt32 = 0x1008ff12
-    static let volumeUp: UInt32 = 0x1008ff13
+    /// XKB's names for the computer's own keys, and what each asks the
+    /// shell for.
+    static let hardwareKeys: [UInt32: WindowServerActions.Action] = [
+        0x1008ff11: .volumeDown,
+        0x1008ff12: .volumeMute,
+        0x1008ff13: .volumeUp,
+        0x1008ff02: .brightnessUp,
+        0x1008ff03: .brightnessDown,
+        0x1008ff04: .keyboardLight,
+        0x1008ff05: .keyboardBrightnessUp,
+        0x1008ff06: .keyboardBrightnessDown,
+        0x1008ff2a: .powerButton,
+        0x1008ff2f: .sleep,
+    ]
 }
 
 @MainActor
