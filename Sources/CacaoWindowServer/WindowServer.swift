@@ -755,7 +755,7 @@ final class WindowServer {
         var isPlaced = true
         for screen in placements {
             isPlaced = cwl_server_place_screen(
-                server, screen.name, Int32(screen.x), Int32(screen.y), Float(screen.scale), Int32(screen.transform)
+                server, screen.name, Int32(screen.x), Int32(screen.y), Float(screen.scale), Int32(screen.transform ?? 0)
             ) && isPlaced
         }
         return isPlaced
@@ -883,7 +883,8 @@ private extension ArrangedScreen {
             physicalWidth: Int(screen.physical_width),
             physicalHeight: Int(screen.physical_height),
             scale: Double(screen.scale),
-            transform: Int(screen.transform)
+            transform: Int(screen.transform),
+            panelTransform: Int(screen.panel_transform)
         )
     }
 }
