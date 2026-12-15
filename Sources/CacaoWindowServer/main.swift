@@ -62,6 +62,9 @@ if server.hasSeatSession {
     let update = Process()
     update.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     update.arguments = ["dbus-update-activation-environment", "--systemd", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"]
+        // Apps D-Bus starts are in the user's language too.
+        + ["LANG", "LC_TIME", "LC_NUMERIC", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER"]
+            .filter { ProcessInfo.processInfo.environment[$0] != nil }
         + (server.xDisplay == nil ? [] : ["DISPLAY"])
         + (ProcessInfo.processInfo.environment["SDL_VIDEO_DRIVER"] == nil ? [] : ["SDL_VIDEO_DRIVER"])
     do {
