@@ -43,6 +43,9 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
     /// XKB options, such as `compose:ralt`. With none, the session's.
     public var keyboardOptions: [String]
 
+    /// Whether each window has its own layout, or all have the same.
+    public var keyboardLayoutPerWindow: Bool
+
     /// Whether a held key repeats.
     public var keyRepeat: Bool
 
@@ -54,6 +57,9 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
 
     /// How mice, touchpads and pointing sticks work.
     public var pointers: PointerSettings
+
+    /// The session's keyboard shortcuts.
+    public var shortcuts: KeyboardShortcuts
 
     /// Seconds without a key pressed or the pointer moved until the
     /// session is idle; 0 for never.
@@ -85,10 +91,12 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         effects: Bool = AppearanceSettings.defaultEffects,
         keyboardLayouts: [KeyboardLayout] = [],
         keyboardOptions: [String] = [],
+        keyboardLayoutPerWindow: Bool = false,
         keyRepeat: Bool = true,
         keyRepeatDelay: UInt32 = 600,
         keyRepeatInterval: UInt32 = 40,
         pointers: PointerSettings = PointerSettings(),
+        shortcuts: KeyboardShortcuts = KeyboardShortcuts(),
         idleDelay: UInt32 = 300,
         locksWhenIdle: Bool = true
     ) {
@@ -105,10 +113,12 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         self.effects = effects
         self.keyboardLayouts = keyboardLayouts
         self.keyboardOptions = keyboardOptions
+        self.keyboardLayoutPerWindow = keyboardLayoutPerWindow
         self.keyRepeat = keyRepeat
         self.keyRepeatDelay = keyRepeatDelay
         self.keyRepeatInterval = keyRepeatInterval
         self.pointers = pointers
+        self.shortcuts = shortcuts
         self.idleDelay = idleDelay
         self.locksWhenIdle = locksWhenIdle
     }
@@ -131,10 +141,12 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         effects = try container.decodeIfPresent(Bool.self, forKey: .effects) ?? defaults.effects
         keyboardLayouts = try container.decodeIfPresent([KeyboardLayout].self, forKey: .keyboardLayouts) ?? defaults.keyboardLayouts
         keyboardOptions = try container.decodeIfPresent([String].self, forKey: .keyboardOptions) ?? defaults.keyboardOptions
+        keyboardLayoutPerWindow = try container.decodeIfPresent(Bool.self, forKey: .keyboardLayoutPerWindow) ?? defaults.keyboardLayoutPerWindow
         keyRepeat = try container.decodeIfPresent(Bool.self, forKey: .keyRepeat) ?? defaults.keyRepeat
         keyRepeatDelay = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatDelay) ?? defaults.keyRepeatDelay
         keyRepeatInterval = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatInterval) ?? defaults.keyRepeatInterval
         pointers = try container.decodeIfPresent(PointerSettings.self, forKey: .pointers) ?? defaults.pointers
+        shortcuts = try container.decodeIfPresent(KeyboardShortcuts.self, forKey: .shortcuts) ?? defaults.shortcuts
         idleDelay = try container.decodeIfPresent(UInt32.self, forKey: .idleDelay) ?? defaults.idleDelay
         locksWhenIdle = try container.decodeIfPresent(Bool.self, forKey: .locksWhenIdle) ?? defaults.locksWhenIdle
     }
@@ -208,6 +220,7 @@ public extension AppearanceSettings {
             "org.gnome.desktop.input-sources": [
                 "sources": .stringPairs(keyboardLayouts.map { .init("xkb", $0.sourceID) }),
                 "xkb-options": .strings(keyboardOptions),
+                "per-window": .bool(keyboardLayoutPerWindow),
             ],
             "org.gnome.desktop.peripherals.keyboard": [
                 "repeat": .bool(keyRepeat),
@@ -224,6 +237,7 @@ public extension AppearanceSettings {
             Self.cacaoNamespace: [
                 "effects": .bool(effects),
             ],
+            KeyboardShortcuts.namespace: shortcuts.portalValues,
         ]
         return values.merging(pointers.portalValues) { value, _ in value }
     }
@@ -287,6 +301,9 @@ public enum PortalValue: Equatable, Hashable, Sendable {
     case strings([String])
     /// A list of pairs of strings, as GNOME's input sources are: `a(ss)`.
     case stringPairs([StringPair])
+    /// A list of three strings each, as the user's own shortcuts are:
+    /// `a(sss)`.
+    case stringTriples([StringTriple])
 
     public struct StringPair: Equatable, Hashable, Sendable {
 
@@ -296,6 +313,19 @@ public enum PortalValue: Equatable, Hashable, Sendable {
         public init(_ first: String, _ second: String) {
             self.first = first
             self.second = second
+        }
+    }
+
+    public struct StringTriple: Equatable, Hashable, Sendable {
+
+        public var first: String
+        public var second: String
+        public var third: String
+
+        public init(_ first: String, _ second: String, _ third: String) {
+            self.first = first
+            self.second = second
+            self.third = third
         }
     }
 }
