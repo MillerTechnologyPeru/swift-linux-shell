@@ -10,14 +10,15 @@ import DBus
 /// The window server serves them on `org.pureswift.Cacao.WindowServer1`:
 /// the `GetScreens` method returns them, and the `ScreensChanged` signal
 /// carries them each time one comes, goes or is arranged. Both use the
-/// argument `a(ssiiudaddiiua(iiub)bbsub)`, for each screen:
+/// argument `a(ssiiudaddiiiiua(iiub)bbsub)`, for each screen:
 ///
 /// - its connector's name, and its maker and model
 /// - its width and height in pixels, before it's turned
 /// - how far its picture is turned clockwise, in degrees: 0, 90, 180 or 270
 /// - its scale, the scales it can have, and the one it has unless another
 ///   is chosen
-/// - where its top left corner is among the screens, in points
+/// - where its top left corner is among the screens, and its width and
+///   height there, as it's turned, in points
 /// - how often it shows a picture, in thousandths of a hertz
 /// - the modes it can have: each one's width, height and rate, and whether
 ///   it's the one that suits it
@@ -147,7 +148,7 @@ public enum ScreenList {
     ]
 
     /// The signature of the method's reply and of the signal.
-    public static let signature = DBusSignature(rawValue: "a(ssiiudaddiiua(iiub)bbsub)")!
+    public static let signature = DBusSignature(rawValue: "a(ssiiudaddiiiiua(iiub)bbsub)")!
 
     /// The names of the arguments, for introspection.
     public static let argumentNames = ["screens"]
@@ -164,7 +165,7 @@ public enum ScreenList {
         let mode = DBusSignature.ValueType.struct(.init([.int32, .int32, .uint32, .boolean])!)
         let type = DBusSignature.ValueType.struct(.init([
             .string, .string, .int32, .int32, .uint32, .double, .array(.double), .double,
-            .int32, .int32, .uint32, .array(mode), .boolean, .boolean, .string, .uint32, .boolean,
+            .int32, .int32, .int32, .int32, .uint32, .array(mode), .boolean, .boolean, .string, .uint32, .boolean,
         ])!)
         let list = screens.compactMap { screen in
             DBusMessageArgument.Structure([
@@ -178,6 +179,8 @@ public enum ScreenList {
                 .double(screen.automaticScale),
                 .int32(Int32(clamping: screen.x)),
                 .int32(Int32(clamping: screen.y)),
+                .int32(Int32(clamping: screen.width)),
+                .int32(Int32(clamping: screen.height)),
                 .uint32(UInt32(clamping: screen.refresh)),
                 .array(DBusMessageArgument.Array(type: mode, screen.modes.compactMap { mode in
                     DBusMessageArgument.Structure([
