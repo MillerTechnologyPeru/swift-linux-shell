@@ -87,6 +87,24 @@ static void server_new_output(struct wl_listener *listener, void *data) {
     if (wlr_output_is_drm(wlr_output)) {
         wlr_output_state_set_transform(&state, wlr_drm_connector_get_panel_orientation(wlr_output));
     }
+    // Scaled from the start, so nothing is laid out for another size first.
+    if (server->callbacks.new_screen_scale) {
+        CWLScreen screen = {
+            .name = wlr_output->name,
+            .make = wlr_output->make,
+            .model = wlr_output->model,
+            .scale = wlr_output->scale,
+            .transform = wlr_output->transform,
+            .pixel_width = mode ? mode->width : wlr_output->width,
+            .pixel_height = mode ? mode->height : wlr_output->height,
+            .physical_width = wlr_output->phys_width,
+            .physical_height = wlr_output->phys_height,
+        };
+        float scale = server->callbacks.new_screen_scale(server->callbacks.context, screen);
+        if (scale > 0) {
+            wlr_output_state_set_scale(&state, scale);
+        }
+    }
     wlr_output_commit_state(wlr_output, &state);
     wlr_output_state_finish(&state);
 
