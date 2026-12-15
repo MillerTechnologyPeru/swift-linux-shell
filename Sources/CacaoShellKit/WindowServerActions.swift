@@ -53,6 +53,18 @@ public enum WindowServerActions {
         case volumeDown = "volume-down"
         case volumeMute = "volume-mute"
 
+        /// Its keys for the screen's brightness and its own light's.
+        case brightnessUp = "brightness-up"
+        case brightnessDown = "brightness-down"
+        case keyboardBrightnessUp = "keyboard-brightness-up"
+        case keyboardBrightnessDown = "keyboard-brightness-down"
+        case keyboardLight = "keyboard-light"
+
+        /// The computer's power button, which does what the settings say,
+        /// and sleeping, for the sleep key or no one being there.
+        case powerButton = "power-button"
+        case sleep
+
         /// Every app, in the dock's grid, for Command-Space. The dock
         /// opens it, or closes it when it's open.
         case showApps = "show-apps"
