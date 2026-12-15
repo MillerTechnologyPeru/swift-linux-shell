@@ -92,9 +92,9 @@ import Testing
         #expect(fields[7] == .double(panel.automaticScale))
         #expect(panel.scaleChoices.contains(panel.automaticScale))
         // What was added since is at the end.
-        #expect(Array(fields[8 ... 10]) == [.int32(1440), .int32(0), .uint32(60000)])
-        #expect(Array(fields[12...]) == [.boolean(true), .boolean(false), .string(""), .uint32(1), .boolean(true)])
-        guard case let .array(modes) = fields[11], case let .struct(mode)? = modes.first else {
+        #expect(Array(fields[8 ... 12]) == [.int32(1440), .int32(0), .int32(900), .int32(1440), .uint32(60000)])
+        #expect(Array(fields[14...]) == [.boolean(true), .boolean(false), .string(""), .uint32(1), .boolean(true)])
+        guard case let .array(modes) = fields[13], case let .struct(mode)? = modes.first else {
             Issue.record("No modes")
             return
         }
