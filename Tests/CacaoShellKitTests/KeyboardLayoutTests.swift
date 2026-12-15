@@ -81,7 +81,7 @@ import Testing
 
     @Test func portalValuesCrossTheBus() {
         let values: [PortalValue] = [
-            .uint32(7), .int32(-7), .string("Cacao"), .bool(true), .color(0.25, 0.5, 1),
+            .uint32(7), .int32(-7), .double(-0.5), .string("Cacao"), .bool(true), .color(0.25, 0.5, 1),
             .strings(["a", "b"]), .strings([]),
             .stringPairs([.init("xkb", "us")]), .stringPairs([]),
         ]
@@ -93,7 +93,7 @@ import Testing
         #expect(String(PortalValue.strings([]).messageArgument.type) == "as")
         #expect(String(PortalValue.stringPairs([]).messageArgument.type) == "a(ss)")
         // Types the portal's values don't have.
-        #expect(PortalValue(.double(1)) == nil)
+        #expect(PortalValue(.byte(1)) == nil)
         #expect(PortalValue(.array(DBusMessageArgument.Array(type: .uint32, [.uint32(1)])!)) == nil)
         #expect(PortalValue(.struct(DBusMessageArgument.Structure([.double(1), .double(2)])!)) == nil)
     }
