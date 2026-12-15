@@ -259,6 +259,10 @@ struct CWLServer {
     /// Whether windows have shadows: the desktop's effects setting.
     bool effects;
 
+    /// Whether what's behind the dock and the like is blurred, with effects
+    /// on. Only a compositor built on SceneFX can.
+    bool blurs;
+
     /// Whether the dock hides itself, and so keeps no room.
     bool dock_hides;
     /// The one shadow image every window's shadow is cut from.
@@ -421,6 +425,10 @@ struct cwl_layer_surface {
     bool follows_primary;
     struct wlr_layer_surface_v1 *layer_surface;
     struct wlr_scene_layer_surface_v1 *scene;
+#ifdef CACAO_SCENEFX
+    /// The blur behind it, in its tree, once it has had one.
+    struct wlr_scene_blur *blur;
+#endif
     struct wl_listener map;
     struct wl_listener unmap;
     struct wl_listener commit;
@@ -591,7 +599,18 @@ void cwl_toplevel_update_shadow(CWLToplevel *toplevel);
 /// unless it fills the screen. Without SceneFX, nothing.
 void cwl_toplevel_update_corners(CWLToplevel *toplevel);
 
+// MARK: software.c
+
+#ifdef CACAO_SCENEFX
+/// Whether the backend's OpenGL ES is drawn by the processor, which is too
+/// slow at the effects.
+bool cwl_backend_draws_in_software(struct wlr_backend *backend);
+#endif
+
 // MARK: blur.c
+
+/// How strong the blur is, once there's a scene.
+void cwl_server_init_blur(CWLServer *server);
 
 /// Blurs what's behind the dock or the menu bar, with effects on, or stops.
 /// Other surfaces, and a compositor without SceneFX, nothing.
