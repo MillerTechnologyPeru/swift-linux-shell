@@ -376,6 +376,8 @@ var compositorTargets: [Target] {
             linkerSettings: [
                 .linkedLibrary("wayland-server"),
                 .linkedLibrary("xkbcommon"),
+                // Mice and touchpads, set by the settings.
+                .linkedLibrary("input"),
                 // The shadow's falloff.
                 .linkedLibrary("m")
             ]
