@@ -208,7 +208,11 @@ public extension ArrangedScreen {
             else { return nil }
             screens[index].scale = choice
         case let .mode(mode):
-            guard let offered = before.modes.first(where: { $0.isSame(as: mode) }) else { return nil }
+            // The nearest rate it has at the size, which is the rate when
+            // it's one of its own.
+            guard let offered = before.modes.filter({ $0.width == mode.width && $0.height == mode.height })
+                .min(by: { abs($0.refresh - mode.refresh) < abs($1.refresh - mode.refresh) })
+            else { return nil }
             screens[index].show(offered)
         case let .on(isOn):
             guard isOn != before.isOn else { return screens }
