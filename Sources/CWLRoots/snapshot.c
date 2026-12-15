@@ -73,24 +73,30 @@ static void snapshot_add(struct cwl_snapshot *snapshot, struct wlr_scene_node *n
     }
 }
 
-bool cwl_snapshot_take(struct cwl_snapshot *snapshot, CWLToplevel *toplevel) {
-    struct wlr_box geometry;
-    cwl_toplevel_content_box(toplevel, &geometry);
-    int height = geometry.height + (toplevel->title_bar ? toplevel->title_bar_height : 0);
-    if (geometry.width <= 0 || height <= 0) {
+bool cwl_snapshot_take_tree(struct cwl_snapshot *snapshot, struct wlr_scene_tree *tree, const struct wlr_box *frame) {
+    if (frame->width <= 0 || frame->height <= 0) {
         return false;
     }
     *snapshot = (struct cwl_snapshot){
-        .root = toplevel->scene_tree,
-        .root_x = toplevel->scene_tree->node.x,
-        .root_y = toplevel->scene_tree->node.y,
-        .frame = { geometry.x, geometry.y, geometry.width, height },
+        .root = tree,
+        .root_x = tree->node.x,
+        .root_y = tree->node.y,
+        .frame = *frame,
     };
     struct wlr_scene_node *child;
-    wl_list_for_each(child, &toplevel->scene_tree->children, link) {
+    wl_list_for_each(child, &tree->children, link) {
         snapshot_add(snapshot, child);
     }
     return true;
+}
+
+bool cwl_snapshot_take(struct cwl_snapshot *snapshot, CWLToplevel *toplevel) {
+    // One still fading in is taken as it will be.
+    cwl_fade_finish(toplevel->server, toplevel->scene_tree);
+    struct wlr_box frame;
+    cwl_toplevel_content_box(toplevel, &frame);
+    frame.height += toplevel->title_bar ? toplevel->title_bar_height : 0;
+    return cwl_snapshot_take_tree(snapshot, toplevel->scene_tree, &frame);
 }
 
 struct wlr_box cwl_snapshot_frame_box(struct cwl_snapshot *snapshot) {
