@@ -9,7 +9,7 @@ pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 # wlroots' own way to mice and touchpads, set directly by the settings.
 pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
 
-add_library(CWLRoots STATIC
+set(sources
   animation.c
   appmenu.c
   blur.c
@@ -26,6 +26,7 @@ add_library(CWLRoots STATIC
   server.c
   shadow.c
   snapshot.c
+  software.c
   spaces.c
   status_item.c
   text_input.c
@@ -33,29 +34,39 @@ add_library(CWLRoots STATIC
   toplevel.c
   xwayland.c)
 
-target_compile_definitions(CWLRoots PRIVATE
-  WLR_USE_UNSTABLE)
+# Adds the shim as a static library.
+function(cwlroots_add_library name)
+  add_library(${name} STATIC ${sources})
+  target_compile_definitions(${name} PRIVATE
+    WLR_USE_UNSTABLE)
+  # The public header includes nothing from wlroots, so Swift sees only it.
+  target_include_directories(${name}
+    PUBLIC
+      ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR})
+  # What comes before wlroots to the linker.
+  target_link_libraries(${name} PRIVATE ${ARGN})
+  target_link_libraries(${name} PRIVATE
+    CShellProtocols
+    PkgConfig::WLROOTS
+    PkgConfig::WAYLAND_SERVER
+    PkgConfig::XKBCOMMON
+    PkgConfig::LIBINPUT
+    # The shadow's falloff.
+    m)
+endfunction()
 
-# The public header includes nothing from wlroots, so Swift sees only it.
-target_include_directories(CWLRoots
-  PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-  PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR})
+cwlroots_add_library(CWLRoots)
 
-# SceneFX has the scene API's names, so it's linked before wlroots: the
-# first of the two is the one used.
+# The same on SceneFX, for CacaoWindowServerEffects. SceneFX has the scene
+# API's names, so it's linked before wlroots: the first of the two is the one
+# used.
 if(CACAO_SHELL_SCENEFX)
-  pkg_check_modules(SCENEFX REQUIRED IMPORTED_TARGET scenefx-0.3)
-  target_compile_definitions(CWLRoots PRIVATE CACAO_SCENEFX)
-  target_link_libraries(CWLRoots PRIVATE PkgConfig::SCENEFX)
+  pkg_check_modules(SCENEFX REQUIRED IMPORTED_TARGET scenefx-0.5)
+  # Whether there is a GPU is asked of EGL.
+  pkg_check_modules(EGL REQUIRED IMPORTED_TARGET egl)
+  pkg_check_modules(GBM REQUIRED IMPORTED_TARGET gbm)
+  cwlroots_add_library(CWLRootsEffects PkgConfig::SCENEFX PkgConfig::EGL PkgConfig::GBM)
+  target_compile_definitions(CWLRootsEffects PRIVATE CACAO_SCENEFX)
 endif()
-
-target_link_libraries(CWLRoots PRIVATE
-  CShellProtocols
-  PkgConfig::WLROOTS
-  PkgConfig::WAYLAND_SERVER
-  PkgConfig::XKBCOMMON
-  PkgConfig::LIBINPUT
-  # The shadow's falloff.
-  m)
