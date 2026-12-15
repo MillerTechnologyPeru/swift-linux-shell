@@ -11,7 +11,8 @@ import Foundation
 /// `org.pureswift.Cacao.WindowServer1`: which window has focus, for the
 /// menu bar to show its menus, the session's actions, Log Out and Force
 /// Quit, the keyboard's layouts, the screens, for Settings to turn and
-/// scale, and the kinds of pointing device.
+/// scale, the kinds of pointing device, and the keys pressed for a new
+/// shortcut.
 ///
 /// The event loop keeps the main thread, so the service runs on its own.
 /// `update` and `request` hand it changes, in order, and return at once.
@@ -36,6 +37,8 @@ final class WindowServerService: Sendable {
         case selectKeyboardLayout(Int)
         /// With what's told whether it was changed.
         case changeScreen(String, ArrangedScreen.Change, reply: @Sendable (Bool) -> Void)
+        /// With what's told the keys pressed, or an empty string.
+        case recordShortcut(reply: @Sendable (String) -> Void)
     }
 
     private let events: AsyncStream<Event>.Continuation
@@ -222,6 +225,16 @@ final class WindowServerService: Sendable {
                     inputNames: ScreenList.scaleArgumentNames
                 ) { call in
                     try await Self.changeScreen(call.arguments, perform: perform)
+                },
+                .init(
+                    name: KeyboardShortcuts.recordShortcut,
+                    outputSignature: DBusSignature(rawValue: "s")!,
+                    outputNames: ["keys"]
+                ) { _ in
+                    let keys = await withCheckedContinuation { continuation in
+                        perform(.recordShortcut { continuation.resume(returning: $0) })
+                    }
+                    return [.string(keys)]
                 },
                 .init(
                     name: PointingDevices.getPointingDevices,
