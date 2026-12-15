@@ -258,6 +258,9 @@ struct CWLServer {
     int32_t touch_id;
     /// Whether windows have shadows: the desktop's effects setting.
     bool effects;
+
+    /// Whether the dock hides itself, and so keeps no room.
+    bool dock_hides;
     /// The one shadow image every window's shadow is cut from.
     struct wlr_buffer *shadow_image;
     /// The window that's activated, which has the keyboard unless a layer
