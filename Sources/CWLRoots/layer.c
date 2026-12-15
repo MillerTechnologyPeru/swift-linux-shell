@@ -173,12 +173,14 @@ void cwl_handle_new_layer_surface(struct wl_listener *listener, void *data) {
         wlr_layer_surface_v1_destroy(layer_surface);
         return;
     }
+    bool follows_primary = !layer_surface->output;
     layer_surface->output = output->wlr_output;
 
     struct cwl_layer_surface *surface = calloc(1, sizeof(*surface));
     surface->kind = CWL_NODE_LAYER_SURFACE;
     surface->server = server;
     surface->output = output;
+    surface->follows_primary = follows_primary;
     surface->layer_surface = layer_surface;
     surface->scene = wlr_scene_layer_surface_v1_create(server->layers[layer_surface->pending.layer], layer_surface);
     surface->scene->tree->node.data = surface;
@@ -226,6 +228,38 @@ void cwl_output_arrange_layers(struct cwl_output *output) {
 
     output->usable_area = usable_area;
     cwl_server_update_usable_area(output->server);
+}
+
+static void follow_primary(CWLServer *server, struct cwl_output *from) {
+    struct cwl_output *primary = wl_container_of(server->outputs.next, primary, link);
+    if (from == primary) {
+        return;
+    }
+    // From the last, each put first, so they stay in order.
+    struct cwl_layer_surface *surface, *next;
+    wl_list_for_each_reverse_safe(surface, next, &from->layer_surfaces, link) {
+        if (!surface->follows_primary) {
+            continue;
+        }
+        surface->output = primary;
+        surface->layer_surface->output = primary->wlr_output;
+        wl_list_remove(&surface->link);
+        wl_list_insert(&primary->layer_surfaces, &surface->link);
+    }
+}
+
+void cwl_layers_follow_primary(CWLServer *server, struct cwl_output *from) {
+    if (wl_list_empty(&server->outputs)) {
+        return;
+    }
+    if (from) {
+        follow_primary(server, from);
+        return;
+    }
+    struct cwl_output *output;
+    wl_list_for_each(output, &server->outputs, link) {
+        follow_primary(server, output);
+    }
 }
 
 void cwl_output_close_layer_surfaces(struct cwl_output *output) {
