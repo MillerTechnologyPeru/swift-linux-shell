@@ -174,6 +174,8 @@ struct PortalSettings {
             if case let .strings(options)? = PortalValue(value) {
                 settings.keyboardOptions = options.filter(KeymapNames.isOption)
             }
+        case ("org.gnome.desktop.input-sources", "per-window", let .boolean(on)):
+            settings.keyboardLayoutPerWindow = on
         case ("org.gnome.desktop.peripherals.keyboard", "repeat", let .boolean(on)):
             settings.keyRepeat = on
         case ("org.gnome.desktop.peripherals.keyboard", "delay", let .uint32(milliseconds)):
@@ -190,6 +192,7 @@ struct PortalSettings {
         default:
             if let value = PortalValue(value) {
                 settings.pointers.take(value, namespace: namespace, key: key)
+                settings.shortcuts.take(value, namespace: namespace, key: key)
             }
         }
     }
