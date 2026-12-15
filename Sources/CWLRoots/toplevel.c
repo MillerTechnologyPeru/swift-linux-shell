@@ -234,6 +234,9 @@ void cwl_toplevel_did_unmap(CWLToplevel *toplevel) {
     if (server->title_bar_pressed == toplevel) {
         server->title_bar_pressed = NULL;
     }
+    if (server->title_bar_hovered == toplevel) {
+        server->title_bar_hovered = NULL;
+    }
     if (server->focused_toplevel == toplevel) {
         server->focused_toplevel = NULL;
     }
@@ -385,6 +388,9 @@ void cwl_toplevel_will_destroy(CWLToplevel *toplevel) {
     }
     if (server->title_bar_pressed == toplevel) {
         server->title_bar_pressed = NULL;
+    }
+    if (server->title_bar_hovered == toplevel) {
+        server->title_bar_hovered = NULL;
     }
     if (server->focused_toplevel == toplevel) {
         server->focused_toplevel = NULL;
@@ -690,6 +696,12 @@ void cwl_toplevel_focus(CWLToplevel *toplevel) {
         cwl_toplevel_handle_set_activated(previous, false);
     }
     server->focused_toplevel = toplevel;
+    if (previous != toplevel) {
+        if (previous) {
+            cwl_toplevel_focus_changed(previous);
+        }
+        cwl_toplevel_focus_changed(toplevel);
+    }
     cwl_toplevel_set_activated(toplevel, true);
     cwl_toplevel_handle_set_activated(toplevel, true);
     // A layer surface that took the keyboard keeps it; the window gets it
