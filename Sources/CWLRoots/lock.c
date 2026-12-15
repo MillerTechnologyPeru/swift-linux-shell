@@ -98,26 +98,34 @@ void cwl_lock_focus(CWLServer *server, struct wlr_surface *surface) {
 
 // MARK: Screens
 
+/// Puts black over a screen, whether or not the lock screen draws on it.
+static void cover(CWLServer *server, struct cwl_output *output) {
+    struct wlr_box box;
+    wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
+    if (!output->lock_backdrop) {
+        const float black[4] = { 0, 0, 0, 1 };
+        output->lock_backdrop = wlr_scene_rect_create(server->lock_tree, box.width, box.height, black);
+        if (!output->lock_backdrop) {
+            return;
+        }
+    }
+    // Under the lock screen's surfaces.
+    wlr_scene_node_lower_to_bottom(&output->lock_backdrop->node);
+    wlr_scene_rect_set_size(output->lock_backdrop, box.width, box.height);
+    wlr_scene_node_set_position(&output->lock_backdrop->node, box.x, box.y);
+}
+
 void cwl_lock_arrange(CWLServer *server) {
     if (!server->lock_tree) {
         return;
     }
-    // Black over each screen, whether or not the lock screen draws on it.
     struct cwl_output *output;
     wl_list_for_each(output, &server->outputs, link) {
-        struct wlr_box box;
-        wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
-        if (!output->lock_backdrop) {
-            const float black[4] = { 0, 0, 0, 1 };
-            output->lock_backdrop = wlr_scene_rect_create(server->lock_tree, box.width, box.height, black);
-            if (!output->lock_backdrop) {
-                continue;
-            }
-            // Under the lock screen's surfaces.
-            wlr_scene_node_lower_to_bottom(&output->lock_backdrop->node);
-        }
-        wlr_scene_rect_set_size(output->lock_backdrop, box.width, box.height);
-        wlr_scene_node_set_position(&output->lock_backdrop->node, box.x, box.y);
+        cover(server, output);
+    }
+    // One that shows the same as another may show more around its edges.
+    wl_list_for_each(output, &server->mirrors, link) {
+        cover(server, output);
     }
     if (!server->lock) {
         return;
