@@ -40,6 +40,7 @@ while let argument = arguments.popFirst() {
 }
 
 #if os(Linux)
+EffectsServer.handOver()
 log("wlroots \(cwl_wlroots_version().map { String(cString: $0) } ?? "unknown")")
 
 let server = WindowServer(policy: makePolicy(for: formFactor))
@@ -51,6 +52,7 @@ do {
     }
 } catch {
     log("\(error)")
+    EffectsServer.handBack()
     exit(EXIT_FAILURE)
 }
 
