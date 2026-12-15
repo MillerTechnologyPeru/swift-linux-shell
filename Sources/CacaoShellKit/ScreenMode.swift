@@ -28,9 +28,4 @@ public struct ScreenMode: Equatable, Hashable, Codable, Sendable, CustomStringCo
     public var description: String {
         "\(width)×\(height)" + (refresh > 0 ? " at \((Double(refresh) / 10).rounded() / 100) Hz" : "")
     }
-
-    /// Whether it's the same size and rate, preferred or not.
-    public func isSame(as other: ScreenMode) -> Bool {
-        width == other.width && height == other.height && refresh == other.refresh
-    }
 }
