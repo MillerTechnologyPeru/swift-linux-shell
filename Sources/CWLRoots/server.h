@@ -705,6 +705,9 @@ void cwl_toplevel_will_destroy(CWLToplevel *toplevel);
 
 // MARK: screens.c
 
+/// The transform that has a screen the right way up as it's mounted.
+enum wl_output_transform cwl_panel_transform(struct wlr_output *output);
+
 /// Serves the screens' arrangement to apps, and takes theirs.
 bool cwl_screens_init(CWLServer *server);
 void cwl_screens_finish(CWLServer *server);
