@@ -30,6 +30,9 @@ public struct DesktopNotification: Identifiable, Equatable, Sendable {
 
     public var urgency: Urgency
 
+    /// Whether the app makes its own sound, or wants none.
+    public var isSilent: Bool
+
     public struct Action: Equatable, Sendable {
         public var key: String
         public var label: String
@@ -56,7 +59,8 @@ public struct DesktopNotification: Identifiable, Equatable, Sendable {
         body: String = "",
         actions: [Action] = [],
         expireTimeout: Int32 = -1,
-        urgency: Urgency = .normal
+        urgency: Urgency = .normal,
+        isSilent: Bool = false
     ) {
         self.id = id
         self.appName = appName
@@ -66,6 +70,7 @@ public struct DesktopNotification: Identifiable, Equatable, Sendable {
         self.actions = actions
         self.expireTimeout = expireTimeout
         self.urgency = urgency
+        self.isSilent = isSilent
     }
 
     /// Whether clicking the banner does something.
@@ -186,15 +191,20 @@ public actor NotificationServer {
             index += 2
         }
         var urgency = DesktopNotification.Urgency.normal
+        var isSilent = false
         if case let .dictionary(hints) = arguments[6] {
             for entry in hints {
-                guard entry.key.stringValue == "urgency" else { continue }
                 var value = entry.value
                 if case let .variant(variant) = value {
                     value = variant.element
                 }
-                if case let .byte(byte) = value, let level = DesktopNotification.Urgency(rawValue: byte) {
-                    urgency = level
+                switch (entry.key.stringValue, value) {
+                case let ("urgency", .byte(byte)):
+                    urgency = DesktopNotification.Urgency(rawValue: byte) ?? urgency
+                case let ("suppress-sound", .boolean(isOn)):
+                    isSilent = isOn
+                default:
+                    break
                 }
             }
         }
@@ -206,7 +216,8 @@ public actor NotificationServer {
             body: body,
             actions: actions,
             expireTimeout: expireTimeout,
-            urgency: urgency
+            urgency: urgency,
+            isSilent: isSilent
         )
         open.insert(id)
         continuation.yield(.posted(notification))
