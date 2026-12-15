@@ -393,6 +393,7 @@ struct cwl_popup {
     CWLServer *server;
     struct wlr_xdg_popup *xdg_popup;
     struct wl_listener commit;
+    struct wl_listener reposition;
     struct wl_listener destroy;
 };
 
