@@ -142,6 +142,12 @@ struct CWLServer {
     struct wl_list outputs;   // struct cwl_output.link
     struct wl_list toplevels; // CWLToplevel.link
     struct wl_list keyboards; // struct cwl_keyboard.link
+    struct wl_list pointing_devices; // struct cwl_pointing_device.link
+    /// The kinds among them, as Swift was last told.
+    uint32_t pointer_kinds;
+    /// Each kind's settings, once they're read.
+    CWLPointerSettings pointer_settings[3];
+    bool pointers_are_set;
     /// The keymap every keyboard has, or NULL for the session's.
     struct xkb_keymap *keymap;
     /// How held keys repeat: keys a second, and milliseconds before the
@@ -769,6 +775,10 @@ void cwl_x_toplevel_configure(CWLToplevel *toplevel, int width, int height);
 
 /// Takes a keyboard, real or virtual, as one of the seat's.
 void cwl_server_add_keyboard(CWLServer *server, struct wlr_input_device *device);
+
+/// Sets a mouse, touchpad or pointing stick by the settings, now and as
+/// they change.
+void cwl_pointers_add(CWLServer *server, struct wlr_input_device *device);
 
 /// Recomputes the usable area and tells Swift if it changed.
 void cwl_server_update_usable_area(CWLServer *server);
