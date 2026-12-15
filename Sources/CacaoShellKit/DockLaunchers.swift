@@ -9,7 +9,7 @@ import Foundation
 /// kept in `$XDG_CONFIG_HOME/cacao/dock.json`.
 ///
 /// Until the user keeps or removes an app there's no file, and the dock
-/// shows `defaults(among:limit:)`.
+/// shows `defaults(among:)`.
 public struct DockLaunchers: Equatable, Codable, Sendable {
 
     /// Desktop file IDs, in the dock's order.
@@ -59,6 +59,24 @@ public struct DockLaunchers: Equatable, Codable, Sendable {
 // MARK: - Defaults
 
 public extension DockLaunchers {
+
+    /// The apps a dock nobody has changed has, in its order: Files,
+    /// Software and Settings. Every other app is in the app grid.
+    static let defaultIDs = [
+        "org.pureswift.files",
+        "org.pureswift.software",
+        "org.pureswift.settings",
+    ]
+
+    /// The launchers of a dock nobody has changed: those of `defaultIDs`
+    /// that are installed, can be launched and aren't hidden.
+    static func defaults(among installed: [DesktopEntry]) -> DockLaunchers {
+        DockLaunchers(
+            ids: defaultIDs.filter { id in
+                installed.contains { $0.id == id && !$0.noDisplay && $0.commandLine != nil }
+            }
+        )
+    }
 
     /// The launchers of a dock nobody has changed: the first apps that can
     /// be launched and aren't hidden, in the order given.
