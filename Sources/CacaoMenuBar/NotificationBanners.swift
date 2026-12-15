@@ -11,8 +11,9 @@ import CacaoShellKit
 import DBus
 import Foundation
 
-/// The notifications to show: one banner at a time, the rest waiting in
-/// the order they came.
+/// The notifications: one banner at a time, the rest waiting in the order
+/// they came, and the list of those not dealt with, which the bell in the
+/// menu bar opens.
 @MainActor
 final class Notifications: ObservableObject {
 
@@ -25,6 +26,14 @@ final class Notifications: ObservableObject {
 
     /// The banner showing.
     @Published private(set) var current: DesktopNotification?
+
+    /// Those not dealt with, the newest first.
+    @Published private(set) var list: [DesktopNotification] = []
+
+    /// What the settings have apps do.
+    @Published private(set) var rules = NotificationRules()
+
+    private var options = DesktopOptions()
 
     /// Opens and closes the banner's window, from views that have them.
     var openWindow: OpenWindowAction?
@@ -46,13 +55,23 @@ final class Notifications: ObservableObject {
         guard server == nil else { return }
         do {
             let connection = try await DBusConnection.connect(to: .session)
-            let server = NotificationServer(connection: connection)
+            let server = NotificationServer(connection: connection) { hint, name in
+                await Self.entryID(hint: hint, name: name)
+            }
             guard try await server.start() else {
                 print("[CacaoMenuBar] Another process shows notifications")
                 await connection.close()
                 return
             }
             self.server = server
+            Task { [weak self] in
+                for await options in DesktopOptions.follow(NotificationRules.namespaces) {
+                    guard let self else { return }
+                    self.options = options
+                    self.rules = NotificationRules(options)
+                    await server.follow(self.rules)
+                }
+            }
             Task { [weak self] in
                 for await event in server.events {
                     self?.handle(event)
@@ -61,6 +80,60 @@ final class Notifications: ObservableObject {
         } catch {
             print("[CacaoMenuBar] Notifications aren't available: \(error)")
         }
+    }
+
+    /// The desktop entry of an app that notified: the one it names, or the
+    /// one with its name.
+    private static func entryID(hint: String?, name: String) -> String? {
+        let catalog = AppCatalog.shared
+        if let hint, let entry = catalog.entry(forAppID: hint) {
+            return entry.id
+        }
+        guard !name.isEmpty else { return nil }
+        let entry = catalog.shown.first { $0.name == name || $0.untranslatedName == name }
+            ?? catalog.entry(forAppID: name)
+        return entry?.id
+    }
+
+    /// Settings lists the apps that notified.
+    private func remember(_ app: String) {
+        guard !app.isEmpty, !options[.notifyingApps].contains(app), let server else { return }
+        options[.notifyingApps].append(app)
+        let apps = options[.notifyingApps]
+        Task {
+            try? await DesktopOption.notifyingApps.set(apps, on: server.connection)
+        }
+    }
+
+    // MARK: From the list
+
+    func setDoNotDisturb(_ isOn: Bool) {
+        guard let server else { return }
+        Task {
+            try? await DesktopOption.showsBanners.set(!isOn, on: server.connection)
+        }
+    }
+
+    /// Clicking one in the list: its default action, or closing it.
+    func choose(_ notification: DesktopNotification) {
+        guard let server else { return }
+        Task {
+            if notification.hasDefaultAction {
+                await server.invoke(notification.id, action: "default")
+            } else {
+                await server.close(notification.id, reason: .dismissed)
+            }
+        }
+    }
+
+    func close(_ notification: DesktopNotification) {
+        guard let server else { return }
+        Task { await server.close(notification.id, reason: .dismissed) }
+    }
+
+    func closeAll() {
+        guard let server else { return }
+        Task { await server.closeAll() }
     }
 
     // MARK: From the banner
@@ -108,6 +181,17 @@ final class Notifications: ObservableObject {
     private func handle(_ event: NotificationServer.Event) {
         switch event {
         case let .posted(notification):
+            remember(notification.appID)
+            list.removeAll { $0.id == notification.id }
+            list.insert(notification, at: 0)
+            guard notification.showsBanner else {
+                // One shown before, replaced by one that isn't to be.
+                withdraw(notification.id)
+                if !notification.isSilent, notification.urgency != .low {
+                    Volume.shared.playAlert()
+                }
+                break
+            }
             if current?.id == notification.id {
                 // Replaced in place: the new text, and the time starts over.
                 current = notification
@@ -118,17 +202,23 @@ final class Notifications: ObservableObject {
                 waiting.append(notification)
             }
         case let .closed(id):
-            if current?.id == id {
-                current = nil
-                expiry?.cancel()
-                // The window closes under the pointer, which may not be
-                // heard leaving.
-                isHovered = false
-            } else {
-                waiting.removeAll { $0.id == id }
-            }
+            list.removeAll { $0.id == id }
+            withdraw(id)
         }
         showNext()
+    }
+
+    /// Takes a banner away, or one waiting.
+    private func withdraw(_ id: UInt32) {
+        if current?.id == id {
+            current = nil
+            expiry?.cancel()
+            // The window closes under the pointer, which may not be heard
+            // leaving.
+            isHovered = false
+        } else {
+            waiting.removeAll { $0.id == id }
+        }
     }
 
     private func showNext() {
@@ -163,10 +253,13 @@ final class Notifications: ObservableObject {
         }
         guard let duration, let server else { return }
         let id = notification.id
-        expiry = Task {
+        expiry = Task { [weak self] in
             try? await Task.sleep(for: duration)
-            guard !Task.isCancelled else { return }
-            await server.close(id, reason: .expired)
+            guard !Task.isCancelled, let self else { return }
+            // It's in the list from then on, unless its app wants it gone.
+            self.withdraw(id)
+            self.showNext()
+            await server.bannerEnded(id)
         }
     }
 }
