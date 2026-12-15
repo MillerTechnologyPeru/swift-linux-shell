@@ -102,6 +102,13 @@ final class WindowServer {
                 Unmanaged<WindowServer>.fromOpaque(context).takeUnretainedValue().screensChanged(arranged: arranged)
             }
         }
+        callbacks.new_screen_scale = { _, screen in
+            let name = screen.name.map { String(cString: $0) } ?? ""
+            let screen = ArrangedScreen(screen, name: name)
+            let scale = screen.automaticScale
+            log("Screen \(name) is \(screen.pixelWidth)×\(screen.pixelHeight), \(screen.physicalWidth)×\(screen.physicalHeight) mm, at ×\(scale)")
+            return Float(scale)
+        }
         callbacks.lock_screen_gone = { context in
             guard let context else { return }
             nonisolated(unsafe) let unsafeContext = context
@@ -543,6 +550,8 @@ final class WindowServer {
             forceQuit(appID: appID)
         case let .selectKeyboardLayout(index):
             selectKeyboardLayout(index)
+        case let .changeScreen(name, change, reply):
+            reply(changeScreen(name, change))
         }
     }
 
@@ -713,13 +722,43 @@ final class WindowServer {
     // MARK: Screens
 
     /// The screens as they're arranged, in the order they were found.
-    var screens: [ScreenPlacement] {
+    var screens: [ArrangedScreen] {
         guard let server else { return [] }
         return (0 ..< cwl_server_screen_count(server)).compactMap { index in
             let screen = cwl_server_screen_at(server, index)
             guard let name = screen.name else { return nil }
-            return ScreenPlacement(name: String(cString: name), x: Int(screen.box.x), y: Int(screen.box.y), scale: Double(screen.scale))
+            return ArrangedScreen(screen, name: String(cString: name))
         }
+    }
+
+    /// Turns or scales a screen, with the ones beside it moved to stay so,
+    /// and keeps the arrangement. False when there's no screen by the name,
+    /// or it can't be so.
+    func changeScreen(_ name: String, _ change: ArrangedScreen.Change) -> Bool {
+        let before = screens
+        guard let changed = ArrangedScreen.changing(name, change, in: before) else { return false }
+        guard changed != before else { return true }
+        guard place(changed.map(\.placement)) else {
+            log("Could not change \(name): \(change)")
+            _ = place(before.map(\.placement))
+            return false
+        }
+        screensChanged(arranged: true)
+        return true
+    }
+
+    /// Arranges the screens. False when one can't be as asked.
+    private func place(_ placements: [ScreenPlacement]) -> Bool {
+        guard let server else { return false }
+        cwl_server_begin_arranging_screens(server)
+        defer { cwl_server_end_arranging_screens(server) }
+        var isPlaced = true
+        for screen in placements {
+            isPlaced = cwl_server_place_screen(
+                server, screen.name, Int32(screen.x), Int32(screen.y), Float(screen.scale), Int32(screen.transform)
+            ) && isPlaced
+        }
+        return isPlaced
     }
 
     /// The screen a rectangle of the layout is on, by its middle: its box.
@@ -736,7 +775,12 @@ final class WindowServer {
     /// screens are the ones there are. Or a screen came or went, and what
     /// was kept for the ones there are now is put back.
     private func screensChanged(arranged: Bool) {
-        let screens = screens
+        defer {
+            let screens = screens
+            service.update(screens)
+            updateTitleBarScale(screens)
+        }
+        let screens = screens.map(\.placement)
         guard !screens.isEmpty else { return }
         if arranged {
             var arrangements = ScreenArrangements.load() ?? ScreenArrangements()
@@ -748,13 +792,19 @@ final class WindowServer {
             } catch {
                 log("Could not save the screens' arrangement: \(error)")
             }
-        } else if let kept = ScreenArrangements.load()?.placements(for: screens.map(\.name)), kept != screens, let server {
-            cwl_server_begin_arranging_screens(server)
-            for screen in kept {
-                _ = cwl_server_place_screen(server, screen.name, Int32(screen.x), Int32(screen.y), Float(screen.scale))
-            }
-            cwl_server_end_arranging_screens(server)
+        } else if let kept = ScreenArrangements.kept(for: screens), kept != screens {
+            _ = place(kept)
             log("Screens put back: " + kept.map(\.description).joined(separator: ", "))
+        }
+    }
+
+    /// Draws the title bars at the largest scale the screens have.
+    private func updateTitleBarScale(_ screens: [ArrangedScreen]) {
+        let scale = screens.map(\.scale).max() ?? 1
+        guard scale != TitleBar.screenScale else { return }
+        TitleBar.screenScale = scale
+        for window in mappedWindows {
+            window.updateTitleBar()
         }
     }
 
@@ -817,4 +867,23 @@ enum WindowServerError: Error, CustomStringConvertible {
 func log(_ message: String) {
     // Standard error, which is unbuffered, so lines survive the process being killed.
     FileHandle.standardError.write(Data("[CacaoWindowServer] \(message)\n".utf8))
+}
+
+private extension ArrangedScreen {
+
+    /// A screen as the shim tells it.
+    init(_ screen: CWLScreen, name: String) {
+        self.init(
+            name: name,
+            model: [screen.make, screen.model].compactMap { $0.map { String(cString: $0) } }.joined(separator: " "),
+            x: Int(screen.box.x),
+            y: Int(screen.box.y),
+            pixelWidth: Int(screen.pixel_width),
+            pixelHeight: Int(screen.pixel_height),
+            physicalWidth: Int(screen.physical_width),
+            physicalHeight: Int(screen.physical_height),
+            scale: Double(screen.scale),
+            transform: Int(screen.transform)
+        )
+    }
 }
