@@ -426,6 +426,9 @@ final class WindowServer {
             options = settings.options
             nightLight.follow(NightLight(options))
             updateIdleSchedule()
+            if let server {
+                cwl_server_set_dock_hides(server, options[.hidesDock])
+            }
             if SpaceRules(old) != SpaceRules(options) {
                 policy.spacesChanged(server: self)
             }
