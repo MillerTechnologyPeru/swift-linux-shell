@@ -390,6 +390,8 @@ final class WindowServer {
             shortcuts = ShortcutTable(settings.shortcuts)
         case .idle:
             setIdle(delay: settings.screenOffDelay, locks: settings.locksWithScreenOff)
+        case .options:
+            nightLight.follow(NightLight(settings.options))
         }
     }
 
@@ -663,8 +665,8 @@ final class WindowServer {
             forceQuit(appID: appID)
         case let .selectKeyboardLayout(index):
             selectKeyboardLayout(index)
-        case let .changeScreen(name, change, reply):
-            reply(changeScreen(name, change))
+        case let .changeScreens(request, reply):
+            reply(changeScreens(request))
         case let .recordShortcut(reply):
             recordShortcut(reply: reply)
         }
@@ -836,25 +838,31 @@ final class WindowServer {
 
     // MARK: Screens
 
-    /// The screens as they're arranged, in the order they were found.
+    /// The screens as they're arranged, the one with the menu bar and the
+    /// dock first, and those that are off or show the same as another last.
     var screens: [ArrangedScreen] {
         guard let server else { return [] }
         return (0 ..< cwl_server_screen_count(server)).compactMap { index in
             let screen = cwl_server_screen_at(server, index)
             guard let name = screen.name else { return nil }
-            return ArrangedScreen(screen, name: String(cString: name))
+            var arranged = ArrangedScreen(screen, name: String(cString: name))
+            arranged.isPrimary = index == 0
+            arranged.modes = (0 ..< cwl_server_screen_mode_count(server, index)).map { mode in
+                let mode = cwl_server_screen_mode_at(server, index, mode)
+                return ScreenMode(width: Int(mode.width), height: Int(mode.height), refresh: Int(mode.refresh), isPreferred: mode.preferred)
+            }
+            return arranged
         }
     }
 
-    /// Turns or scales a screen, with the ones beside it moved to stay so,
-    /// and keeps the arrangement. False when there's no screen by the name,
-    /// or it can't be so.
-    func changeScreen(_ name: String, _ change: ArrangedScreen.Change) -> Bool {
+    /// Arranges the screens as asked, and keeps the arrangement. False when
+    /// they can't be so, and then they're as they were.
+    func changeScreens(_ request: ScreenList.Request) -> Bool {
         let before = screens
-        guard let changed = ArrangedScreen.changing(name, change, in: before) else { return false }
+        guard let changed = request.applied(to: before) else { return false }
         guard changed != before else { return true }
         guard place(changed.map(\.placement)) else {
-            log("Could not change \(name): \(change)")
+            log("Could not arrange the screens: \(request)")
             _ = place(before.map(\.placement))
             return false
         }
@@ -868,19 +876,31 @@ final class WindowServer {
         cwl_server_begin_arranging_screens(server)
         defer { cwl_server_end_arranging_screens(server) }
         var isPlaced = true
-        for screen in placements {
-            isPlaced = cwl_server_place_screen(
-                server, screen.name, Int32(screen.x), Int32(screen.y), Float(screen.scale), Int32(screen.transform ?? 0)
-            ) && isPlaced
+        // Those that show another come after it, and those that go off once
+        // there's another on.
+        let shown = placements.filter { $0.isOn != false && $0.mirrored == nil }
+        let mirroring = placements.filter { $0.isOn != false && $0.mirrored != nil }
+        for screen in shown + mirroring + placements.filter({ $0.isOn == false }) {
+            isPlaced = screen.withShim { cwl_server_place_screen(server, $0) } && isPlaced
+        }
+        if let primary = shown.first(where: { $0.isPrimary == true }) {
+            cwl_server_set_primary_screen(server, primary.name)
         }
         return isPlaced
+    }
+
+    /// Warms the screens in the evening.
+    private lazy var nightLight = NightLightKeeper(queue: mainQueue) { [weak self] red, green, blue in
+        guard let server = self?.server else { return }
+        cwl_server_set_tint(server, red, green, blue)
     }
 
     /// The screen a rectangle of the layout is on, by its middle: its box.
     func screenBox(containing box: CWLBox) -> CWLBox? {
         guard let server else { return nil }
         let middle = Self.middle(of: box)
-        let boxes = (0 ..< cwl_server_screen_count(server)).map { cwl_server_screen_at(server, $0).box }
+        let boxes = (0 ..< cwl_server_screen_count(server)).map { cwl_server_screen_at(server, $0) }
+            .filter { $0.on && $0.mirrored == nil }.map(\.box)
         return boxes.first { screen in
             middle.x >= screen.x && middle.x < screen.x + screen.width && middle.y >= screen.y && middle.y < screen.y + screen.height
         } ?? boxes.first
@@ -888,14 +908,16 @@ final class WindowServer {
 
     /// An app arranged the screens, which is kept for the next time these
     /// screens are the ones there are. Or a screen came or went, and what
-    /// was kept for the ones there are now is put back.
+    /// was kept for the ones there are now is put back, or with nothing kept
+    /// each is on, side by side.
     private func screensChanged(arranged: Bool) {
         defer {
             let screens = screens
             service.update(screens)
             updateTitleBarScale(screens)
         }
-        let screens = screens.map(\.placement)
+        let arrangedScreens = screens
+        let screens = arrangedScreens.map(\.placement)
         guard !screens.isEmpty else { return }
         if arranged {
             var arrangements = ScreenArrangements.load() ?? ScreenArrangements()
@@ -908,14 +930,19 @@ final class WindowServer {
                 log("Could not save the screens' arrangement: \(error)")
             }
         } else if let kept = ScreenArrangements.kept(for: screens), kept != screens {
-            _ = place(kept)
-            log("Screens put back: " + kept.map(\.description).joined(separator: ", "))
+            let isPlaced = place(kept)
+            log("Screens put back\(isPlaced ? "" : ", but for some"): " + kept.map(\.description).joined(separator: ", "))
+        } else if ScreenArrangements.kept(for: screens) == nil {
+            let sideBySide = ArrangedScreen.sideBySide(arrangedScreens)
+            if sideBySide != arrangedScreens {
+                _ = place(sideBySide.map(\.placement))
+            }
         }
     }
 
     /// Draws the title bars at the largest scale the screens have.
     private func updateTitleBarScale(_ screens: [ArrangedScreen]) {
-        let scale = screens.map(\.scale).max() ?? 1
+        let scale = screens.filter(\.isShown).map(\.scale).max() ?? 1
         guard scale != TitleBar.screenScale else { return }
         TitleBar.screenScale = scale
         for window in mappedWindows {
@@ -1002,7 +1029,37 @@ private extension ArrangedScreen {
             physicalHeight: Int(screen.physical_height),
             scale: Double(screen.scale),
             transform: Int(screen.transform),
-            panelTransform: Int(screen.panel_transform)
+            panelTransform: Int(screen.panel_transform),
+            refresh: Int(screen.refresh),
+            isOn: screen.on,
+            mirrored: screen.mirrored.map { String(cString: $0) },
+            variableRefresh: !screen.has_variable_refresh ? .unavailable : screen.variable_refresh ? .on : .off,
+            canBeTinted: screen.can_be_tinted
         )
+    }
+}
+
+private extension ScreenPlacement {
+
+    /// Calls `body` with it as the shim takes it.
+    func withShim<Result>(_ body: (CWLScreenPlacement) -> Result) -> Result {
+        name.withCString { name in
+            func call(_ mirrored: UnsafePointer<CChar>?) -> Result {
+                var placement = CWLScreenPlacement()
+                placement.name = name
+                placement.x = Int32(x)
+                placement.y = Int32(y)
+                placement.scale = Float(scale)
+                placement.transform = Int32(transform ?? 0)
+                placement.mode = CWLScreenMode(
+                    width: Int32(mode?.width ?? 0), height: Int32(mode?.height ?? 0), refresh: Int32(mode?.refresh ?? 0), preferred: false
+                )
+                placement.on = isOn ?? true
+                placement.mirrored = mirrored
+                placement.variable_refresh = variableRefresh ?? false
+                return body(placement)
+            }
+            return mirrored.map { $0.withCString { call($0) } } ?? call(nil)
+        }
     }
 }
