@@ -5,9 +5,9 @@
 
 /// The settings the window server acts on itself, as it has read them from
 /// the settings portal: the desktop's effects, the cursor theme, the
-/// keyboard's layouts and key repeat, how pointing devices work, and when
-/// the screen locks. A value it hasn't read is `nil`, or for the pointing
-/// devices the settings' default.
+/// keyboard's layouts and key repeat, how pointing devices work, the
+/// shortcuts, and when the screen locks. A value it hasn't read is `nil`,
+/// or for pointing devices and shortcuts the settings' default.
 public struct WindowServerSettings: Equatable, Sendable {
 
     public var effects: Bool?
@@ -20,6 +20,8 @@ public struct WindowServerSettings: Equatable, Sendable {
 
     public var keyboardOptions: [String]?
 
+    public var keyboardLayoutPerWindow: Bool?
+
     public var keyRepeats: Bool?
 
     public var keyRepeatDelay: UInt32?
@@ -27,6 +29,8 @@ public struct WindowServerSettings: Equatable, Sendable {
     public var keyRepeatInterval: UInt32?
 
     public var pointers = PointerSettings()
+
+    public var shortcuts = KeyboardShortcuts()
 
     public var idleDelay: UInt32?
 
@@ -39,8 +43,10 @@ public struct WindowServerSettings: Equatable, Sendable {
         case effects
         case cursor
         case keymap
+        case layoutPerWindow
         case keyRepeat
         case pointers
+        case shortcuts
         case idle
     }
 
@@ -57,12 +63,13 @@ public struct WindowServerSettings: Equatable, Sendable {
         (interface, "cursor-size"),
         (inputSources, "sources"),
         (inputSources, "xkb-options"),
+        (inputSources, "per-window"),
         (keyboard, "repeat"),
         (keyboard, "delay"),
         (keyboard, "repeat-interval"),
         (session, "idle-delay"),
         (screensaver, "lock-enabled"),
-    ] + pointerKeys
+    ] + pointerKeys + KeyboardShortcuts().portalValues.keys.sorted().map { (KeyboardShortcuts.namespace, $0) }
 
     private static let pointerKeys = PointerSettings().portalValues
         .sorted { $0.key < $1.key }
@@ -87,6 +94,9 @@ public struct WindowServerSettings: Equatable, Sendable {
         case (Self.inputSources, "xkb-options", let .strings(options)):
             keyboardOptions = options
             return .keymap
+        case (Self.inputSources, "per-window", let .bool(on)):
+            keyboardLayoutPerWindow = on
+            return .layoutPerWindow
         case (Self.keyboard, "repeat", let .bool(on)):
             keyRepeats = on
             return .keyRepeat
@@ -103,7 +113,10 @@ public struct WindowServerSettings: Equatable, Sendable {
             locksWhenIdle = on
             return .idle
         default:
-            return pointers.take(value, namespace: namespace, key: key) ? .pointers : nil
+            if pointers.take(value, namespace: namespace, key: key) {
+                return .pointers
+            }
+            return shortcuts.take(value, namespace: namespace, key: key) ? .shortcuts : nil
         }
     }
 
