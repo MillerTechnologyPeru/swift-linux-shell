@@ -24,6 +24,10 @@ final class Window {
     /// Orders windows by when they last had focus.
     var lastFocused: UInt64 = 0
 
+    /// The layout typed in while the window had focus, by its place in the
+    /// list, when each window has its own.
+    var keyboardLayout = 0
+
     private(set) var isMinimized = false
 
     private(set) var isMaximized = false
