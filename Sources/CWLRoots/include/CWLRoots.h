@@ -193,9 +193,9 @@ typedef struct CWLServerCallbacks {
     /// The dock, or another app through xdg-activation, asked for the
     /// window to come forward and take focus.
     void (*toplevel_requested_activation)(void *context, CWLToplevel *toplevel);
-    /// A key was pressed with Control, Alt or Super held, or one of the
-    /// keyboard's keys for the computer, such as the volume keys, with or
-    /// without: for the shell's own shortcuts.
+    /// A key was pressed with Control, Alt or Super held, or a function key
+    /// or one of the keyboard's keys for the computer, such as the volume
+    /// keys, with or without: for the shell's own shortcuts.
     /// `keysym` is the XKB keysym, in lowercase. Return true to take the
     /// key; false sends it to the focused window. Switching VTs never gets
     /// here.
@@ -297,6 +297,15 @@ bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *va
 /// How held keys repeat: keys a second, or 0 for none, and the milliseconds
 /// a key is held before the first.
 void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay);
+
+/// Offers every key to `key_shortcut`, with or without a modifier, as while
+/// the user chooses the keys for a shortcut; or only those that could be one.
+void cwl_server_set_offers_every_key(CWLServer *server, bool offers);
+
+/// The XKB keysym of a name, such as `Escape`, or 0 for none; and the name
+/// of a keysym, written into `name` and cut to its size.
+uint32_t cwl_keysym_from_name(const char *name);
+void cwl_keysym_name(uint32_t keysym, char *name, uint32_t size);
 
 /// How mice, touchpads and pointing sticks work, those connected now and
 /// later. Until it's called each works as libinput has it. What a device
