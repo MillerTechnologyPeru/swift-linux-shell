@@ -105,6 +105,8 @@ public enum ShellDBus {
     /// The battery, from UPower on the system bus. The display device is
     /// the one UPower makes of every battery, for a desktop to show.
     public static let upowerName = DBusBusName(rawValue: "org.freedesktop.UPower")!
+    public static let upowerInterface = DBusInterface(rawValue: "org.freedesktop.UPower")!
+    public static let upowerPath = DBusObjectPath(rawValue: "/org/freedesktop/UPower")!
     public static let upowerDeviceInterface = DBusInterface(rawValue: "org.freedesktop.UPower.Device")!
     public static let upowerDisplayDevicePath = DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices/DisplayDevice")!
 
