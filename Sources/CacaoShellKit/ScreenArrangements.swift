@@ -5,7 +5,8 @@
 
 import Foundation
 
-/// Where a screen is among the others, its scale, and how it's turned.
+/// Where a screen is among the others, its scale, how it's turned, and what
+/// it shows. What a file from before it was kept doesn't have is `nil`.
 public struct ScreenPlacement: Equatable, Codable, Sendable, CustomStringConvertible {
 
     /// The connector's name, such as `eDP-1` or `HDMI-A-1`, which stays
@@ -27,13 +28,43 @@ public struct ScreenPlacement: Equatable, Codable, Sendable, CustomStringConvert
     /// file from before it was kept.
     public var transform: Int?
 
-    public init(name: String, model: String? = nil, x: Int, y: Int, scale: Double = 1, transform: Int? = 0) {
+    /// Its size in pixels and how often it shows a picture.
+    public var mode: ScreenMode?
+
+    public var isOn: Bool?
+
+    /// Whether the menu bar and the dock are on it.
+    public var isPrimary: Bool?
+
+    /// The screen it shows the same as.
+    public var mirrored: String?
+
+    public var variableRefresh: Bool?
+
+    public init(
+        name: String,
+        model: String? = nil,
+        x: Int,
+        y: Int,
+        scale: Double = 1,
+        transform: Int? = 0,
+        mode: ScreenMode? = nil,
+        isOn: Bool? = nil,
+        isPrimary: Bool? = nil,
+        mirrored: String? = nil,
+        variableRefresh: Bool? = nil
+    ) {
         self.name = name
         self.model = model.flatMap { $0.isEmpty ? nil : $0 }
         self.x = x
         self.y = y
         self.scale = scale
         self.transform = transform
+        self.mode = mode
+        self.isOn = isOn
+        self.isPrimary = isPrimary
+        self.mirrored = mirrored
+        self.variableRefresh = variableRefresh
     }
 
     public init(from decoder: any Decoder) throws {
@@ -44,10 +75,17 @@ public struct ScreenPlacement: Equatable, Codable, Sendable, CustomStringConvert
         y = try container.decode(Int.self, forKey: .y)
         scale = try container.decode(Double.self, forKey: .scale)
         transform = try container.decodeIfPresent(Int.self, forKey: .transform).flatMap { (0 ..< 8).contains($0) ? $0 : nil }
+        mode = try container.decodeIfPresent(ScreenMode.self, forKey: .mode)
+        isOn = try container.decodeIfPresent(Bool.self, forKey: .isOn)
+        isPrimary = try container.decodeIfPresent(Bool.self, forKey: .isPrimary)
+        mirrored = try container.decodeIfPresent(String.self, forKey: .mirrored)
+        variableRefresh = try container.decodeIfPresent(Bool.self, forKey: .variableRefresh)
     }
 
     public var description: String {
-        "\(name) at \(x),\(y)" + (scale == 1 ? "" : " ×\(scale)") + (transform.map { $0 == 0 ? "" : " transform \($0)" } ?? "")
+        guard isOn != false else { return "\(name) off" }
+        return (mirrored.map { "\(name) like \($0)" } ?? "\(name) at \(x),\(y)") + (mode.map { " \($0)" } ?? "") + (scale == 1 ? "" : " ×\(scale)") + (transform.map { $0 == 0 ? "" : " transform \($0)" } ?? "")
+            + (isPrimary == true ? " primary" : "") + (variableRefresh == true ? " variable" : "")
     }
 }
 
@@ -82,7 +120,8 @@ public struct ScreenArrangements: Equatable, Codable, Sendable {
 
     /// The arrangement kept for screens, unless one of them was another
     /// model on the same connector, whose scale wouldn't suit this one. A
-    /// screen whose rotation wasn't kept stays turned as it is.
+    /// screen whose rotation or anything else wasn't kept stays as it is in
+    /// that. It's none either if it would leave no screen on.
     public func placements(matching screens: [ScreenPlacement]) -> [ScreenPlacement]? {
         guard var kept = placements(for: screens.map(\.name)) else { return nil }
         for (index, screen) in screens.enumerated() {
@@ -91,7 +130,12 @@ public struct ScreenArrangements: Equatable, Codable, Sendable {
             }
             kept[index].model = screen.model
             kept[index].transform = kept[index].transform ?? screen.transform
+            kept[index].mode = kept[index].mode ?? screen.mode
+            kept[index].isOn = kept[index].isOn ?? true
+            kept[index].isPrimary = kept[index].isPrimary ?? (!kept.contains { $0.isPrimary == true } && index == 0)
+            kept[index].variableRefresh = kept[index].variableRefresh ?? screen.variableRefresh
         }
+        guard kept.contains(where: { $0.isOn == true && $0.mirrored == nil }) else { return nil }
         return kept
     }
 
