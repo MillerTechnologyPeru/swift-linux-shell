@@ -29,6 +29,19 @@ struct TitleBar: Equatable {
     /// The button the pointer went down on and hasn't come up from.
     var pressedButton: WindowButtonLayout.Button?
 
+    /// What of the buttons the pointer is over.
+    var hover = Hover()
+
+    /// The pointer among the window buttons: over one end's, and perhaps on
+    /// one of them.
+    struct Hover: Equatable {
+
+        /// The buttons of the end the pointer is at.
+        var group: [WindowButtonLayout.Button] = []
+
+        var button: WindowButtonLayout.Button?
+    }
+
     /// Pixels to a point.
     var scale: Double = 1
 
@@ -58,6 +71,20 @@ struct TitleBar: Equatable {
             }
         }
         return nil
+    }
+
+    /// What a point in the title bar is over among the buttons: the row of
+    /// them at an end counts as one, with the space between them.
+    static func hover(at point: CGPoint, width: Int) -> Hover {
+        let frames = buttonFrames(width: width)
+        for buttons in [layout.leading, layout.trailing] {
+            let row = frames.filter { buttons.contains($0.0) }.map(\.1)
+            guard let first = row.first else { continue }
+            if row.dropFirst().reduce(first, { $0.union($1) }).insetBy(dx: -2, dy: -2).contains(point) {
+                return Hover(group: buttons, button: button(at: point, width: width))
+            }
+        }
+        return Hover()
     }
 
     /// Where each window button is, in the title bar's coordinates.
