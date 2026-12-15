@@ -15,6 +15,7 @@
 
 #if defined(__linux__)
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <wlr/types/wlr_output_management_v1.h>
@@ -109,6 +110,18 @@ void cwl_screens_changed(CWLServer *server, bool arranged) {
     }
 }
 
+/// A screen's state as an app asked for it. The scale comes in 256ths, and
+/// is made the nearest in 120ths, which apps are told it in: asking for
+/// what a screen has then changes nothing, where 5/3 would come back as
+/// 1.6640625.
+static void state_as_asked(struct wlr_output_configuration_head_v1 *head, struct wlr_output_state *state) {
+    wlr_output_state_init(state);
+    wlr_output_head_v1_state_apply(&head->state, state);
+    if (state->committed & WLR_OUTPUT_STATE_SCALE) {
+        wlr_output_state_set_scale(state, roundf(state->scale * 120) / 120);
+    }
+}
+
 /// Whether the screens can be as asked, and makes them so unless it's only
 /// a question.
 static bool apply(CWLServer *server, struct wlr_output_configuration_v1 *configuration, bool test) {
@@ -118,8 +131,7 @@ static bool apply(CWLServer *server, struct wlr_output_configuration_v1 *configu
             return false;
         }
         struct wlr_output_state state;
-        wlr_output_state_init(&state);
-        wlr_output_head_v1_state_apply(&head->state, &state);
+        state_as_asked(head, &state);
         bool ok = wlr_output_test_state(head->state.output, &state);
         wlr_output_state_finish(&state);
         if (!ok) {
@@ -134,8 +146,7 @@ static bool apply(CWLServer *server, struct wlr_output_configuration_v1 *configu
     wl_list_for_each(head, &configuration->heads, link) {
         struct wlr_output *wlr_output = head->state.output;
         struct wlr_output_state state;
-        wlr_output_state_init(&state);
-        wlr_output_head_v1_state_apply(&head->state, &state);
+        state_as_asked(head, &state);
         applied = wlr_output_commit_state(wlr_output, &state);
         wlr_output_state_finish(&state);
         if (!applied) {
@@ -198,24 +209,44 @@ CWLScreen cwl_server_screen_at(CWLServer *server, int32_t index) {
     wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
     return (CWLScreen){
         .name = output->wlr_output->name,
+        .make = output->wlr_output->make,
+        .model = output->wlr_output->model,
         .box = { box.x, box.y, box.width, box.height },
         .scale = output->wlr_output->scale,
+        .transform = output->wlr_output->transform,
+        .pixel_width = output->wlr_output->width,
+        .pixel_height = output->wlr_output->height,
+        .physical_width = output->wlr_output->phys_width,
+        .physical_height = output->wlr_output->phys_height,
     };
 }
 
-bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale) {
+bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale, int32_t transform) {
+    if (transform < WL_OUTPUT_TRANSFORM_NORMAL || transform > WL_OUTPUT_TRANSFORM_FLIPPED_270) {
+        return false;
+    }
     struct cwl_output *output;
     wl_list_for_each(output, &server->outputs, link) {
         struct wlr_output *wlr_output = output->wlr_output;
         if (!name || strcmp(wlr_output->name, name) != 0) {
             continue;
         }
-        if (scale > 0 && scale != wlr_output->scale) {
+        bool scaled = scale > 0 && scale != wlr_output->scale;
+        bool turned = transform != (int32_t)wlr_output->transform;
+        if (scaled || turned) {
             struct wlr_output_state state;
             wlr_output_state_init(&state);
-            wlr_output_state_set_scale(&state, scale);
-            wlr_output_commit_state(wlr_output, &state);
+            if (scaled) {
+                wlr_output_state_set_scale(&state, scale);
+            }
+            if (turned) {
+                wlr_output_state_set_transform(&state, transform);
+            }
+            bool committed = wlr_output_commit_state(wlr_output, &state);
             wlr_output_state_finish(&state);
+            if (!committed) {
+                return false;
+            }
         }
         wlr_output_layout_add(server->output_layout, wlr_output, x, y);
         return true;
@@ -256,6 +287,6 @@ int32_t cwl_server_screen_count(CWLServer *server) { return 0; }
 CWLScreen cwl_server_screen_at(CWLServer *server, int32_t index) { return (CWLScreen){ 0 }; }
 void cwl_server_begin_arranging_screens(CWLServer *server) {}
 void cwl_server_end_arranging_screens(CWLServer *server) {}
-bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale) { return false; }
+bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale, int32_t transform) { return false; }
 
 #endif
