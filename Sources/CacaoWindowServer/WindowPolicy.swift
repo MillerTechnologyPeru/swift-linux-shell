@@ -52,6 +52,9 @@ protocol WindowPolicy: AnyObject {
     /// the policy took it; otherwise it goes to the focused window.
     func shortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool
 
+    /// The modifiers held changed, as when Super is let go.
+    func modifiersChanged(_ modifiers: CWLModifiers, server: WindowServer)
+
     /// The left button went down on the title bar the compositor draws for
     /// the window, at a point in the title bar.
     func windowTitleBarPressed(_ window: Window, at point: CGPoint, server: WindowServer)
@@ -102,6 +105,10 @@ struct Shortcut: Equatable {
 
     /// XKB's space.
     static let space: UInt32 = 0x20
+
+    /// XKB's Tab, and what it is with Shift held.
+    static let tab: UInt32 = 0xff09
+    static let backTab: UInt32 = 0xfe20
 
     /// XKB's Escape.
     static let escape: UInt32 = 0xff1b
