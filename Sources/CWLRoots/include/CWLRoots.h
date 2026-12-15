@@ -45,6 +45,9 @@ typedef struct CWLScreen {
     float scale;
     /// How it's turned: a `wl_output_transform`, from 0 to 7.
     int32_t transform;
+    /// The transform that has it the right way up, for a panel mounted
+    /// sideways or upside down in its case: otherwise 0.
+    int32_t panel_transform;
     /// Its size in pixels and in millimeters, before it's turned. The
     /// millimeters are 0 when it doesn't say.
     int32_t pixel_width;
