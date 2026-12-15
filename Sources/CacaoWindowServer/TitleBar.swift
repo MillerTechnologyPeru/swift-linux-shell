@@ -211,16 +211,20 @@ struct TitleBar: Equatable {
         context.showGlyphs(glyphs.map(\.glyph), at: glyphs.map(\.position))
     }
 
-    /// A window button: a circle with a glyph, red while pressed for close.
+    /// A window button: a circle in its color, with a glyph while the
+    /// pointer is over the buttons, as Cacao draws its own.
     private func drawButton(_ button: WindowButtonLayout.Button, in frame: CGRect, context: GraphicsContext) {
         let tokens = Self.tokens
-        let colors = tokens.titleBar.windowButton
-        let isPressed = pressedButton == button
-        let warns = button == .close && isPressed
-        let fill = warns ? colors.closeHoverFill : isPressed ? colors.pressedFill : colors.fill
-        context.setFillColor(fill)
-        context.addEllipse(in: Rect(frame))
-        context.fillPath()
+        let face = tokens.titleBar.windowButton.face(
+            of: button, isActive: isActive, isGroupHovered: hover.group.contains(button),
+            isHovered: hover.button == button, isPressed: pressedButton == button
+        )
+        for color in [face.fill, face.shade].compactMap({ $0 }) {
+            context.setFillColor(color)
+            context.addEllipse(in: Rect(frame))
+            context.fillPath()
+        }
+        guard let glyph = face.glyph else { return }
 
         let glyphSize = tokens.metrics.windowButtonGlyphSize
         let rect = CGRect(
@@ -255,7 +259,7 @@ struct TitleBar: Equatable {
             // A button Cacao's layouts gain later: no glyph.
             break
         }
-        context.setStrokeColor(warns ? colors.closeHoverGlyph : colors.glyph)
+        context.setStrokeColor(glyph)
         context.setLineWidth(1.5)
         context.setLineCap(.round)
         context.setLineJoin(.round)
