@@ -135,6 +135,9 @@ final class Notifications: ObservableObject {
         if current == nil, !waiting.isEmpty {
             let next = waiting.removeFirst()
             current = next
+            if !next.isSilent, next.urgency != .low {
+                Volume.shared.playAlert()
+            }
             scheduleExpiry(for: next)
         }
         if current != nil {
