@@ -77,17 +77,6 @@ public extension DockLaunchers {
             }
         )
     }
-
-    /// The launchers of a dock nobody has changed: the first apps that can
-    /// be launched and aren't hidden, in the order given.
-    static func defaults(among installed: [DesktopEntry], limit: Int) -> DockLaunchers {
-        DockLaunchers(
-            ids: installed
-                .filter { !$0.noDisplay && $0.commandLine != nil }
-                .prefix(limit)
-                .map(\.id)
-        )
-    }
 }
 
 // MARK: - Storage
