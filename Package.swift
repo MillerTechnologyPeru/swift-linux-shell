@@ -190,6 +190,7 @@ let package = Package(
             dependencies: [
                 // Whether a password is the user's.
                 "CPAM",
+                "CacaoShellKit",
                 .product(
                     name: "CacaoSDL",
                     package: "Cacao"
