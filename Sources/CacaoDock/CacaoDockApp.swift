@@ -4,8 +4,9 @@
 //
 //  The dock: launchers from desktop entries, running apps, and the trash.
 //
-//  It sits in the top layer of the screen, centered on the bottom edge,
-//  and windows stay above it. Running apps come from the compositor's
+//  It's a panel just off the bottom edge, in a window as wide as the screen
+//  that takes the pointer only on the panel, and windows stay above what it
+//  keeps. An icon's name shows over it under the pointer. Running apps come from the compositor's
 //  window list: a dot marks a launcher whose app is open, clicking it
 //  focuses the app's window, and apps without a launcher get icons of their
 //  own after the launchers. Under CacaoWindowServer, an app's windows
@@ -33,23 +34,18 @@ struct CacaoDockApp: App {
         WindowGroup("Dock") {
             DockView()
         }
-        // Anchored to the bottom edge alone, so centered along it. A layer
-        // surface keeps the size it opened with, so it has room for a few
-        // running apps without launchers, some minimized windows, and the
-        // trash.
-        .defaultSize(
-            // The launchers and running apps, the minimized windows, the
-            // trash, and the Apps icon.
-            width: DockView.width(iconCount: KeptLaunchers.shared.capacity + DockView.minimizedSlots + 2),
-            height: DockView.height
-        )
+        // As wide as the screen, from the anchors, since a layer surface
+        // keeps the size it opened with and the panel grows and shrinks with
+        // what's in it. Taller than what it keeps, for the icons' names.
+        .defaultSize(width: 1280, height: DockLayout.windowHeight)
         .windowLayer(
             .top,
-            edges: .bottom,
-            exclusiveZone: DockView.height,
+            edges: [.bottom, .leading, .trailing],
+            exclusiveZone: DockLayout.exclusiveZone,
             keyboardInteractivity: .none,
             namespace: "cacao-dock",
-            // The dock draws what it's on, seen through with effects on.
+            // The dock draws its panel, seen through with effects on, and
+            // nothing around it.
             isOpaque: false
         )
 
@@ -86,10 +82,6 @@ struct CacaoDockApp: App {
 /// The apps the dock shows.
 enum Launchers {
 
-    /// How many launchers the dock has room for at the least, so one that
-    /// opens with a few has room for apps kept or running later.
-    static let minimumRoom = 12
-
     /// Every installed app, for the launchers, and for naming running apps
     /// without one: kept up to date as apps are installed and removed.
     @MainActor static var installed: [DesktopEntry] { AppCatalog.shared.entries }
@@ -116,8 +108,13 @@ enum Launchers {
 
     /// Starts an app from its desktop entry, or one of its actions, in a
     /// terminal for an app that runs in one.
+    @MainActor
     static func launch(_ entry: DesktopEntry, action: DesktopEntry.Action? = nil) {
-        AppLauncher.launch(entry, action: action)
+        guard AppLauncher.launch(entry, action: action) else { return }
+        // One that's open shows another window, or none.
+        if RunningWindows.shared.windows(of: entry).isEmpty {
+            LaunchingApps.shared.started(entry)
+        }
     }
 
     /// Shows the trash in Files, which takes `--trash` for it. A Files
@@ -164,32 +161,11 @@ struct OtherApp: Identifiable {
 
 struct DockView: View {
 
-    static let height: CGFloat = 84
-
-    static let spacing: CGFloat = 8
-
-    static let padding: CGFloat = 8
-
-    static let dividerWidth: CGFloat = 1
-
-    /// How many running apps without launchers get an icon.
-    static let otherAppSlots = 4
-
     /// How many minimized windows get a picture. The rest are still under
     /// their apps' icons.
     static let minimizedSlots = 3
 
-    /// The width that fits some icons and the divider.
-    static func width(iconCount: Int) -> CGFloat {
-        let icons = CGFloat(iconCount)
-        // Between the icons, and one more for the divider.
-        let gaps = icons
-        return padding * 2 + icons * LauncherIcon.width + dividerWidth + gaps * spacing
-    }
-
     @ObservedObject var kept = KeptLaunchers.shared
-
-    @ObservedObject var icons = Icons.shared
 
     @ObservedObject var running = RunningWindows.shared
 
@@ -213,6 +189,23 @@ struct DockView: View {
         Array(running.windows.filter { $0.isMinimized && previews.images[$0.id] != nil }.prefix(Self.minimizedSlots))
     }
 
+    /// The apps being started.
+    @ObservedObject var launching = LaunchingApps.shared
+
+    @ObservedObject var hiding = DockHiding.shared
+
+    /// The screen's width, from the window's.
+    @State private var width: CGFloat = 0
+
+    /// The dock's sizes, for what's in it: the launchers, the other apps,
+    /// the minimized windows, Apps and the trash.
+    private var layout: DockLayout {
+        DockLayout(
+            iconCount: launchers.count + otherApps.count + minimizedWindows.count + 2,
+            width: Double(width)
+        )
+    }
+
     /// The launcher being dragged to a new place, by its desktop file ID.
     @State private var dragged: String?
 
@@ -229,7 +222,7 @@ struct DockView: View {
         return LauncherDrag(
             index: index,
             count: launchers.count,
-            slot: Double(LauncherIcon.width + Self.spacing),
+            slot: layout.slot,
             translation: Double(translation)
         )
     }
@@ -262,18 +255,46 @@ struct DockView: View {
     @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
-        HStack(spacing: Self.spacing) {
+        panel
+            .padding(.bottom, DockLayout.margin)
+            .offset(y: hiding.isHidden ? DockLayout.exclusiveZone : 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            // At the screen's edge too, with the panel out of sight.
+            .contentShape(Rectangle())
+            .onHover { hiding.pointer(isInside: $0) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .environment(\.dockLayout, layout)
+            .onChange(of: running.windows, initial: true) {
+                DockLink.shared.setApps(openApps)
+                for id in launching.bounces.keys {
+                    if let entry = launchers.first(where: { $0.id == id }), !running.windows(of: entry).isEmpty {
+                        launching.opened(id)
+                    }
+                }
+                previews.follow(running.windows)
+            }
+            .onAppear {
+                AppGrid.shared.openWindow = openWindow
+                AppGrid.shared.dismissWindow = dismissWindow
+                AppSwitcherPanel.shared.openWindow = openWindow
+                AppSwitcherPanel.shared.dismissWindow = dismissWindow
+            }
+    }
+
+    private var panel: some View {
+        HStack(spacing: layout.spacing) {
             Button {
                 AppGrid.shared.toggle()
             } label: {
-                LauncherIcon(systemName: "square.grid.3x3", title: "Apps")
+                LauncherIcon(systemName: "square.grid.3x3")
             }
-            .buttonStyle(.plain)
-            .help("Apps")
+            .buttonStyle(DockButtonStyle())
+            .dockLabel("Apps")
             ForEach(launchers, id: \.id) { entry in
                 let state = badges.state(for: entry)
                 LauncherButton(entry: entry, windows: running.windows(of: entry), state: state, menu: menus.menu(for: state),
-                               runningID: badges.id(for: entry) ?? connected.id(for: entry))
+                               runningID: badges.id(for: entry) ?? connected.id(for: entry),
+                               bounce: launching.bounces[entry.id])
                     .offset(x: dragOffset(of: entry))
                     .zIndex(dragged == entry.id ? 1 : 0)
                     .highPriorityGesture(reordering(entry))
@@ -288,49 +309,41 @@ struct DockView: View {
                 } label: {
                     LauncherIcon(
                         systemName: "macwindow",
-                        icon: icons.icon(named: app.entry?.icon, size: 48),
-                        title: app.name,
+                        iconName: app.entry?.icon,
                         isRunning: true,
                         state: badges.state(forAppID: app.id),
                         linkID: Self.linkID(forAppID: app.id)
                     )
                 }
-                .buttonStyle(.plain)
-                .help(app.windows.last?.title ?? app.name)
+                .buttonStyle(DockButtonStyle())
+                .dockLabel(app.name)
                 .iconMenu(windows: app.windows, entry: app.entry, menu: menus.menu(for: badges.state(forAppID: app.id)))
             }
-            Divider()
-                .frame(width: Self.dividerWidth, height: 48)
+            Rectangle()
+                .fill(Color.primary.opacity(0.2))
+                .frame(width: DockLayout.dividerWidth, height: layout.iconSize * 0.8)
             ForEach(minimizedWindows) { window in
                 Button {
                     running.activate(window)
                 } label: {
-                    MinimizedWindowIcon(title: window.title ?? "", image: previews.images[window.id])
+                    MinimizedWindowIcon(image: previews.images[window.id])
                 }
-                .buttonStyle(.plain)
-                .help(window.title ?? "")
+                .buttonStyle(DockButtonStyle())
+                .dockLabel(window.title ?? "")
             }
             Button {
                 Launchers.openTrash()
             } label: {
-                LauncherIcon(systemName: "trash", title: "Trash", drawing: .trash)
+                LauncherIcon(systemName: "trash", drawing: .trash)
             }
-            .buttonStyle(.plain)
-            .help("Trash")
+            .buttonStyle(DockButtonStyle())
+            .dockLabel("Trash")
         }
-        .padding(Self.padding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(BarBackground())
-        .onChange(of: running.windows, initial: true) {
-            DockLink.shared.setApps(openApps)
-            previews.follow(running.windows)
-        }
-        .onAppear {
-            AppGrid.shared.openWindow = openWindow
-            AppGrid.shared.dismissWindow = dismissWindow
-            AppSwitcherPanel.shared.openWindow = openWindow
-            AppSwitcherPanel.shared.dismissWindow = dismissWindow
-        }
+        .padding(.horizontal, layout.padding)
+        .padding(.top, layout.padding)
+        .padding(.bottom, layout.bottomPadding)
+        .background(DockPanel(cornerRadius: layout.cornerRadius))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { DockLink.shared.setPanel($0) }
     }
 
     /// An icon's ID for the dock's link to the compositor.
@@ -387,8 +400,7 @@ struct DockView: View {
             else { continue }
             apps.append(OtherApp(id: id, name: entry.name, entry: entry, windows: []))
         }
-        // The room the launchers leave.
-        return Array(apps.prefix(max(kept.capacity - launchers.count, 0)))
+        return apps
     }
 }
 
@@ -409,7 +421,10 @@ struct LauncherButton: View {
     /// even with every window closed.
     var runningID: String? = nil
 
-    @ObservedObject var icons = Icons.shared
+    /// While the app starts.
+    var bounce: DockBounce? = nil
+
+    @Environment(\.dockLayout) private var layout
 
     var body: some View {
         Button {
@@ -424,15 +439,16 @@ struct LauncherButton: View {
             LauncherIcon(
                 // An app with no icon in the theme.
                 systemName: "square.grid.2x2",
-                icon: icons.icon(named: entry.icon, size: 48),
-                title: entry.name,
+                iconName: entry.icon,
                 isRunning: !windows.isEmpty || runningID != nil,
                 state: state,
                 linkID: DockView.linkID(for: entry)
             )
+            .bouncing(bounce, height: layout.bounceHeight)
         }
-        .buttonStyle(.plain)
-        .help(entry.comment ?? entry.name)
+        .buttonStyle(DockButtonStyle())
+        // Out of the icon's way while it bounces.
+        .dockLabel(bounce == nil ? entry.name : "")
         .iconMenu(windows: windows, entry: entry, menu: menu)
     }
 }
@@ -476,122 +492,5 @@ extension View {
         } else {
             self
         }
-    }
-}
-
-/// A minimized window in the dock: its picture, as large as fits where an
-/// icon would be, over its title.
-struct MinimizedWindowIcon: View {
-
-    let title: String
-
-    let image: Image?
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Group {
-                if let image {
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                }
-            }
-            .frame(width: 48, height: 48)
-            Text(title)
-                .font(.system(size: 9))
-                .lineLimit(1)
-            // Where an open app's mark is, so the picture lines up with the
-            // icons.
-            Circle()
-                .frame(width: 4, height: 4)
-                .opacity(0)
-        }
-        .frame(width: LauncherIcon.width)
-    }
-}
-
-struct LauncherIcon: View {
-
-    /// Every icon's width, so the dock's width can be worked out.
-    static let width: CGFloat = 56
-
-    let systemName: String
-
-    /// The app's icon from the icon theme, shown in place of the symbol.
-    var icon: ThemedIcon? = nil
-
-    let title: String
-
-    var isRunning = false
-
-    /// The app's badge, progress and urgency.
-    var state: LauncherEntryState? = nil
-
-    /// The icon's ID for the dock's link to the compositor, when an app's
-    /// windows minimize to it.
-    var linkID: String? = nil
-
-    /// One of the desktop's own drawings, shown in place of the symbol.
-    var drawing: VectorDrawing? = nil
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Group {
-                if let drawing {
-                    DrawingShape(drawing: drawing)
-                } else if let state, let pixels = state.iconPixelWidth {
-                    // What the app drew for its icon, such as a Mac app's
-                    // dock tile view, at the icon's size.
-                    Image(pngData: Data(state.icon), scale: CGFloat(pixels) / 48)
-                } else if let icon {
-                    Image(pngData: icon.png, scale: icon.scale)
-                } else {
-                    Image(systemName: systemName)
-                        .font(.system(size: 32))
-                }
-            }
-                .frame(width: 48, height: 48)
-                // Where the app's windows minimize to.
-                .onGeometryChange(for: CGRect.self) { geometry in
-                    geometry.frame(in: .global)
-                } action: { frame in
-                    if let linkID {
-                        DockLink.shared.setFrame(frame, forIcon: linkID)
-                    }
-                }
-                // An app that wants attention.
-                .background {
-                    if state?.isUrgent == true {
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(Color.orange.opacity(0.35))
-                    }
-                }
-                .overlay(alignment: .bottom) {
-                    if let state, state.isProgressVisible {
-                        ProgressView(value: state.progress)
-                            .frame(width: 40)
-                            .offset(y: 2)
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if let badge = state?.badge {
-                        Text(badge)
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .frame(minWidth: 18, minHeight: 18)
-                            .background(Capsule().fill(Color.red))
-                            .offset(x: 4, y: -4)
-                    }
-                }
-            Text(title)
-                .font(.system(size: 9))
-                .lineLimit(1)
-            // Marks an open app.
-            Circle()
-                .frame(width: 4, height: 4)
-                .opacity(isRunning ? 1 : 0)
-        }
-        .frame(width: Self.width)
     }
 }
