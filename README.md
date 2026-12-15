@@ -60,15 +60,17 @@ swift run CacaoWindowServer -s foot
 
 ### Rounded corners and blur
 
-Windows have rounded corners, and the desktop is blurred behind the dock and the menu bar, with the desktop's effects on, when the compositor is built on [SceneFX](https://github.com/wlrfx/scenefx), which takes the place of wlroots' scene API. It is optional and off by default: SceneFX isn't in Debian, draws with OpenGL ES only, and says of itself that it isn't ready for compositors other than SwayFX. Release 0.3 is the one for wlroots 0.18; the releases for wlroots 0.20 haven't been tried. The dock and the menu bar are seen through while effects are on, in either build; only a build on SceneFX blurs what is behind them.
+Windows have rounded corners, and the desktop is blurred behind the dock, the menu bar, the grid of apps and the app switcher, when the compositor is built on [SceneFX](https://github.com/wlrfx/scenefx), which takes the place of wlroots' scene API. It is optional and off by default: SceneFX isn't in Debian, and draws with OpenGL ES on a GPU only. Release 0.5 is the one used, which needs wlroots 0.20.
 
 ```sh
-# SceneFX 0.3, built with meson and installed to a prefix
+# wlroots 0.20 and SceneFX 0.5, built with meson and installed to a prefix
 export PKG_CONFIG_PATH=<prefix>/lib/<triple>/pkgconfig
 CACAO_SCENEFX=1 swift build --product CacaoWindowServer
 ```
 
-The CMake build takes `-DCACAO_SHELL_SCENEFX=ON`. Without either, the compositor is as before: square corners, and nothing blurred.
+The CMake build takes `-DCACAO_SHELL_SCENEFX=ON`, and then makes two compositors: `CacaoWindowServer` as before, with square corners and nothing blurred, and `CacaoWindowServerEffects`. The first runs the second where it is installed, and the second hands back to the first on a machine with no GPU, so a session always starts `CacaoWindowServer`. `WLR_RENDERER=pixman` keeps to the first, and `WLR_RENDERER_ALLOW_SOFTWARE=1` draws the effects with the processor.
+
+The desktop's effects setting turns both off, and `blur` in `org.pureswift.cacao.effects` only the blur. Both are off by default on PowerPC.
 
 ### CMake
 
