@@ -9,6 +9,9 @@
 //  Started by D-Bus activation (Data/org.freedesktop.impl.portal.desktop.cacao.service)
 //  or by the session.
 //
+//  With --environment it only prints the variables the session is to have,
+//  as NAME=value lines, and ends.
+//
 
 import CacaoShellKit
 import DBus
@@ -20,6 +23,14 @@ func log(_ message: String) {
 }
 
 let store = SettingsStore()
+
+if CommandLine.arguments.contains("--environment") {
+    for variable in SessionLocale.environment(options: await store.settings.options) {
+        print("\(variable.name)=\(variable.value)")
+    }
+    exit(EXIT_SUCCESS)
+}
+
 log("Settings in \(store.fileURL.path)")
 
 let connection: DBusConnection
