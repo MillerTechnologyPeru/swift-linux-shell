@@ -58,6 +58,15 @@ final class LockSession: ObservableObject {
     /// shown.
     @Published var notifications: [LockScreenNotification] = []
 
+    /// How the time is written.
+    @Published var clock = DesktopClock()
+
+    func followClock() async {
+        for await clock in DesktopClock.follow() where clock != self.clock {
+            self.clock = clock
+        }
+    }
+
     /// Follows the notifications until the program ends.
     func followNotifications() async {
         for await notifications in LockScreenNotification.follow() {
@@ -111,10 +120,10 @@ struct LockView: View {
                 Spacer()
                 TimelineView(.everyMinute) { context in
                     VStack(spacing: 4) {
-                        Text(Self.time.string(from: context.date))
+                        Text(session.clock.timeText(context.date))
                             .font(.system(size: 72, weight: .light))
                             .monospacedDigit()
-                        Text(Self.day.string(from: context.date))
+                        Text(session.clock.dayText(context.date))
                             .font(.system(size: 18))
                     }
                     .foregroundStyle(.white)
@@ -152,6 +161,9 @@ struct LockView: View {
         .task {
             await session.followNotifications()
         }
+        .task {
+            await session.followClock()
+        }
         .onChange(of: session.isChecking) { _, isChecking in
             // The field takes the keyboard back for the next try.
             if !isChecking {
@@ -166,18 +178,6 @@ struct LockView: View {
         }
         return session.didFail ? "That wasn't the password. Try again." : "Enter your password to unlock"
     }
-
-    private static let time: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("h:mm")
-        return formatter
-    }()
-
-    private static let day: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("EEEE MMMM d")
-        return formatter
-    }()
 }
 
 /// The first few notifications, each in a box below the time.
