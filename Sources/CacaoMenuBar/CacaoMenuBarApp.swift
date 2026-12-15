@@ -357,18 +357,42 @@ struct StatusArea: View {
 
 struct Clock: View {
 
+    @ObservedObject var model = ClockModel.shared
+
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            Text(Self.formatter.string(from: context.date))
-                .monospacedDigit()
+        let clock = model.clock
+        if clock.showsSeconds {
+            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) { context in
+                text(context.date, clock)
+            }
+        } else {
+            TimelineView(.everyMinute) { context in
+                text(context.date, clock)
+            }
         }
     }
 
-    private static let formatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("EEE MMM d h:mm a")
-        return formatter
-    }()
+    private func text(_ date: Date, _ clock: DesktopClock) -> some View {
+        Text(clock.menuBarText(date))
+            .monospacedDigit()
+    }
+}
+
+/// How the clock is written, followed once for every screen's menu bar.
+@MainActor
+final class ClockModel: ObservableObject {
+
+    static let shared = ClockModel()
+
+    @Published private(set) var clock = DesktopClock()
+
+    private init() {
+        Task {
+            for await clock in DesktopClock.follow() where clock != self.clock {
+                self.clock = clock
+            }
+        }
+    }
 }
 
 /// An app's status item, shown through the desktop's own interface: the
