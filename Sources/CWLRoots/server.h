@@ -139,7 +139,16 @@ struct CWLServer {
     /// layer.
     struct wlr_scene_tree *fullscreen;
 
+    /// The screens windows are on. The shell's own surfaces that aren't for
+    /// one screen are on the first.
     struct wl_list outputs;   // struct cwl_output.link
+    /// The screens that show the same as another.
+    struct wl_list mirrors;   // struct cwl_output.link
+    /// The screens turned off, not those of an idle session, which are
+    /// still the screens windows are on.
+    struct wl_list outputs_off; // struct cwl_output.link
+    /// How much of red, green and blue the screens show.
+    double tint[3];
     struct wl_list toplevels; // CWLToplevel.link
     struct wl_list keyboards; // struct cwl_keyboard.link
     /// Every key is offered as a shortcut, as while one is chosen.
@@ -284,17 +293,34 @@ struct CWLServer {
     bool protocols_ready;
 };
 
+/// What a screen is used for, which says which of the server's lists it's in.
+enum cwl_screen_role {
+    /// It isn't in any yet.
+    CWL_SCREEN_NEW,
+    CWL_SCREEN_SHOWN,
+    CWL_SCREEN_MIRROR,
+    CWL_SCREEN_OFF,
+};
+
 struct cwl_output {
     struct wl_list link;
     CWLServer *server;
     struct wlr_output *wlr_output;
+    enum cwl_screen_role role;
     struct wl_list layer_surfaces; // struct cwl_layer_surface.link
     /// The output's box less the exclusive zones of its layer surfaces.
     struct wlr_box usable_area;
-    /// Where it was when the screens began to be arranged.
+    /// Where it was when the screens began to be arranged, or an empty box
+    /// when no windows were on it.
     struct wlr_box box_before;
     /// Black over the screen while the session is locked.
     struct wlr_scene_rect *lock_backdrop;
+    /// The screen it shows the same as, while it's among the mirrors.
+    struct cwl_output *mirrored;
+    /// What it showed when it was turned off: nothing is kept of it then.
+    CWLScreenMode mode_before;
+    /// Whether the next picture has to come with its tint.
+    bool needs_tint;
     struct wl_listener frame;
     struct wl_listener request_state;
     struct wl_listener destroy;
@@ -375,6 +401,9 @@ struct cwl_layer_surface {
     struct wl_list link;
     CWLServer *server;
     struct cwl_output *output;
+    /// Whether it was for no screen in particular, and so goes where the
+    /// shell does.
+    bool follows_primary;
     struct wlr_layer_surface_v1 *layer_surface;
     struct wlr_scene_layer_surface_v1 *scene;
     struct wl_listener map;
@@ -612,6 +641,10 @@ void cwl_handle_new_layer_surface(struct wl_listener *listener, void *data);
 /// area. Exclusive zones are applied from the overlay layer down.
 void cwl_output_arrange_layers(struct cwl_output *output);
 
+/// Moves the layer surfaces that are for no screen in particular to the
+/// first screen, from an output and, with NULL, from every other.
+void cwl_layers_follow_primary(CWLServer *server, struct cwl_output *from);
+
 /// Closes the layer surfaces on an output that is going away.
 void cwl_output_close_layer_surfaces(struct cwl_output *output);
 
@@ -715,6 +748,17 @@ void cwl_toplevel_will_destroy(CWLToplevel *toplevel);
 
 /// The transform that has a screen the right way up as it's mounted.
 enum wl_output_transform cwl_panel_transform(struct wlr_output *output);
+
+/// Takes an output out of the screens as it's destroyed. Another is turned
+/// on when it was the last, and what's the shell's goes to the first.
+void cwl_screens_remove(struct cwl_output *output);
+
+/// Adds an output to those windows are on, at a place among them or, with
+/// NULL, to the right of the rest.
+void cwl_screens_show(struct cwl_output *output, const struct wlr_box *at);
+
+/// Shows the next picture, with the output's tint if it needs it.
+void cwl_screens_draw(struct cwl_output *output, struct wlr_scene_output *scene_output);
 
 /// Serves the screens' arrangement to apps, and takes theirs.
 bool cwl_screens_init(CWLServer *server);
