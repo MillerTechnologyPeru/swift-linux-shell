@@ -30,6 +30,14 @@ const char *cwl_wlroots_version(void) {
     return WLR_VERSION_STR;
 }
 
+bool cwl_has_effects_renderer(void) {
+#ifdef CACAO_SCENEFX
+    return true;
+#else
+    return false;
+#endif
+}
+
 // MARK: Outputs
 
 static void output_frame(struct wl_listener *listener, void *data) {
@@ -990,6 +998,10 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     }
 #ifdef CACAO_SCENEFX
     // SceneFX draws its effects with a renderer of its own, on OpenGL ES.
+    if (cwl_backend_draws_in_software(server->backend)) {
+        wlr_log(WLR_ERROR, "No GPU to draw effects with; WLR_RENDERER_ALLOW_SOFTWARE=1 draws them without one");
+        goto fail;
+    }
     server->renderer = fx_renderer_create(server->backend);
 #else
     server->renderer = wlr_renderer_autocreate(server->backend);
@@ -1015,6 +1027,7 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
 
     // Bottom to top: background, bottom, windows, top, overlay.
     server->scene = wlr_scene_create();
+    cwl_server_init_blur(server);
     server->scene_layout = wlr_scene_attach_output_layout(server->scene, server->output_layout);
     server->layers[ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND] = wlr_scene_tree_create(&server->scene->tree);
     server->layers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM] = wlr_scene_tree_create(&server->scene->tree);
@@ -1313,6 +1326,7 @@ void cwl_server_keyboard_enter(CWLServer *server, struct wlr_surface *surface) {
 #else
 
 const char *cwl_wlroots_version(void) { return NULL; }
+bool cwl_has_effects_renderer(void) { return false; }
 CWLServer *cwl_server_create(CWLServerCallbacks callbacks) { return NULL; }
 const char *cwl_server_start(CWLServer *server) { return NULL; }
 void cwl_server_run(CWLServer *server) {}
