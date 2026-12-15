@@ -94,6 +94,14 @@ final class WindowServer {
                 Unmanaged<WindowServer>.fromOpaque(context).takeUnretainedValue().usableAreaChanged(area)
             }
         }
+        callbacks.modifiers_changed = { context, modifiers in
+            guard let context else { return }
+            nonisolated(unsafe) let unsafeContext = context
+            MainActor.assumeIsolated {
+                let server = Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue()
+                server.policy.modifiersChanged(modifiers, server: server)
+            }
+        }
         callbacks.screens_changed = { context, arranged in
             guard let context else { return }
             nonisolated(unsafe) let unsafeContext = context
@@ -539,6 +547,12 @@ final class WindowServer {
     /// Asks the shell to show an action's dialog, such as Log Out….
     func requestShellAction(_ action: WindowServerActions.Action) {
         service.request(action)
+    }
+
+    /// Has the dock show the apps being switched between, or none once
+    /// it's over.
+    func showAppSwitcher(_ switcher: AppSwitcher) {
+        service.update(switcher)
     }
 
     /// A call from the shell, on the main thread.
