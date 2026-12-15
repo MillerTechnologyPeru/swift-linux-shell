@@ -154,16 +154,20 @@ final class PowerKeeper {
     /// Makes the screen or the keyboard's light a step brighter or dimmer.
     func step(_ light: Backlight?, up: Bool) {
         guard let light else { return }
-        set(light, to: light.stepped(up: up))
+        let brightness = light.stepped(up: up)
+        set(light, to: brightness)
+        LevelDisplay.shared.show(light, brightness: brightness)
     }
 
     /// Turns the keyboard's light on or off.
     func toggleKeyboardLight() {
         guard let light = Backlight.keyboard() else { return }
-        set(light, to: light.brightness > 0 ? 0 : light.maximum)
+        let brightness = light.brightness > 0 ? 0 : light.maximum
+        set(light, to: brightness)
+        LevelDisplay.shared.show(light, brightness: brightness)
     }
 
-    private func set(_ light: Backlight, to brightness: UInt32) {
+    func set(_ light: Backlight, to brightness: UInt32) {
         guard let system, brightness != light.brightness else { return }
         Task {
             do {
