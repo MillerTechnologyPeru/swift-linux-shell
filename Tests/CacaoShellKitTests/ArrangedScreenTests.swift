@@ -21,6 +21,16 @@ import Testing
         #expect((screen.width, screen.height) == (2880, 1620))
     }
 
+    @Test func aPanelMountedSidewaysIsWideTheRightWayUp() throws {
+        // A portrait panel in a landscape handheld.
+        let panel = ArrangedScreen(name: "DSI-1", pixelWidth: 1200, pixelHeight: 1920, transform: 3, panelTransform: 3)
+        #expect(panel.rotation == .none)
+        #expect((panel.width, panel.height) == (1920, 1200))
+        let turned = try #require(ArrangedScreen.changing("DSI-1", .rotation(.clockwise), in: [panel])).first
+        #expect(turned?.transform == 2)
+        #expect(turned?.width == 1200)
+    }
+
     @Test func theScreenBesideItStaysBesideIt() throws {
         let turned = try #require(ArrangedScreen.changing("eDP-1", .rotation(.clockwise), in: [left, right]))
         #expect(turned[0].transform == 3)
