@@ -20,6 +20,7 @@
 #include <wlr/types/wlr_touch.h>
 #include <wlr/util/box.h>
 #include <wlr/interfaces/wlr_keyboard.h>
+#include <wlr/types/wlr_virtual_keyboard_v1.h>
 #include <wlr/types/wlr_xdg_activation_v1.h>
 #include <wlr/xcursor.h>
 #include <wlr/types/wlr_input_method_v2.h>
@@ -165,13 +166,20 @@ void cwl_server_update_usable_area(CWLServer *server) {
 
 // MARK: Keyboards
 
+/// Whether an app made the keyboard, as an on-screen one. It has a keymap
+/// of its own, so its layouts aren't the settings' and it neither follows
+/// the one typed in nor changes it.
+static bool keyboard_is_virtual(struct cwl_keyboard *keyboard) {
+    return wlr_input_device_get_virtual_keyboard(&keyboard->wlr_keyboard->base) != NULL;
+}
+
 /// Has every keyboard type in the server's layout, keeping the modifiers
 /// each has held.
 static void keyboards_use_layout(CWLServer *server) {
     struct cwl_keyboard *keyboard;
     wl_list_for_each(keyboard, &server->keyboards, link) {
         struct wlr_keyboard_modifiers *modifiers = &keyboard->wlr_keyboard->modifiers;
-        if (modifiers->group != server->keyboard_layout) {
+        if (modifiers->group != server->keyboard_layout && !keyboard_is_virtual(keyboard)) {
             wlr_keyboard_notify_modifiers(keyboard->wlr_keyboard, modifiers->depressed, modifiers->latched,
                                           modifiers->locked, server->keyboard_layout);
         }
@@ -193,7 +201,7 @@ static void keyboard_modifiers(struct wl_listener *listener, void *data) {
                                             (CWLModifiers)wlr_keyboard_get_modifiers(keyboard->wlr_keyboard));
     }
     uint32_t layout = keyboard->wlr_keyboard->modifiers.group;
-    if (layout != server->keyboard_layout) {
+    if (layout != server->keyboard_layout && !keyboard_is_virtual(keyboard)) {
         server->keyboard_layout = layout;
         keyboards_use_layout(server);
         if (server->callbacks.keyboard_layout_changed) {
@@ -232,9 +240,10 @@ static bool handle_key(CWLServer *server, struct wlr_keyboard *wlr_keyboard, uin
         }
         uint32_t held = modifiers & (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_LOGO);
         // The keyboard's own keys for the computer, such as the volume
-        // keys, are offered with nothing held.
-        bool media = sym >= 0x1008ff00 && sym <= 0x1008ffff;
-        if ((held || media) && server->callbacks.key_shortcut &&
+        // keys, and the function keys are offered with nothing held.
+        bool media = (sym >= 0x1008ff00 && sym <= 0x1008ffff) || (sym >= XKB_KEY_F1 && sym <= XKB_KEY_F35) ||
+            sym == XKB_KEY_Print;
+        if ((held || media || server->offers_every_key) && server->callbacks.key_shortcut &&
             server->callbacks.key_shortcut(server->callbacks.context, (CWLModifiers)modifiers, xkb_keysym_to_lower(sym))) {
             return true;
         }
@@ -289,6 +298,20 @@ static void keyboard_key(struct wl_listener *listener, void *data) {
     }
     wlr_seat_set_keyboard(server->seat, keyboard->wlr_keyboard);
     wlr_seat_keyboard_notify_key(server->seat, event->time_msec, event->keycode, event->state);
+}
+
+void cwl_server_set_offers_every_key(CWLServer *server, bool offers) {
+    server->offers_every_key = offers;
+}
+
+uint32_t cwl_keysym_from_name(const char *name) {
+    return xkb_keysym_from_name(name, XKB_KEYSYM_NO_FLAGS);
+}
+
+void cwl_keysym_name(uint32_t keysym, char *name, uint32_t size) {
+    if (xkb_keysym_get_name(keysym, name, size) < 0 && size > 0) {
+        name[0] = '\0';
+    }
 }
 
 static void keyboard_destroy(struct wl_listener *listener, void *data) {
@@ -1258,6 +1281,9 @@ void cwl_server_set_cursor_theme(CWLServer *server, const char *theme, uint32_t 
 bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *variant, const char *options) { return false; }
 void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay) {}
 void cwl_server_set_keyboard_layout(CWLServer *server, uint32_t index) {}
+void cwl_server_set_offers_every_key(CWLServer *server, bool offers) {}
+uint32_t cwl_keysym_from_name(const char *name) { return 0; }
+void cwl_keysym_name(uint32_t keysym, char *name, uint32_t size) {}
 void cwl_toplevel_begin_move(CWLToplevel *toplevel) {}
 void cwl_toplevel_begin_resize(CWLToplevel *toplevel, CWLEdges edges) {}
 
