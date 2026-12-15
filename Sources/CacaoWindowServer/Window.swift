@@ -179,7 +179,7 @@ final class Window {
         guard isMapped, !isFullscreen, cwl_toplevel_wants_title_bar(toplevel) else {
             if titleBar != nil {
                 titleBar = nil
-                cwl_toplevel_set_title_bar(toplevel, nil, 0, 0, 0)
+                cwl_toplevel_set_title_bar(toplevel, nil, 0, 0, 0, 0, 0)
             }
             return
         }
@@ -188,12 +188,16 @@ final class Window {
             title: title ?? appID ?? "",
             isActive: isActive,
             isMaximized: isMaximized,
-            pressedButton: pressedTitleBarButton
+            pressedButton: pressedTitleBarButton,
+            scale: TitleBar.screenScale
         )
         guard redraw || bar != titleBar, let image = bar.draw() else { return }
         titleBar = bar
         image.data.withUnsafeBytes { pixels in
-            cwl_toplevel_set_title_bar(toplevel, pixels.baseAddress, Int32(image.width), Int32(image.height), Int32(image.bytesPerRow))
+            cwl_toplevel_set_title_bar(
+                toplevel, pixels.baseAddress, Int32(image.width), Int32(image.height), Int32(image.bytesPerRow),
+                Int32(bar.width), Int32(TitleBar.height)
+            )
         }
     }
 
