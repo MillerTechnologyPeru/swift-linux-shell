@@ -182,6 +182,15 @@ final class Window {
         }
     }
 
+    /// What of the window buttons in that title bar the pointer is over.
+    var titleBarHover = TitleBar.Hover() {
+        didSet {
+            if titleBarHover != oldValue {
+                updateTitleBar()
+            }
+        }
+    }
+
     /// The title bar as last drawn, or nil when the window has none.
     private(set) var titleBar: TitleBar?
 
@@ -208,6 +217,7 @@ final class Window {
             isActive: isActive,
             isMaximized: isMaximized,
             pressedButton: pressedTitleBarButton,
+            hover: titleBarHover,
             scale: TitleBar.screenScale
         )
         guard redraw || bar != titleBar, let image = bar.draw() else { return }
