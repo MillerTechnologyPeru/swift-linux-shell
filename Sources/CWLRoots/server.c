@@ -975,6 +975,7 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     wl_list_init(&server->outputs_off);
     server->tint[0] = server->tint[1] = server->tint[2] = 1;
     wl_list_init(&server->toplevels);
+    wl_list_init(&server->fades);
     wl_list_init(&server->keyboards);
     wl_list_init(&server->pointing_devices);
     wl_list_init(&server->appmenus);
