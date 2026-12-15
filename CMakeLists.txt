@@ -37,7 +37,7 @@ else()
 endif()
 # Rounded corners on windows, and blur behind the dock and menu bar, need SceneFX, which takes the place of wlroots'
 # scene API and draws with OpenGL ES only. It isn't in Debian.
-option(CACAO_SHELL_SCENEFX "Build CacaoWindowServer on SceneFX 0.3, for rounded corners and blur. Needs wlroots 0.18" OFF)
+option(CACAO_SHELL_SCENEFX "Also build CacaoWindowServerEffects, on SceneFX 0.5, for rounded corners and blur. Needs wlroots 0.20" OFF)
 
 set(CMAKE_Swift_LANGUAGE_VERSION 6)
 set(CMAKE_C_STANDARD 11)
