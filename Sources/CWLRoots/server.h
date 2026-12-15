@@ -142,6 +142,8 @@ struct CWLServer {
     struct wl_list outputs;   // struct cwl_output.link
     struct wl_list toplevels; // CWLToplevel.link
     struct wl_list keyboards; // struct cwl_keyboard.link
+    /// Every key is offered as a shortcut, as while one is chosen.
+    bool offers_every_key;
     struct wl_list pointing_devices; // struct cwl_pointing_device.link
     /// The kinds among them, as Swift was last told.
     uint32_t pointer_kinds;
