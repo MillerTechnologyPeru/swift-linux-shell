@@ -6,6 +6,8 @@ find_package(PkgConfig REQUIRED)
 pkg_search_module(WLROOTS REQUIRED IMPORTED_TARGET wlroots-0.20 wlroots-0.18)
 pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
+# wlroots' own way to mice and touchpads, set directly by the settings.
+pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
 
 add_library(CWLRoots STATIC
   animation.c
@@ -18,6 +20,7 @@ add_library(CWLRoots STATIC
   idle.c
   layer.c
   lock.c
+  pointers.c
   protocols.c
   screens.c
   server.c
@@ -53,5 +56,6 @@ target_link_libraries(CWLRoots PRIVATE
   PkgConfig::WLROOTS
   PkgConfig::WAYLAND_SERVER
   PkgConfig::XKBCOMMON
+  PkgConfig::LIBINPUT
   # The shadow's falloff.
   m)
