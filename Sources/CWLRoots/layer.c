@@ -10,6 +10,7 @@
 #if defined(__linux__)
 
 #include <stdlib.h>
+#include <string.h>
 #include "server.h"
 
 // MARK: Keyboard
@@ -218,6 +219,23 @@ void cwl_handle_new_layer_surface(struct wl_listener *listener, void *data) {
     wl_list_insert(&output->layer_surfaces, &surface->link);
 }
 
+/// Whether a surface is a dock that hides itself: windows have its room.
+static bool keeps_no_room(struct cwl_layer_surface *surface) {
+    const char *namespace = surface->layer_surface->namespace;
+    return surface->server->dock_hides && namespace && strcmp(namespace, "cacao-dock") == 0;
+}
+
+void cwl_server_set_dock_hides(CWLServer *server, bool hides) {
+    if (server->dock_hides == hides) {
+        return;
+    }
+    server->dock_hides = hides;
+    struct cwl_output *output;
+    wl_list_for_each(output, &server->outputs, link) {
+        cwl_output_arrange_layers(output);
+    }
+}
+
 void cwl_output_arrange_layers(struct cwl_output *output) {
     struct wlr_box full_area;
     wlr_output_layout_get_box(output->server->output_layout, output->wlr_output, &full_area);
@@ -238,7 +256,11 @@ void cwl_output_arrange_layers(struct cwl_output *output) {
                     (layer_surface->current.exclusive_zone > 0) != reserving) {
                     continue;
                 }
+                struct wlr_box left = usable_area;
                 wlr_scene_layer_surface_v1_configure(surface->scene, &full_area, &usable_area);
+                if (keeps_no_room(surface)) {
+                    usable_area = left;
+                }
                 clip_to_screen(surface, &full_area);
             }
         }
@@ -290,5 +312,9 @@ void cwl_output_close_layer_surfaces(struct cwl_output *output) {
         wlr_layer_surface_v1_destroy(surface->layer_surface);
     }
 }
+
+#else
+
+void cwl_server_set_dock_hides(CWLServer *server, bool hides) {}
 
 #endif
