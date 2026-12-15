@@ -71,6 +71,10 @@ struct CacaoDockApp: App {
 /// The apps the dock shows.
 enum Launchers {
 
+    /// How many launchers the dock has room for at the least, so one that
+    /// opens with a few has room for apps kept or running later.
+    static let minimumRoom = 12
+
     /// How many launchers a dock nobody has changed starts with.
     static let limit = 12
 
