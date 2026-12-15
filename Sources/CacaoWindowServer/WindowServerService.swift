@@ -10,8 +10,8 @@ import Foundation
 /// The window server's interface to the shell on the session bus,
 /// `org.pureswift.Cacao.WindowServer1`: which window has focus, for the
 /// menu bar to show its menus, the session's actions, Log Out and Force
-/// Quit, the keyboard's layouts, the screens, for Settings to turn and
-/// scale, the kinds of pointing device, and the keys pressed for a new
+/// Quit, the keyboard's layouts, the screens, for Settings to arrange, the
+/// kinds of pointing device, and the keys pressed for a new
 /// shortcut.
 ///
 /// The event loop keeps the main thread, so the service runs on its own.
@@ -36,7 +36,7 @@ final class WindowServerService: Sendable {
         case forceQuit(appID: String)
         case selectKeyboardLayout(Int)
         /// With what's told whether it was changed.
-        case changeScreen(String, ArrangedScreen.Change, reply: @Sendable (Bool) -> Void)
+        case changeScreens(ScreenList.Request, reply: @Sendable (Bool) -> Void)
         /// With what's told the keys pressed, or an empty string.
         case recordShortcut(reply: @Sendable (String) -> Void)
     }
@@ -147,22 +147,24 @@ final class WindowServerService: Sendable {
         }
     }
 
-    /// Turns or scales a screen on the main thread, or throws when it can't
-    /// be so.
-    private static func changeScreen(
-        _ arguments: [DBusMessageArgument],
+    /// A method that has the screens arranged on the main thread, or throws
+    /// when they can't be so.
+    private static func method(
+        _ method: ScreenList.Method,
         perform: @escaping @Sendable (Call) -> Void
-    ) async throws -> [DBusMessageArgument] {
-        guard let (name, change) = ScreenList.change(from: arguments) else {
-            throw DBusError(name: .invalidArguments, message: "Expected a screen's name, and 0, 90, 180 or 270 degrees or a scale")
+    ) -> DBusInterfaceImplementation.Method {
+        .init(name: method.name, inputSignature: method.signature, inputNames: method.argumentNames) { call in
+            guard let request = method.request(call.arguments) else {
+                throw DBusError(name: .invalidArguments, message: "\(method.name.rawValue) takes \(method.argumentNames.joined(separator: ", "))")
+            }
+            let isChanged = await withCheckedContinuation { continuation in
+                perform(.changeScreens(request) { continuation.resume(returning: $0) })
+            }
+            guard isChanged else {
+                throw DBusError(name: .failed, message: "The screens can't be that way")
+            }
+            return []
         }
-        let isChanged = await withCheckedContinuation { continuation in
-            perform(.changeScreen(name, change) { continuation.resume(returning: $0) })
-        }
-        guard isChanged else {
-            throw DBusError(name: .failed, message: "The window server refused that for \(name)")
-        }
-        return []
     }
 
     private static func interface(_ current: Current, perform: @escaping @Sendable (Call) -> Void) -> DBusInterfaceImplementation {
@@ -213,20 +215,6 @@ final class WindowServerService: Sendable {
                     ScreenList.arguments(for: await current.screens)
                 },
                 .init(
-                    name: ScreenList.rotateScreen,
-                    inputSignature: ScreenList.rotateSignature,
-                    inputNames: ScreenList.rotateArgumentNames
-                ) { call in
-                    try await Self.changeScreen(call.arguments, perform: perform)
-                },
-                .init(
-                    name: ScreenList.scaleScreen,
-                    inputSignature: ScreenList.scaleSignature,
-                    inputNames: ScreenList.scaleArgumentNames
-                ) { call in
-                    try await Self.changeScreen(call.arguments, perform: perform)
-                },
-                .init(
                     name: KeyboardShortcuts.recordShortcut,
                     outputSignature: DBusSignature(rawValue: "s")!,
                     outputNames: ["keys"]
@@ -243,7 +231,7 @@ final class WindowServerService: Sendable {
                 ) { _ in
                     PointingDevices.arguments(for: await current.pointingDevices)
                 },
-            ],
+            ] + ScreenList.methods.map { Self.method($0, perform: perform) },
             signals: [
                 .init(
                     name: FocusedWindow.focusChanged,
