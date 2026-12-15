@@ -30,8 +30,23 @@ public struct DesktopNotification: Identifiable, Equatable, Sendable {
 
     public var urgency: Urgency
 
-    /// Whether the app makes its own sound, or wants none.
+    /// Whether the app makes its own sound, or wants none, or is to make
+    /// none.
     public var isSilent: Bool
+
+    /// The app the settings' rules go by: its desktop entry's ID, or its
+    /// name where it has none.
+    public var appID: String
+
+    /// Whether it's gone once its banner is, in place of staying in the
+    /// list.
+    public var isTransient: Bool
+
+    /// Whether it stays after one of its actions is chosen.
+    public var isResident: Bool
+
+    /// Whether a banner shows it, or only the list.
+    public var showsBanner = true
 
     public struct Action: Equatable, Sendable {
         public var key: String
@@ -60,7 +75,10 @@ public struct DesktopNotification: Identifiable, Equatable, Sendable {
         actions: [Action] = [],
         expireTimeout: Int32 = -1,
         urgency: Urgency = .normal,
-        isSilent: Bool = false
+        isSilent: Bool = false,
+        appID: String = "",
+        isTransient: Bool = false,
+        isResident: Bool = false
     ) {
         self.id = id
         self.appName = appName
@@ -71,6 +89,9 @@ public struct DesktopNotification: Identifiable, Equatable, Sendable {
         self.expireTimeout = expireTimeout
         self.urgency = urgency
         self.isSilent = isSilent
+        self.appID = appID.isEmpty ? appName : appID
+        self.isTransient = isTransient
+        self.isResident = isResident
     }
 
     /// Whether clicking the banner does something.
@@ -118,13 +139,31 @@ public actor NotificationServer {
 
     private let continuation: AsyncStream<Event>.Continuation
 
-    /// The notifications not closed yet, by their IDs.
-    public private(set) var open = Set<UInt32>()
+    /// How many notifications are kept. The oldest go first.
+    static let limit = 50
+
+    /// The notifications not closed yet, the newest first: those with a
+    /// banner, and those kept in the list after it.
+    public private(set) var kept: [DesktopNotification] = []
+
+    /// The IDs of those.
+    public var open: Set<UInt32> { Set(kept.map(\.id)) }
+
+    /// What the settings have apps do.
+    private var rules = NotificationRules()
+
+    /// The desktop entry's ID for an app, by the `desktop-entry` hint it
+    /// gives, if any, and its name.
+    private let entryID: @Sendable (_ hint: String?, _ name: String) async -> String?
 
     private var nextID: UInt32 = 1
 
-    public init(connection: DBusConnection) {
+    public init(
+        connection: DBusConnection,
+        entryID: @escaping @Sendable (_ hint: String?, _ name: String) async -> String? = { hint, _ in hint }
+    ) {
         self.connection = connection
+        self.entryID = entryID
         (events, continuation) = AsyncStream.makeStream(of: Event.self)
     }
 
@@ -134,7 +173,7 @@ public actor NotificationServer {
     ///   process does, nothing is served.
     @discardableResult
     public func start() async throws -> Bool {
-        await connection.export(DBusExportedObject([implementation()]), at: ShellDBus.notificationsPath)
+        await connection.export(DBusExportedObject([implementation(), lockScreenInterface()]), at: ShellDBus.notificationsPath)
         let result = try await connection.requestName(ShellDBus.notificationsName)
         guard result == .primaryOwner || result == .alreadyOwner else {
             await connection.unexport(at: ShellDBus.notificationsPath)
@@ -145,25 +184,50 @@ public actor NotificationServer {
 
     // MARK: From the UI
 
+    /// Follows the settings from here on.
+    public func follow(_ rules: NotificationRules) async {
+        guard rules != self.rules else { return }
+        self.rules = rules
+        await lockScreenChanged()
+    }
+
+    /// A notification's banner went away by itself. It stays in the list,
+    /// unless its app wants it gone.
+    public func bannerEnded(_ id: UInt32) async {
+        guard let notification = kept.first(where: { $0.id == id }), notification.isTransient else { return }
+        await close(id, reason: .expired)
+    }
+
+    /// Closes every notification, as dismissed.
+    public func closeAll() async {
+        for id in kept.map(\.id) {
+            await close(id, reason: .dismissed)
+        }
+    }
+
     /// Closes a notification, and tells its app why.
     public func close(_ id: UInt32, reason: NotificationCloseReason) async {
-        guard open.remove(id) != nil else { return }
+        guard let index = kept.firstIndex(where: { $0.id == id }) else { return }
+        kept.remove(at: index)
         continuation.yield(.closed(id: id))
         try? await connection.emit(Self.notificationClosed, arguments: [.uint32(id), .uint32(reason.rawValue)])
+        await lockScreenChanged()
     }
 
     /// The user chose one of a notification's actions, or clicked a banner
-    /// with a default one. The notification closes, as dismissed.
+    /// with a default one. The notification closes, as dismissed, unless
+    /// its app has it stay.
     public func invoke(_ id: UInt32, action key: String) async {
-        guard open.contains(id) else { return }
+        guard let notification = kept.first(where: { $0.id == id }) else { return }
         try? await connection.emit(Self.actionInvoked, arguments: [.uint32(id), .string(key)])
+        guard !notification.isResident else { return }
         await close(id, reason: .dismissed)
     }
 
     // MARK: From apps
 
     /// Posts a notification from `Notify`'s arguments, and returns its ID.
-    func post(_ arguments: [DBusMessageArgument]) throws -> UInt32 {
+    func post(_ arguments: [DBusMessageArgument]) async throws -> UInt32 {
         guard arguments.count == 8,
               case let .string(appName) = arguments[0],
               case let .uint32(replacesID) = arguments[1],
@@ -175,13 +239,6 @@ public actor NotificationServer {
         else {
             throw DBusError(name: .invalidArguments, message: "Notify takes susssasa{sv}i")
         }
-        let id: UInt32
-        if replacesID != 0, open.contains(replacesID) {
-            id = replacesID
-        } else {
-            id = nextID
-            nextID = nextID == .max ? 1 : nextID + 1
-        }
         // Actions come as pairs: a key, then its label.
         let strings = actionList.compactMap(\.stringValue)
         var actions: [DesktopNotification.Action] = []
@@ -192,6 +249,9 @@ public actor NotificationServer {
         }
         var urgency = DesktopNotification.Urgency.normal
         var isSilent = false
+        var isTransient = false
+        var isResident = false
+        var entryHint: String?
         if case let .dictionary(hints) = arguments[6] {
             for entry in hints {
                 var value = entry.value
@@ -203,12 +263,30 @@ public actor NotificationServer {
                     urgency = DesktopNotification.Urgency(rawValue: byte) ?? urgency
                 case let ("suppress-sound", .boolean(isOn)):
                     isSilent = isOn
+                case let ("transient", .boolean(isOn)):
+                    isTransient = isOn
+                case let ("resident", .boolean(isOn)):
+                    isResident = isOn
+                case let ("desktop-entry", .string(entry)) where !entry.isEmpty:
+                    // Some give the file's name.
+                    entryHint = entry.hasSuffix(".desktop") ? String(entry.dropLast(8)) : entry
                 default:
                     break
                 }
             }
         }
-        let notification = DesktopNotification(
+        let appID = await entryID(entryHint, appName) ?? entryHint ?? appName
+        let id: UInt32
+        let replaced = kept.firstIndex { $0.id == replacesID }
+        if replaced != nil {
+            id = replacesID
+        } else {
+            id = nextID
+            nextID = nextID == .max ? 1 : nextID + 1
+        }
+        // An app that's to show nothing isn't told so: it has its ID.
+        guard rules.allows(appID) else { return id }
+        var notification = DesktopNotification(
             id: id,
             appName: appName,
             appIcon: appIcon,
@@ -217,10 +295,26 @@ public actor NotificationServer {
             actions: actions,
             expireTimeout: expireTimeout,
             urgency: urgency,
-            isSilent: isSilent
+            isSilent: isSilent || !rules.makesSound(appID),
+            appID: appID,
+            isTransient: isTransient,
+            isResident: isResident
         )
-        open.insert(id)
+        // What's critical is shown whatever the settings are.
+        notification.showsBanner = urgency == .critical || rules.showsBanner(appID)
+        if let replaced {
+            kept.remove(at: replaced)
+        }
+        kept.insert(notification, at: 0)
         continuation.yield(.posted(notification))
+        if !notification.showsBanner, isTransient {
+            // With no banner there's nowhere for it to be.
+            await close(id, reason: .expired)
+        }
+        while kept.count > Self.limit, let oldest = kept.last {
+            await close(oldest.id, reason: .expired)
+        }
+        await lockScreenChanged()
         return id
     }
 
@@ -291,6 +385,46 @@ public actor NotificationServer {
                     signature: DBusSignature(rawValue: "us")!,
                     argumentNames: ["id", "action_key"]
                 ),
+            ]
+        )
+    }
+
+    // MARK: The lock screen
+
+    /// What the lock screen may show, the newest first.
+    var onLockScreen: [LockScreenNotification] {
+        kept.compactMap { notification in
+            guard rules.showsOnLockScreen(notification.appID) else { return nil }
+            let showsDetails = rules.showsDetailsOnLockScreen(notification.appID)
+            return LockScreenNotification(
+                id: notification.id,
+                appName: notification.appName,
+                summary: showsDetails ? notification.summary : "",
+                body: showsDetails ? notification.body : ""
+            )
+        }
+    }
+
+    private func lockScreenChanged() async {
+        try? await connection.emit(LockScreenNotification.changed, arguments: [])
+    }
+
+    /// The shell's own interface, for the lock screen, which is a program
+    /// of its own.
+    private func lockScreenInterface() -> DBusInterfaceImplementation {
+        DBusInterfaceImplementation(
+            name: LockScreenNotification.interface,
+            methods: [
+                .init(
+                    name: LockScreenNotification.method,
+                    outputSignature: LockScreenNotification.signature,
+                    outputNames: ["notifications"]
+                ) { [weak self] _ in
+                    [LockScreenNotification.argument(await self?.onLockScreen ?? [])]
+                }
+            ],
+            signals: [
+                .init(name: LockScreenNotification.changed.name, signature: DBusSignature(rawValue: "")!, argumentNames: [])
             ]
         )
     }
