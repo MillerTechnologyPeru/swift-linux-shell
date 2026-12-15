@@ -149,6 +149,8 @@ typedef struct CWLServerCallbacks {
     /// key; false sends it to the focused window. Switching VTs never gets
     /// here.
     bool (*key_shortcut)(void *context, CWLModifiers modifiers, uint32_t keysym);
+    /// The modifiers held on a keyboard changed, as when Command is let go.
+    void (*modifiers_changed)(void *context, CWLModifiers modifiers);
     /// A window's title bar needs drawing: it came to want one, or stopped,
     /// or its content changed size. See `cwl_toplevel_wants_title_bar`.
     void (*toplevel_title_bar_changed)(void *context, CWLToplevel *toplevel);
