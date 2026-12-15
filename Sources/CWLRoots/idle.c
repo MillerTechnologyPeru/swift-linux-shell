@@ -5,19 +5,22 @@
 //  Idleness: how long since anyone pressed a key or moved the pointer.
 //  Apps hear over ext-idle-notify, as swayidle and the like do, and hold
 //  it off over idle-inhibit, as a video player does while it plays. Swift
-//  is told after a while of its own choosing, to turn the screens off and
-//  lock them. The screens come back on with the next key or pointer move.
+//  is told after a while of its own choosing, and again after others, to
+//  dim the screens, turn them off and lock them, and have the computer
+//  sleep. The screens come back on with the next key or pointer move.
 //
 
 #include "CWLRoots.h"
 
 #if defined(__linux__)
 
+#include <math.h>
 #include <stdlib.h>
 #include <wlr/types/wlr_idle_inhibit_v1.h>
 #include <wlr/types/wlr_idle_notify_v1.h>
 #include <wlr/types/wlr_layer_shell_v1.h>
 #include <wlr/types/wlr_output.h>
+#include <wlr/types/wlr_output_layout.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include "server.h"
 
@@ -48,7 +51,15 @@ static bool is_inhibited(CWLServer *server) {
 /// Starts the wait over, or ends it with no timeout.
 static void rearm(CWLServer *server) {
     if (server->idle_timer) {
-        wl_event_source_timer_update(server->idle_timer, (int)server->idle_timeout * 1000);
+        server->idle_wait = server->idle_timeout;
+        wl_event_source_timer_update(server->idle_timer, (int)server->idle_wait * 1000);
+    }
+}
+
+void cwl_server_wait_idle(CWLServer *server, uint32_t seconds) {
+    if (server->idle_timer && seconds > 0) {
+        server->idle_wait = seconds;
+        wl_event_source_timer_update(server->idle_timer, (int)seconds * 1000);
     }
 }
 
@@ -59,11 +70,11 @@ static int idle_timeout(void *data) {
     bool inhibited = is_inhibited(server);
     wlr_idle_notifier_v1_set_inhibited(server->idle_notifier, inhibited);
     if (inhibited) {
-        rearm(server);
+        cwl_server_wait_idle(server, server->idle_wait);
         return 0;
     }
-    // Told once, until someone is back.
-    if (!server->idle && server->callbacks.idle) {
+    // Not again until it's asked for, or someone is back.
+    if (server->callbacks.idle) {
         server->idle = true;
         server->callbacks.idle(server->callbacks.context);
     }
@@ -109,8 +120,73 @@ void cwl_idle_activity(CWLServer *server) {
     // Someone is back.
     cwl_server_set_screens_on(server, true);
     wlr_idle_notifier_v1_notify_activity(server->idle_notifier, server->seat);
+    bool was_idle = server->idle;
     server->idle = false;
     rearm(server);
+    if (was_idle && server->callbacks.idle_ended) {
+        server->callbacks.idle_ended(server->callbacks.context);
+    }
+}
+
+void cwl_server_note_activity(CWLServer *server) {
+    cwl_idle_activity(server);
+}
+
+// MARK: Dimming
+
+/// How long the screens take to darken, in milliseconds, and how often they
+/// do a little.
+static const int dimming_duration = 1000;
+static const int dimming_interval = 32;
+
+static void show_dimming(CWLServer *server) {
+    if (server->dimming <= 0) {
+        if (server->dimmer) {
+            wlr_scene_node_destroy(&server->dimmer->node);
+            server->dimmer = NULL;
+        }
+        return;
+    }
+    float color[4] = {0, 0, 0, (float)server->dimming};
+    struct wlr_box box;
+    wlr_output_layout_get_box(server->output_layout, NULL, &box);
+    if (!server->dimmer) {
+        server->dimmer = wlr_scene_rect_create(&server->scene->tree, box.width, box.height, color);
+        if (!server->dimmer) {
+            return;
+        }
+    }
+    wlr_scene_rect_set_color(server->dimmer, color);
+    wlr_scene_rect_set_size(server->dimmer, box.width, box.height);
+    wlr_scene_node_set_position(&server->dimmer->node, box.x, box.y);
+    wlr_scene_node_raise_to_top(&server->dimmer->node);
+}
+
+static int dimming_tick(void *data) {
+    CWLServer *server = data;
+    double step = server->dimming_goal * dimming_interval / dimming_duration;
+    server->dimming = fmin(server->dimming + step, server->dimming_goal);
+    show_dimming(server);
+    if (server->dimming < server->dimming_goal) {
+        wl_event_source_timer_update(server->dimming_timer, dimming_interval);
+    }
+    return 0;
+}
+
+void cwl_server_set_dimming(CWLServer *server, double amount) {
+    server->dimming_goal = fmin(fmax(amount, 0), 1);
+    if (server->dimming_goal > 0 && server->effects && !server->dimming_timer) {
+        server->dimming_timer = wl_event_loop_add_timer(wl_display_get_event_loop(server->display), dimming_tick, server);
+    }
+    if (server->dimming_goal > 0 && server->effects && server->dimming_timer) {
+        wl_event_source_timer_update(server->dimming_timer, dimming_interval);
+        return;
+    }
+    if (server->dimming_timer) {
+        wl_event_source_timer_update(server->dimming_timer, 0);
+    }
+    server->dimming = server->dimming_goal;
+    show_dimming(server);
 }
 
 void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds) {
@@ -168,6 +244,10 @@ void cwl_idle_finish(CWLServer *server) {
         wl_event_source_remove(server->idle_timer);
         server->idle_timer = NULL;
     }
+    if (server->dimming_timer) {
+        wl_event_source_remove(server->dimming_timer);
+        server->dimming_timer = NULL;
+    }
     if (server->idle_ready) {
         server->idle_ready = false;
         wl_list_remove(&server->new_idle_inhibitor.link);
@@ -177,6 +257,9 @@ void cwl_idle_finish(CWLServer *server) {
 #else
 
 void cwl_server_set_idle_timeout(CWLServer *server, uint32_t seconds) {}
+void cwl_server_wait_idle(CWLServer *server, uint32_t seconds) {}
+void cwl_server_note_activity(CWLServer *server) {}
+void cwl_server_set_dimming(CWLServer *server, double amount) {}
 void cwl_server_set_screens_on(CWLServer *server, bool on) {}
 bool cwl_server_screens_are_on(CWLServer *server) { return true; }
 
