@@ -23,10 +23,11 @@ public struct ScreenPlacement: Equatable, Codable, Sendable, CustomStringConvert
 
     public var scale: Double
 
-    /// Its Wayland output transform: see `ScreenRotation`.
-    public var transform: Int
+    /// Its Wayland output transform: see `ScreenRotation`. It's `nil` in a
+    /// file from before it was kept.
+    public var transform: Int?
 
-    public init(name: String, model: String? = nil, x: Int, y: Int, scale: Double = 1, transform: Int = 0) {
+    public init(name: String, model: String? = nil, x: Int, y: Int, scale: Double = 1, transform: Int? = 0) {
         self.name = name
         self.model = model.flatMap { $0.isEmpty ? nil : $0 }
         self.x = x
@@ -42,13 +43,11 @@ public struct ScreenPlacement: Equatable, Codable, Sendable, CustomStringConvert
         x = try container.decode(Int.self, forKey: .x)
         y = try container.decode(Int.self, forKey: .y)
         scale = try container.decode(Double.self, forKey: .scale)
-        // Not in a file from before it was kept.
-        let transform = try container.decodeIfPresent(Int.self, forKey: .transform) ?? 0
-        self.transform = (0 ..< 8).contains(transform) ? transform : 0
+        transform = try container.decodeIfPresent(Int.self, forKey: .transform).flatMap { (0 ..< 8).contains($0) ? $0 : nil }
     }
 
     public var description: String {
-        "\(name) at \(x),\(y)" + (scale == 1 ? "" : " ×\(scale)") + (transform == 0 ? "" : " transform \(transform)")
+        "\(name) at \(x),\(y)" + (scale == 1 ? "" : " ×\(scale)") + (transform.map { $0 == 0 ? "" : " transform \($0)" } ?? "")
     }
 }
 
@@ -82,7 +81,8 @@ public struct ScreenArrangements: Equatable, Codable, Sendable {
     }
 
     /// The arrangement kept for screens, unless one of them was another
-    /// model on the same connector, whose scale wouldn't suit this one.
+    /// model on the same connector, whose scale wouldn't suit this one. A
+    /// screen whose rotation wasn't kept stays turned as it is.
     public func placements(matching screens: [ScreenPlacement]) -> [ScreenPlacement]? {
         guard var kept = placements(for: screens.map(\.name)) else { return nil }
         for (index, screen) in screens.enumerated() {
@@ -90,6 +90,7 @@ public struct ScreenArrangements: Equatable, Codable, Sendable {
                 return nil
             }
             kept[index].model = screen.model
+            kept[index].transform = kept[index].transform ?? screen.transform
         }
         return kept
     }
