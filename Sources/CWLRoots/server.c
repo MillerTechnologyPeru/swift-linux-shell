@@ -38,7 +38,7 @@ static void output_frame(struct wl_listener *listener, void *data) {
     if (!scene_output) {
         return;
     }
-    wlr_scene_output_commit(scene_output, NULL);
+    cwl_screens_draw(output, scene_output);
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     wlr_scene_output_send_frame_done(scene_output, &now);
@@ -55,12 +55,10 @@ static void output_request_state(struct wl_listener *listener, void *data) {
 static void output_destroy(struct wl_listener *listener, void *data) {
     struct cwl_output *output = wl_container_of(listener, output, destroy);
     CWLServer *server = output->server;
-    cwl_output_close_layer_surfaces(output);
-    cwl_lock_output_destroyed(output);
+    cwl_screens_remove(output);
     wl_list_remove(&output->frame.link);
     wl_list_remove(&output->request_state.link);
     wl_list_remove(&output->destroy.link);
-    wl_list_remove(&output->link);
     free(output);
     cwl_server_update_usable_area(server);
     cwl_screens_changed(server, false);
@@ -96,6 +94,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
             .pixel_height = mode ? mode->height : wlr_output->height,
             .physical_width = wlr_output->phys_width,
             .physical_height = wlr_output->phys_height,
+            .on = true,
         };
         float scale = server->callbacks.new_screen_scale(server->callbacks.context, screen);
         if (scale > 0) {
@@ -115,11 +114,9 @@ static void server_new_output(struct wl_listener *listener, void *data) {
     wl_signal_add(&wlr_output->events.request_state, &output->request_state);
     output->destroy.notify = output_destroy;
     wl_signal_add(&wlr_output->events.destroy, &output->destroy);
-    wl_list_insert(server->outputs.prev, &output->link);
-
-    struct wlr_output_layout_output *layout_output = wlr_output_layout_add_auto(server->output_layout, wlr_output);
-    struct wlr_scene_output *scene_output = wlr_scene_output_create(server->scene, wlr_output);
-    wlr_scene_output_layout_add_output(server->scene_layout, layout_output, scene_output);
+    wl_list_init(&output->link);
+    output->needs_tint = true;
+    cwl_screens_show(output, NULL);
 
     // Show the cursor from the start, before the pointer first moves: an
     // output shows it only once it has moved, so warp it, to the middle of
@@ -914,6 +911,9 @@ CWLServer *cwl_server_create(CWLServerCallbacks callbacks) {
     server->key_repeat_rate = 25;
     server->key_repeat_delay = 600;
     wl_list_init(&server->outputs);
+    wl_list_init(&server->mirrors);
+    wl_list_init(&server->outputs_off);
+    server->tint[0] = server->tint[1] = server->tint[2] = 1;
     wl_list_init(&server->toplevels);
     wl_list_init(&server->keyboards);
     wl_list_init(&server->pointing_devices);
