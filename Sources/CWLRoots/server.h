@@ -77,8 +77,8 @@ enum cwl_node_kind {
     CWL_NODE_LAYER_SURFACE = 2
 };
 
-/// How many spaces there are.
-#define CWL_SPACE_COUNT 4
+/// How many spaces there can be. Swift keeps to as many as there are to be.
+#define CWL_SPACE_COUNT 36
 
 struct CWLServer {
     CWLServerCallbacks callbacks;
@@ -124,8 +124,15 @@ struct CWLServer {
     bool idle_ready;
     /// Seconds without input until Swift is told; 0 for never.
     uint32_t idle_timeout;
+    /// Seconds the timer was last set for.
+    uint32_t idle_wait;
     /// Whether Swift was told, and no one has been back since.
     bool idle;
+    /// What darkens the screens, how much it does now and will, and its
+    /// fading.
+    struct wlr_scene_rect *dimmer;
+    double dimming, dimming_goal;
+    struct wl_event_source *dimming_timer;
     /// Whether the screens were turned off for idleness.
     bool screens_off;
     /// The key that turned them back on, until it's let go: it isn't
@@ -237,6 +244,10 @@ struct CWLServer {
     enum cwl_cursor_mode cursor_mode;
     CWLToplevel *grabbed;
     double grab_x, grab_y;
+    /// Where the window being moved would go, or NULL.
+    struct wlr_scene_rect *drop_area;
+    /// Whether the pointer is in the corner that's told of.
+    bool in_hot_corner;
     struct wlr_box grab_box;
     uint32_t resize_edges;
     /// The window whose title bar the left button went down on, until it
