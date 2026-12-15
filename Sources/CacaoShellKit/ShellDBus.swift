@@ -110,6 +110,11 @@ public enum ShellDBus {
     public static let upowerDeviceInterface = DBusInterface(rawValue: "org.freedesktop.UPower.Device")!
     public static let upowerDisplayDevicePath = DBusObjectPath(rawValue: "/org/freedesktop/UPower/devices/DisplayDevice")!
 
+    /// The computer's clock and time zone.
+    public static let timedateName = DBusBusName(rawValue: "org.freedesktop.timedate1")!
+    public static let timedatePath = DBusObjectPath(rawValue: "/org/freedesktop/timedate1")!
+    public static let timedateInterface = DBusInterface(rawValue: "org.freedesktop.timedate1")!
+
     /// Bluetooth, from BlueZ on the system bus: its adapters and devices
     /// are objects under the root, listed by its object manager.
     public static let bluezName = DBusBusName(rawValue: "org.bluez")!
