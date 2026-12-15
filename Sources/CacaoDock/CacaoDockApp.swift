@@ -49,8 +49,8 @@ struct CacaoDockApp: App {
             isOpaque: false
         )
 
-        // Every app, over the whole screen and everything on it, taking
-        // the keyboard for its search.
+        // Every app, over the whole screen and everything on it, the menu
+        // bar and the dock too, taking the keyboard for its search.
         Window("Apps", id: AppGrid.windowID) {
             AppGridWindow()
         }
@@ -58,6 +58,7 @@ struct CacaoDockApp: App {
         .windowLayer(
             .overlay,
             edges: [.top, .bottom, .leading, .trailing],
+            exclusiveZone: -1,
             keyboardInteractivity: .exclusive,
             namespace: "cacao-apps",
             isOpaque: false
