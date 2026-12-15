@@ -109,6 +109,44 @@ public extension DesktopOption<Bool> {
 
     /// Whether that's from sunset to sunrise, in place of between two times.
     static let nightLightFollowsSun = DesktopOption(NightLight.namespace, "night-light-schedule-automatic", default: true)
+
+    /// Whether notifications show banners; not, with Do Not Disturb.
+    static let showsBanners = DesktopOption("org.gnome.desktop.notifications", "show-banners", default: true)
+
+    /// Whether the lock screen has the notifications that came.
+    static let notifiesOnLockScreen = DesktopOption("org.gnome.desktop.notifications", "show-in-lock-screen", default: true)
+
+    /// Whether disks and cards are mounted as they're put in, and whether
+    /// something is done about what's on them then.
+    static let mountsMedia = DesktopOption("org.gnome.desktop.media-handling", "automount", default: true)
+
+    static let neverAsksAboutMedia = DesktopOption("org.gnome.desktop.media-handling", "autorun-never", default: false)
+}
+
+public extension DesktopOption<[String]> {
+
+    /// The apps that notified, for Settings to list.
+    static let notifyingApps = DesktopOption("org.gnome.desktop.notifications", "application-children", default: [])
+
+    /// The apps each rule is for, by ID. GNOME keeps these under a path for
+    /// each app, which the portal has no way to say.
+    static let appsWithoutNotifications = DesktopOption("org.pureswift.cacao.notifications", "off", default: [])
+
+    static let appsWithoutBanners = DesktopOption("org.pureswift.cacao.notifications", "without-banners", default: [])
+
+    static let appsWithoutSounds = DesktopOption("org.pureswift.cacao.notifications", "without-sounds", default: [])
+
+    static let appsOffLockScreen = DesktopOption("org.pureswift.cacao.notifications", "not-on-lock-screen", default: [])
+
+    static let appsWithLockScreenDetails = DesktopOption("org.pureswift.cacao.notifications", "details-on-lock-screen", default: [])
+
+    /// What's done with each kind of media, by its `x-content` type; one in
+    /// none of them is asked about.
+    static let mediaStartingApp = DesktopOption("org.gnome.desktop.media-handling", "autorun-x-content-start-app", default: [])
+
+    static let mediaIgnored = DesktopOption("org.gnome.desktop.media-handling", "autorun-x-content-ignore", default: [])
+
+    static let mediaOpeningFolder = DesktopOption("org.gnome.desktop.media-handling", "autorun-x-content-open-folder", default: [])
 }
 
 public extension DesktopOption<UInt32> {
@@ -137,6 +175,11 @@ extension DesktopOptions {
         AnyOption(.eventSounds), AnyOption(.louderThanFull), AnyOption(.alertSound),
         AnyOption(.nightLight), AnyOption(.nightLightFollowsSun), AnyOption(.nightLightTemperature),
         AnyOption(.nightLightStart), AnyOption(.nightLightEnd),
+        AnyOption(.showsBanners), AnyOption(.notifiesOnLockScreen), AnyOption(.notifyingApps),
+        AnyOption(.appsWithoutNotifications), AnyOption(.appsWithoutBanners), AnyOption(.appsWithoutSounds),
+        AnyOption(.appsOffLockScreen), AnyOption(.appsWithLockScreenDetails),
+        AnyOption(.mountsMedia), AnyOption(.neverAsksAboutMedia),
+        AnyOption(.mediaStartingApp), AnyOption(.mediaIgnored), AnyOption(.mediaOpeningFolder),
     ]
 }
 
@@ -157,6 +200,10 @@ public extension DesktopOptions {
     /// they are, then again each time one changes. The stream ends when the
     /// connection to the session bus does.
     static func follow(_ namespaces: String...) -> AsyncStream<DesktopOptions> {
+        follow(namespaces)
+    }
+
+    static func follow(_ namespaces: [String]) -> AsyncStream<DesktopOptions> {
         AsyncStream { continuation in
             let task = Task {
                 defer { continuation.finish() }
@@ -198,6 +245,22 @@ public extension DesktopOptions {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+}
+
+// MARK: - Changing
+
+public extension DesktopOption {
+
+    /// Changes it for the whole desktop, through the settings service.
+    func set(_ value: Value, on connection: DBusConnection) async throws {
+        try await connection.callMethod(
+            destination: ShellDBus.settingsName,
+            path: ShellDBus.settingsPath,
+            interface: ShellDBus.settingsInterface,
+            method: DBusMember(rawValue: "Set")!,
+            arguments: [.string(namespace), .string(key), value.portalValue.variant]
+        )
     }
 }
 
