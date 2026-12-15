@@ -1,5 +1,4 @@
 module CWLRootsSystem [system] {
     header "CWLRootsSystem.h"
-    link "wlroots-0.18"
     export *
 }
