@@ -121,6 +121,69 @@ public extension DesktopOption<Bool> {
     static let mountsMedia = DesktopOption("org.gnome.desktop.media-handling", "automount", default: true)
 
     static let neverAsksAboutMedia = DesktopOption("org.gnome.desktop.media-handling", "autorun-never", default: false)
+
+    /// Whether the screens dim for a while before they turn off.
+    static let dimsWhenIdle = DesktopOption(PowerOptions.namespace, "idle-dim", default: true)
+
+    /// Whether a battery that's low puts the computer in Low Power.
+    static let savesPowerOnLowBattery = DesktopOption(PowerOptions.namespace, "power-saver-profile-on-low-battery", default: true)
+
+    /// Whether the menu bar says how full the battery is.
+    static let showsBatteryPercentage = DesktopOption("org.gnome.desktop.interface", "show-battery-percentage", default: false)
+
+    /// Whether the pointer in the top left corner shows every window.
+    static let hasHotCorner = DesktopOption("org.gnome.desktop.interface", "enable-hot-corners", default: false)
+
+    /// Whether a window dragged to an edge of the screen fills that half of
+    /// it, or all of it at the top.
+    static let tilesAtEdges = DesktopOption("org.gnome.mutter", "edge-tiling", default: true)
+
+    /// Whether spaces come as they're used, in place of a fixed number.
+    static let spacesAreDynamic = DesktopOption("org.gnome.mutter", "dynamic-workspaces", default: false)
+
+    /// Whether Command-Tab has only the apps of the space shown.
+    static let switchesWithinSpace = DesktopOption("org.gnome.shell.app-switcher", "current-workspace-only", default: false)
+}
+
+public extension DesktopOption<Int32> {
+
+    /// Seconds without input until the computer sleeps, on its power adapter
+    /// and on its battery.
+    static let sleepDelayOnPower = DesktopOption(PowerOptions.namespace, "sleep-inactive-ac-timeout", default: 900)
+
+    static let sleepDelayOnBattery = DesktopOption(PowerOptions.namespace, "sleep-inactive-battery-timeout", default: 900)
+
+    /// How many spaces there are.
+    static let spaceCount = DesktopOption("org.gnome.desktop.wm.preferences", "num-workspaces", default: 4)
+}
+
+public extension DesktopOption<IdleAction> {
+
+    /// What's done then. A computer on its adapter may be working, or
+    /// serving others, so it stays awake until it's told otherwise.
+    static let idleActionOnPower = DesktopOption(PowerOptions.namespace, "sleep-inactive-ac-type", default: .nothing)
+
+    static let idleActionOnBattery = DesktopOption(PowerOptions.namespace, "sleep-inactive-battery-type", default: .suspend)
+}
+
+public extension DesktopOption<PowerButtonAction> {
+
+    /// What the computer's power button does.
+    static let powerButton = DesktopOption(PowerOptions.namespace, "power-button-action", default: .interactive)
+}
+
+public extension DesktopOption<String> {
+
+    /// The picture behind the desktop, as a `file` URI, and the one when
+    /// it's dark; empty for the desktop's own.
+    static let wallpaper = DesktopOption("org.gnome.desktop.background", "picture-uri", default: "")
+
+    static let darkWallpaper = DesktopOption("org.gnome.desktop.background", "picture-uri-dark", default: "")
+
+    /// How it fills the screen, by GNOME's names, and the color behind it.
+    static let wallpaperPlacement = DesktopOption("org.gnome.desktop.background", "picture-options", default: "zoom")
+
+    static let wallpaperColor = DesktopOption("org.gnome.desktop.background", "primary-color", default: "#023c88")
 }
 
 public extension DesktopOption<[String]> {
@@ -180,6 +243,12 @@ extension DesktopOptions {
         AnyOption(.appsOffLockScreen), AnyOption(.appsWithLockScreenDetails),
         AnyOption(.mountsMedia), AnyOption(.neverAsksAboutMedia),
         AnyOption(.mediaStartingApp), AnyOption(.mediaIgnored), AnyOption(.mediaOpeningFolder),
+        AnyOption(.dimsWhenIdle), AnyOption(.savesPowerOnLowBattery), AnyOption(.showsBatteryPercentage),
+        AnyOption(.sleepDelayOnPower), AnyOption(.sleepDelayOnBattery),
+        AnyOption(.idleActionOnPower), AnyOption(.idleActionOnBattery), AnyOption(.powerButton),
+        AnyOption(.hasHotCorner), AnyOption(.tilesAtEdges), AnyOption(.spacesAreDynamic), AnyOption(.spaceCount),
+        AnyOption(.switchesWithinSpace),
+        AnyOption(.wallpaper), AnyOption(.darkWallpaper), AnyOption(.wallpaperPlacement), AnyOption(.wallpaperColor),
     ]
 }
 
