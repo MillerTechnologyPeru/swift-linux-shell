@@ -232,6 +232,24 @@ CWLToplevel *cwl_title_bar_at(CWLServer *server, double lx, double ly, double *x
     return toplevel;
 }
 
+void cwl_title_bar_update_hover(CWLServer *server) {
+    if (!server->callbacks.toplevel_title_bar_hover) {
+        return;
+    }
+    double x = 0, y = 0;
+    // Not while a window is dragged, picked in Exposé or locked away.
+    CWLToplevel *hovered = server->cursor_mode == CWL_CURSOR_PASSTHROUGH && !server->expose && !server->locked
+        ? cwl_title_bar_at(server, server->cursor->x, server->cursor->y, &x, &y) : NULL;
+    CWLToplevel *previous = server->title_bar_hovered;
+    server->title_bar_hovered = hovered;
+    if (previous && previous != hovered) {
+        server->callbacks.toplevel_title_bar_hover(server->callbacks.context, previous, 0, 0, false);
+    }
+    if (hovered) {
+        server->callbacks.toplevel_title_bar_hover(server->callbacks.context, hovered, x, y, true);
+    }
+}
+
 void cwl_title_bar_notify_button(CWLServer *server, CWLToplevel *toplevel, bool pressed) {
     if (!server->callbacks.toplevel_title_bar_button || !toplevel->title_bar) {
         return;
