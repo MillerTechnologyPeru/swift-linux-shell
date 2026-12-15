@@ -30,6 +30,29 @@ typedef struct CWLBox {
     int32_t height;
 } CWLBox;
 
+/// A screen as it's arranged.
+typedef struct CWLScreen {
+    /// The connector's name, such as `eDP-1`, which stays the same from
+    /// one session to the next. Valid until the screens change.
+    const char *name;
+    /// Its maker and model, each NULL when it doesn't say. Valid until the
+    /// screens change.
+    const char *make;
+    const char *model;
+    /// Where it is among the screens, and its size there, in layout
+    /// coordinates.
+    CWLBox box;
+    float scale;
+    /// How it's turned: a `wl_output_transform`, from 0 to 7.
+    int32_t transform;
+    /// Its size in pixels and in millimeters, before it's turned. The
+    /// millimeters are 0 when it doesn't say.
+    int32_t pixel_width;
+    int32_t pixel_height;
+    int32_t physical_width;
+    int32_t physical_height;
+} CWLScreen;
+
 /// Edges of a window being resized; the values are wlroots' and
 /// xdg-shell's.
 typedef enum CWLEdges {
@@ -85,6 +108,9 @@ typedef struct CWLServerCallbacks {
     /// keeping, or one came or went, and an arrangement kept for the ones
     /// there are now can be put back.
     void (*screens_changed)(void *context, bool arranged);
+    /// The scale for a screen that was just found, which isn't in the
+    /// layout yet.
+    float (*new_screen_scale)(void *context, CWLScreen screen);
     /// The lock screen went away without unlocking, a second ago, and the
     /// session is still locked with none: another should be started, as
     /// nothing else can be reached.
@@ -250,17 +276,6 @@ CWLBox cwl_server_output_box_at(CWLServer *server, int32_t x, int32_t y);
 /// The usable area of the output the pointer is on.
 CWLBox cwl_server_pointer_usable_area(CWLServer *server);
 
-/// A screen as it's arranged.
-typedef struct CWLScreen {
-    /// The connector's name, such as `eDP-1`, which stays the same from
-    /// one session to the next. Valid until the screens change.
-    const char *name;
-    /// Where it is among the screens, and its size there, in layout
-    /// coordinates.
-    CWLBox box;
-    float scale;
-} CWLScreen;
-
 /// How many screens there are.
 int32_t cwl_server_screen_count(CWLServer *server);
 
@@ -274,10 +289,11 @@ CWLScreen cwl_server_screen_at(CWLServer *server, int32_t index);
 void cwl_server_begin_arranging_screens(CWLServer *server);
 void cwl_server_end_arranging_screens(CWLServer *server);
 
-/// Moves a screen among the others, and sets its scale unless that's 0,
-/// between `cwl_server_begin_arranging_screens` and its end. False if
-/// there's no screen by the name.
-bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale);
+/// Moves a screen among the others, sets its scale unless that's 0, and
+/// turns it as the `wl_output_transform` says, between
+/// `cwl_server_begin_arranging_screens` and its end. False if there's no
+/// screen by the name, or it can't be so, and then it isn't moved.
+bool cwl_server_place_screen(CWLServer *server, const char *name, int32_t x, int32_t y, float scale, int32_t transform);
 
 /// Whether the session is locked: a lock screen asked, over
 /// ext-session-lock, and hasn't unlocked since.
@@ -327,11 +343,11 @@ bool cwl_toplevel_wants_title_bar(CWLToplevel *toplevel);
 /// killed, or, when that's unknown, its connection closed.
 void cwl_toplevel_kill(CWLToplevel *toplevel);
 
-/// Shows a title bar `height` pixels tall above the window's content, from
-/// premultiplied RGBA pixels with the top row first; with NULL pixels,
-/// takes it away. The window's frame, as `cwl_toplevel_geometry` gives it
+/// Shows a title bar `width` by `height` points above the window's content,
+/// from premultiplied RGBA pixels with the top row first, as many as suit
+/// the screens' scale; with NULL pixels, takes it away. The window's frame, as `cwl_toplevel_geometry` gives it
 /// and `cwl_toplevel_set_size` takes it, includes the title bar.
-void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32_t width, int32_t height, int32_t bytes_per_row);
+void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32_t pixel_width, int32_t pixel_height, int32_t bytes_per_row, int32_t width, int32_t height);
 
 /// Moves the window to a position in the layout.
 void cwl_toplevel_set_position(CWLToplevel *toplevel, int32_t x, int32_t y);
