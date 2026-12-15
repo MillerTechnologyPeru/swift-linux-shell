@@ -2,8 +2,8 @@
 //  VolumeStatus.swift
 //  CacaoMenuBar
 //
-//  The menu bar's volume view: the volume of the output sound plays from,
-//  with a slider, from the sound server.
+//  The volume of the output sound plays from, from the sound server, for
+//  Control Center and the keyboard's keys.
 //
 
 import CacaoSDL
@@ -13,7 +13,7 @@ import Foundation
 
 /// The volume, as the sound server says, and changing it.
 ///
-/// Without a sound server, or an output to play from, the view is empty.
+/// Without a sound server, or an output to play from, there's none to show.
 @MainActor
 final class Volume: ObservableObject {
 
@@ -102,47 +102,5 @@ final class Volume: ObservableObject {
     /// A press of a volume key.
     func step(up: Bool) {
         setVolume(state.stepped(up: up))
-    }
-}
-
-/// The speaker, with more waves the louder it is. Clicking it shows the
-/// volume slider and a switch for mute. Without a sound server it shows
-/// nothing.
-struct VolumeStatus: View {
-
-    @ObservedObject var volume = Volume.shared
-
-    @State private var isShowingSlider = false
-
-    var body: some View {
-        let state = volume.state
-        if state.isAvailable {
-            Button {
-                isShowingSlider.toggle()
-            } label: {
-                Image(systemName: state.symbolName)
-            }
-            // In the bar's own color, as the other status views are.
-            .buttonStyle(.plain)
-            .popover(isPresented: $isShowingSlider) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(state.title)
-                        .font(.system(size: 13))
-                    HStack(spacing: 8) {
-                        Image(systemName: "speaker")
-                        Slider(value: Binding(
-                            get: { volume.state.volume },
-                            set: { volume.setVolume($0) }
-                        ), in: 0 ... volume.state.limit)
-                        .frame(width: 180)
-                        Image(systemName: "speaker.wave.3")
-                    }
-                    Toggle("Mute", isOn: Binding(
-                        get: { volume.state.isMuted },
-                        set: { volume.setMuted($0) }
-                    ))
-                }
-            }
-        }
     }
 }
