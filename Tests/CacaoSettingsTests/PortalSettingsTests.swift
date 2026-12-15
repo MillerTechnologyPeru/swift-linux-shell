@@ -93,6 +93,9 @@ struct PortalSettingsTests {
                 "org.gnome.desktop.wm.preferences",
                 "org.gnome.desktop.input-sources",
                 "org.gnome.desktop.peripherals.keyboard",
+                "org.gnome.desktop.peripherals.mouse",
+                "org.gnome.desktop.peripherals.touchpad",
+                "org.gnome.desktop.peripherals.pointingstick",
                 "org.gnome.desktop.session",
                 "org.gnome.desktop.screensaver",
             ])
@@ -160,6 +163,22 @@ struct PortalSettingsTests {
             let cleared = await store.settings
             #expect(cleared.keyboardLayouts.isEmpty)
             #expect(cleared.keyboardOptions.isEmpty)
+        }
+    }
+
+    @Test func shortcuts() async throws {
+        try await withService { client, store in
+            let namespace = KeyboardShortcuts.namespace
+            try await set(client, namespace, "show-apps", .strings(["<Super>a"]))
+            try await set(client, namespace, "custom", .stringTriples([.init("Terminal", "foot", "<Super>t")]))
+            try await set(client, "org.gnome.desktop.input-sources", "per-window", .bool(true))
+
+            let settings = await store.settings
+            #expect(settings.shortcuts[.showApps] == ["<Super>a"])
+            #expect(settings.shortcuts.custom == [.init(name: "Terminal", command: "foot", keys: "<Super>t")])
+            #expect(settings.keyboardLayoutPerWindow)
+            let custom = try await read(client, namespace, "custom")
+            #expect(custom.flatMap(PortalValue.init) == .stringTriples([.init("Terminal", "foot", "<Super>t")]))
         }
     }
 
