@@ -27,7 +27,8 @@ import PackageDescription
 /// - `CPAM`: the lock screen's check of a password, through PAM.
 ///
 /// The compositor and its C targets build on Linux only. One wlroots
-/// release is pinned here: 0.18. The CMake build also takes 0.20.
+/// release is pinned here: 0.18, or 0.20 with SceneFX, which is for that
+/// one. The CMake build takes either.
 let package = Package(
     name: "CacaoShell",
     platforms: [
@@ -381,12 +382,13 @@ var compositorTargets: [Target] {
                 .linkedLibrary("input"),
                 // The shadow's falloff.
                 .linkedLibrary("m")
-            ]
+                // Whether there is a GPU for SceneFX is asked of EGL.
+            ] + (usesSceneFX ? [.linkedLibrary("EGL"), .linkedLibrary("gbm")] : [])
         ),
         // wlroots' include and library paths, from pkg-config.
         .systemLibrary(
             name: "CWLRootsSystem",
-            pkgConfig: "wlroots-0.18",
+            pkgConfig: usesSceneFX ? "wlroots-0.20" : "wlroots-0.18",
             providers: [
                 .apt(["libwlroots-0.18-dev"])
             ]
@@ -399,7 +401,7 @@ var compositorTargets: [Target] {
         // SceneFX's include and library paths, from pkg-config.
         .systemLibrary(
             name: "CSceneFXSystem",
-            pkgConfig: "scenefx-0.3"
+            pkgConfig: "scenefx-0.5"
         )
     ] : [])
 }
