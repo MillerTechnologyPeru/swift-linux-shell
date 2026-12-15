@@ -76,6 +76,7 @@ if server.hasSeatSession {
 // settings it acts on itself: effects and the cursor theme.
 server.followAppearance()
 server.followSettings()
+server.followPower()
 
 if let startupCommand {
     // WAYLAND_DISPLAY is already set, so the command connects to this server.
