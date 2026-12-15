@@ -148,7 +148,8 @@ final class WindowServer {
             nonisolated(unsafe) let unsafeContext = context
             return MainActor.assumeIsolated {
                 let server = Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue()
-                return server.policy.shortcut(Shortcut(keysym: keysym, modifiers: modifiers), server: server)
+                let shortcut = Shortcut(keysym: keysym, modifiers: modifiers)
+                return server.recorded(shortcut) || server.policy.shortcut(shortcut, server: server)
             }
         }
         callbacks.expose_requested = { context, mode, appID in
@@ -378,13 +379,71 @@ final class WindowServer {
             setCursorTheme(settings.cursorTheme, size: settings.cursorSize)
         case .keymap:
             setKeymap(settings.keymapNames, layouts: settings.usableKeyboardLayouts)
+        case .layoutPerWindow:
+            hasLayoutPerWindow = settings.keyboardLayoutPerWindow ?? false
+            focusedWindow?.keyboardLayout = keyboardLayouts.index
         case .keyRepeat:
             setKeyRepeat(settings.keyRepeat)
         case .pointers:
             setPointers(settings.pointers)
+        case .shortcuts:
+            shortcuts = ShortcutTable(settings.shortcuts)
         case .idle:
             setIdle(delay: settings.screenOffDelay, locks: settings.locksWithScreenOff)
         }
+    }
+
+    // MARK: Shortcuts
+
+    /// What the keys do, by the settings.
+    private(set) var shortcuts = ShortcutTable(KeyboardShortcuts())
+
+    /// Who asked for keys to be recorded, while the user hasn't pressed them.
+    private var recording: (id: Int, reply: @Sendable (String) -> Void)?
+
+    private var recordings = 0
+
+    /// How long the user has to press keys.
+    private static let recordingTime = Duration.seconds(20)
+
+    /// Takes the next keys pressed and replies with them, for Settings to
+    /// make them a shortcut's. Any asked for before gets none.
+    private func recordShortcut(reply: @escaping @Sendable (String) -> Void) {
+        endRecording(with: "")
+        guard let server else { return reply("") }
+        recordings += 1
+        let id = recordings
+        recording = (id, reply)
+        cwl_server_set_offers_every_key(server, true)
+        let queue = mainQueue
+        Task.detached {
+            try? await Task.sleep(for: Self.recordingTime)
+            queue.async {
+                guard let server = WindowServer.current, server.recording?.id == id else { return }
+                server.endRecording(with: "")
+            }
+        }
+    }
+
+    private func endRecording(with keys: String) {
+        guard let recording else { return }
+        self.recording = nil
+        if let server {
+            cwl_server_set_offers_every_key(server, false)
+        }
+        recording.reply(keys)
+    }
+
+    /// Takes a key while keys are recorded: every one, so none does what
+    /// it's for meanwhile.
+    private func recorded(_ shortcut: Shortcut) -> Bool {
+        guard recording != nil else { return false }
+        if shortcut.keysym == Shortcut.escape, shortcut.combination.isEmpty {
+            endRecording(with: "")
+        } else if let keys = shortcut.keys {
+            endRecording(with: keys.description)
+        }
+        return true
     }
 
     /// Has mice, touchpads and pointing sticks work as the settings say.
@@ -444,6 +503,7 @@ final class WindowServer {
         didSet {
             guard keyboardLayouts != oldValue else { return }
             service.update(keyboardLayouts)
+            focusedWindow?.keyboardLayout = keyboardLayouts.index
         }
     }
 
@@ -469,6 +529,10 @@ final class WindowServer {
         keyboardLayouts.index = index
     }
 
+    /// Whether each window has its own layout: going to a window goes back
+    /// to the one last used in it, or the first.
+    private var hasLayoutPerWindow = false
+
     private func setKeymap(_ names: KeymapNames, layouts: [KeyboardLayout]) {
         guard let server, names != keymapNames else { return }
         let description = [names.layout ?? "the session's", names.variant.flatMap { $0.allSatisfy { $0 == "," } ? nil : "variant \($0)" }, names.options.map { "options \($0)" }]
@@ -481,6 +545,9 @@ final class WindowServer {
         keymapNames = names
         // A new keymap starts at its first layout.
         keyboardLayouts = KeyboardLayoutSelection(layouts: layouts)
+        for window in windows.values {
+            window.keyboardLayout = 0
+        }
         log("Keyboard layout \(description)")
     }
 
@@ -598,6 +665,8 @@ final class WindowServer {
             selectKeyboardLayout(index)
         case let .changeScreen(name, change, reply):
             reply(changeScreen(name, change))
+        case let .recordShortcut(reply):
+            recordShortcut(reply: reply)
         }
     }
 
@@ -886,6 +955,9 @@ final class WindowServer {
             return
         }
         window.lastFocused = Window.nextFocusSerial()
+        if hasLayoutPerWindow {
+            selectKeyboardLayout(window.keyboardLayout)
+        }
         let menu = window.appMenu.map { "\($0.service) \($0.path)" } ?? "no exported menu"
         log("Focus: \(window.appID ?? "unknown app") \"\(window.title ?? "")\", \(menu)")
         service.update(window.focusedWindow)
