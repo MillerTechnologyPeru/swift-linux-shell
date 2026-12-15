@@ -271,6 +271,8 @@ extension DesktopOptions {
         AnyOption(.switchesWithinSpace),
         AnyOption(.clockFormat), AnyOption(.clockShowsWeekday), AnyOption(.clockShowsDate), AnyOption(.clockShowsSeconds),
         AnyOption(.language), AnyOption(.region),
+        AnyOption(.proxyMode), AnyOption(.proxyIgnoredHosts), AnyOption(.httpProxyHost), AnyOption(.httpProxyPort),
+        AnyOption(.httpsProxyHost), AnyOption(.httpsProxyPort), AnyOption(.socksProxyHost), AnyOption(.socksProxyPort),
         AnyOption(.wallpaper), AnyOption(.darkWallpaper), AnyOption(.wallpaperPlacement), AnyOption(.wallpaperColor),
     ]
 }
