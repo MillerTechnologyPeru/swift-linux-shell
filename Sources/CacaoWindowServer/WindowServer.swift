@@ -271,6 +271,14 @@ final class WindowServer {
                 }
             }
         }
+        callbacks.toplevel_title_bar_hover = { context, toplevel, x, y, inside in
+            WindowServer.dispatch(context, toplevel) { server, toplevel in
+                server.request(toplevel) { window in
+                    window.titleBarHover = inside
+                        ? TitleBar.hover(at: CGPoint(x: x, y: y), width: Int(window.geometry.width)) : TitleBar.Hover()
+                }
+            }
+        }
 
         guard let server = cwl_server_create(callbacks) else {
             throw .backend
@@ -330,6 +338,7 @@ final class WindowServer {
     /// apps do, and draws title bars in it: light or dark, the accent and
     /// contrast, and the window buttons' layout.
     func followAppearance() {
+        updateFrameLine()
         let queue = mainQueue
         Task.detached {
             let started = await PortalAppearanceObserver.start { appearance in
@@ -745,12 +754,20 @@ final class WindowServer {
         return nil
     }
 
+    /// The line around the frames drawn here, as Cacao has it around its own.
+    private func updateFrameLine() {
+        guard let server else { return }
+        let color = TitleBar.tokens.window.border
+        cwl_server_set_frame_line(server, color.red, color.green, color.blue, color.opacity)
+    }
+
     private func appearanceChanged(_ appearance: Appearance) {
         let tokens = StyleTokens(appearance: appearance)
         let layout = appearance.buttonLayout ?? .standard
         guard tokens != TitleBar.tokens || layout != TitleBar.layout else { return }
         TitleBar.tokens = tokens
         TitleBar.layout = layout
+        updateFrameLine()
         for window in windows.values {
             window.updateTitleBar(redraw: true)
         }
