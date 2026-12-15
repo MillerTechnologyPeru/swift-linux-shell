@@ -5,7 +5,9 @@
 
 /// The settings the window server acts on itself, as it has read them from
 /// the settings portal: the desktop's effects, the cursor theme, the
-/// keyboard's layouts and key repeat, and when the screen locks. A value it hasn't read is `nil`.
+/// keyboard's layouts and key repeat, how pointing devices work, and when
+/// the screen locks. A value it hasn't read is `nil`, or for the pointing
+/// devices the settings' default.
 public struct WindowServerSettings: Equatable, Sendable {
 
     public var effects: Bool?
@@ -24,6 +26,8 @@ public struct WindowServerSettings: Equatable, Sendable {
 
     public var keyRepeatInterval: UInt32?
 
+    public var pointers = PointerSettings()
+
     public var idleDelay: UInt32?
 
     public var locksWhenIdle: Bool?
@@ -36,6 +40,7 @@ public struct WindowServerSettings: Equatable, Sendable {
         case cursor
         case keymap
         case keyRepeat
+        case pointers
         case idle
     }
 
@@ -57,7 +62,11 @@ public struct WindowServerSettings: Equatable, Sendable {
         (keyboard, "repeat-interval"),
         (session, "idle-delay"),
         (screensaver, "lock-enabled"),
-    ]
+    ] + pointerKeys
+
+    private static let pointerKeys = PointerSettings().portalValues
+        .sorted { $0.key < $1.key }
+        .flatMap { namespace, values in values.keys.sorted().map { (namespace: namespace, key: $0) } }
 
     /// Takes a key's value, and returns what it changes. A key the window
     /// server doesn't read, or a value of another type, changes nothing.
@@ -94,7 +103,7 @@ public struct WindowServerSettings: Equatable, Sendable {
             locksWhenIdle = on
             return .idle
         default:
-            return nil
+            return pointers.take(value, namespace: namespace, key: key) ? .pointers : nil
         }
     }
 
