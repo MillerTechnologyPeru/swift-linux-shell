@@ -82,6 +82,22 @@ import Testing
         #expect(arrangements.placements(matching: [panel])?.first?.transform == 3)
     }
 
+    @Test func keepsWhatAScreenShows() throws {
+        let monitor = ScreenPlacement(
+            name: "DP-1", x: 0, y: 0, mode: ScreenMode(width: 1920, height: 1080, refresh: 144_000),
+            isOn: true, isPrimary: true, variableRefresh: true
+        )
+        let television = ScreenPlacement(name: "HDMI-A-1", x: 0, y: 0, isOn: true, isPrimary: false, mirrored: "DP-1", variableRefresh: false)
+        let panel = ScreenPlacement(name: "eDP-1", x: 0, y: 0, isOn: false, isPrimary: false, variableRefresh: false)
+        var arrangements = ScreenArrangements()
+        arrangements.keep([monitor, television, panel])
+        let read = try JSONDecoder().decode(ScreenArrangements.self, from: JSONEncoder().encode(arrangements))
+        #expect(read.placements(matching: [monitor, television, panel]) == [monitor, television, panel])
+        // A file can't leave every screen off.
+        arrangements.keep([panel])
+        #expect(arrangements.placements(matching: [panel]) == nil)
+    }
+
     @Test func anotherModelOnTheConnectorHasNone() {
         var arrangements = ScreenArrangements()
         arrangements.keep([ScreenPlacement(name: "DP-1", model: "Dell U2720Q", x: 0, y: 0, scale: 1.5)])
@@ -90,7 +106,9 @@ import Testing
         #expect(arrangements.placements(matching: [ScreenPlacement(name: "DP-1", model: "Epson EB-1795F", x: 0, y: 0)]) == nil)
         // One kept without its model is for any.
         arrangements.keep([ScreenPlacement(name: "DP-1", x: 0, y: 0, scale: 2)])
-        #expect(arrangements.placements(matching: same) == [ScreenPlacement(name: "DP-1", model: "Dell U2720Q", x: 0, y: 0, scale: 2)])
+        #expect(arrangements.placements(matching: same) == [
+            ScreenPlacement(name: "DP-1", model: "Dell U2720Q", x: 0, y: 0, scale: 2, isOn: true, isPrimary: true),
+        ])
     }
 
     @Test func theSystemHasOneForWhoeverHasNone() throws {
