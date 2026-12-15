@@ -45,8 +45,7 @@ struct BarBackground: View {
 }
 
 /// The dock's panel: rounded, with a line of light along its edge. With
-/// effects on it's seen through, more than the bar is, since it has icons
-/// on it and no text.
+/// effects on it's seen through, as the menu bar is.
 struct DockPanel: View {
 
     let cornerRadius: CGFloat
@@ -55,15 +54,14 @@ struct DockPanel: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// How much of the desktop is covered with effects on.
-    static let opacity = 0.55
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         let isDark = colorScheme == .dark
         shape
-            .fill(isDark ? Color(white: 0.16) : Color(white: 0.95))
-            .opacity(effects.isOn ? Self.opacity : 1)
+            .fill(Color(white: ShellMaterial.white(isDark: isDark)))
+            .opacity(ShellMaterial.opacity(hasEffects: effects.isOn, isHighContrast: contrast == .increased))
             .overlay {
                 shape.strokeBorder(Color.white.opacity(isDark ? 0.18 : 0.6), lineWidth: 1)
             }
