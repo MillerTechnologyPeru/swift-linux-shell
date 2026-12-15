@@ -6,7 +6,8 @@
 /// The settings the window server acts on itself, as it has read them from
 /// the settings portal: the desktop's effects, the cursor theme, the
 /// keyboard's layouts and key repeat, how pointing devices work, the
-/// shortcuts, when the screen locks, and Night Light. A value it hasn't
+/// shortcuts, when the screen locks, what happens when the computer is left
+/// unused, how windows and spaces work, and Night Light. A value it hasn't
 /// read is `nil`, or for pointing devices, shortcuts and the options the
 /// settings' default.
 public struct WindowServerSettings: Equatable, Sendable {
@@ -56,7 +57,13 @@ public struct WindowServerSettings: Equatable, Sendable {
     }
 
     /// The namespaces of the options the window server acts on.
-    private static let optionNamespaces: Set = [NightLight.namespace]
+    private static let optionNamespaces: Set = [
+        NightLight.namespace, PowerOptions.namespace, "org.gnome.mutter", "org.gnome.desktop.wm.preferences",
+        "org.gnome.shell.app-switcher",
+    ]
+
+    /// One of the interface's, whose others are read for themselves.
+    private static let hotCornerKey = "enable-hot-corners"
 
     private static let interface = "org.gnome.desktop.interface"
     private static let inputSources = "org.gnome.desktop.input-sources"
@@ -81,7 +88,7 @@ public struct WindowServerSettings: Equatable, Sendable {
         + optionKeys
 
     private static let optionKeys = DesktopOptions.all
-        .filter { optionNamespaces.contains($0.namespace) }
+        .filter { optionNamespaces.contains($0.namespace) || ($0.namespace == interface && $0.key == hotCornerKey) }
         .map { (namespace: $0.namespace, key: $0.key) }
 
     private static let pointerKeys = PointerSettings().portalValues
@@ -129,7 +136,7 @@ public struct WindowServerSettings: Equatable, Sendable {
             if pointers.take(value, namespace: namespace, key: key) {
                 return .pointers
             }
-            if Self.optionNamespaces.contains(namespace) {
+            if Self.optionNamespaces.contains(namespace) || (namespace == Self.interface && key == Self.hotCornerKey) {
                 return options.take(value, namespace: namespace, key: key) ? .options : nil
             }
             return shortcuts.take(value, namespace: namespace, key: key) ? .shortcuts : nil
