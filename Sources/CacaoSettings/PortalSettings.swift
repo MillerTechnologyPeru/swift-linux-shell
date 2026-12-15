@@ -188,7 +188,9 @@ struct PortalSettings {
              ("org.gnome.desktop.interface", "enable-animations", let .boolean(on)):
             settings.effects = on
         default:
-            break
+            if let value = PortalValue(value) {
+                settings.pointers.take(value, namespace: namespace, key: key)
+            }
         }
     }
 }
