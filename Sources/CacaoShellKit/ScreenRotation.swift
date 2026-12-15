@@ -15,16 +15,13 @@ public enum ScreenRotation: UInt32, CaseIterable, Codable, Sendable {
 
     case counterclockwise = 270
 
-    /// Whether it swaps the screen's width and height.
-    public var swapsSides: Bool {
-        self == .clockwise || self == .counterclockwise
-    }
-
     /// The rotation in one of Wayland's output transforms, which turn the
     /// picture counterclockwise, from 0 to 3, and the mirrored ones of
-    /// those, from 4 to 7.
-    public init(transform: Int) {
-        switch transform & 3 {
+    /// those, from 4 to 7. `panel` is the transform that has the screen
+    /// the right way up, which is no rotation: a panel mounted sideways in
+    /// its case has one other than 0.
+    public init(transform: Int, panel: Int = 0) {
+        switch (transform - panel) & 3 {
         case 1: self = .counterclockwise
         case 2: self = .half
         case 3: self = .clockwise
@@ -34,13 +31,13 @@ public enum ScreenRotation: UInt32, CaseIterable, Codable, Sendable {
 
     /// The Wayland output transform with this rotation, mirrored if the
     /// one it replaces is.
-    public func transform(replacing transform: Int = 0) -> Int {
+    public func transform(replacing transform: Int = 0, panel: Int = 0) -> Int {
         let turns = switch self {
         case .none: 0
         case .counterclockwise: 1
         case .half: 2
         case .clockwise: 3
         }
-        return (transform & 4) | turns
+        return (transform & 4) | (turns + panel) & 3
     }
 }
