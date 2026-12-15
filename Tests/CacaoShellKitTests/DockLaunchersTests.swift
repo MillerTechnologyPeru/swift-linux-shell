@@ -17,9 +17,26 @@ import Testing
         DesktopEntry(id: "org.example.Terminal", name: "Terminal", exec: "terminal"),
     ]
 
-    @Test func defaultsAreTheFirstAppsThatLaunch() {
-        let launchers = DockLaunchers.defaults(among: installed, limit: 2)
-        #expect(launchers.ids == ["org.example.Calculator", "org.example.Notes"])
+    @Test func defaultsAreFilesSoftwareAndSettings() {
+        let core = [
+            DesktopEntry(id: "org.pureswift.calculator", name: "Calculator", exec: "calculator"),
+            DesktopEntry(id: "org.pureswift.files", name: "Files", exec: "files"),
+            DesktopEntry(id: "org.pureswift.settings", name: "Settings", exec: "settings"),
+            DesktopEntry(id: "org.pureswift.software", name: "Software", exec: "software"),
+        ]
+        let launchers = DockLaunchers.defaults(among: installed + core)
+        #expect(launchers.entries(among: core).map(\.name) == ["Files", "Software", "Settings"])
+        #expect(launchers.ids == DockLaunchers.defaultIDs)
+    }
+
+    @Test func defaultsLeaveOutAppsThatCannotBeLaunched() {
+        let launchers = DockLaunchers.defaults(among: installed + [
+            DesktopEntry(id: "org.pureswift.files", name: "Files", exec: "files"),
+            DesktopEntry(id: "org.pureswift.settings", name: "Settings", exec: "settings", noDisplay: true),
+            DesktopEntry(id: "org.pureswift.software", name: "Software"),
+        ])
+        #expect(launchers.ids == ["org.pureswift.files"])
+        #expect(DockLaunchers.defaults(among: installed).ids.isEmpty)
     }
 
     @Test func addsOnceAndRemoves() {
