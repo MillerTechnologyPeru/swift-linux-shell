@@ -56,6 +56,57 @@ typedef struct CWLScreen {
     int32_t physical_height;
 } CWLScreen;
 
+/// The kinds of pointing device the settings tell apart.
+typedef enum CWLPointerKind {
+    CWLPointerKindMouse = 0,
+    CWLPointerKindTouchpad = 1,
+    CWLPointerKindPointingStick = 2,
+} CWLPointerKind;
+
+/// Whether the pointer goes further the faster a device moves.
+typedef enum CWLAcceleration {
+    CWLAccelerationAutomatic = 0,
+    CWLAccelerationOff = 1,
+    CWLAccelerationOn = 2,
+} CWLAcceleration;
+
+/// When a device works.
+typedef enum CWLPointerUse {
+    CWLPointerUseAlways = 0,
+    CWLPointerUseNever = 1,
+    CWLPointerUseWithoutMouse = 2,
+} CWLPointerUse;
+
+/// What scrolls on a touchpad.
+typedef enum CWLScrollMethod {
+    CWLScrollMethodNone = 0,
+    CWLScrollMethodTwoFingers = 1,
+    CWLScrollMethodEdge = 2,
+} CWLScrollMethod;
+
+/// What's a secondary click on a touchpad that's pressed.
+typedef enum CWLClickMethod {
+    CWLClickMethodAutomatic = 0,
+    CWLClickMethodNone = 1,
+    CWLClickMethodAreas = 2,
+    CWLClickMethodFingers = 3,
+} CWLClickMethod;
+
+/// How the devices of a kind work. Those after `left_handed` are for
+/// touchpads only.
+typedef struct CWLPointerSettings {
+    CWLPointerUse use;
+    /// From -1 to 1, 0 being the device's own.
+    double speed;
+    CWLAcceleration acceleration;
+    bool natural_scroll;
+    bool left_handed;
+    bool tap_to_click;
+    bool disable_while_typing;
+    CWLScrollMethod scroll_method;
+    CWLClickMethod click_method;
+} CWLPointerSettings;
+
 /// Edges of a window being resized; the values are wlroots' and
 /// xdg-shell's.
 typedef enum CWLEdges {
@@ -165,6 +216,9 @@ typedef struct CWLServerCallbacks {
     /// During Exposé, a key was pressed that no shortcut took: its XKB
     /// keysym.
     void (*expose_key)(void *context, uint32_t keysym);
+    /// The first pointing device of a kind came, or the last went. `kinds`
+    /// has the bit `1 << CWLPointerKind` for each kind connected.
+    void (*pointer_kinds_changed)(void *context, uint32_t kinds);
     /// A keyboard changed which of the keymap's layouts is typed in, as an
     /// XKB option's keys do. Not called for `cwl_server_set_keyboard_layout`
     /// or for a new keymap, which starts at its first layout.
@@ -243,6 +297,12 @@ bool cwl_server_set_keymap(CWLServer *server, const char *layout, const char *va
 /// How held keys repeat: keys a second, or 0 for none, and the milliseconds
 /// a key is held before the first.
 void cwl_server_set_key_repeat(CWLServer *server, int32_t rate, int32_t delay);
+
+/// How mice, touchpads and pointing sticks work, those connected now and
+/// later. Until it's called each works as libinput has it. What a device
+/// can't do is left out.
+void cwl_server_set_pointers(CWLServer *server, CWLPointerSettings mouse, CWLPointerSettings touchpad,
+                             CWLPointerSettings pointing_stick);
 
 /// Types in another of the keymap's layouts, counted from 0 in the order
 /// `cwl_server_set_keymap` was given them, on every keyboard.
