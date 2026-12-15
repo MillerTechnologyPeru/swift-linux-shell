@@ -18,6 +18,8 @@ public extension PortalValue {
             return .string(value)
         case let .bool(value):
             return .boolean(value)
+        case let .double(value):
+            return .double(value)
         case let .color(red, green, blue):
             // Three doubles always make a valid structure.
             return .struct(DBusMessageArgument.Structure([.double(red), .double(green), .double(blue)])!)
@@ -50,6 +52,8 @@ public extension PortalValue {
             self = .string(value)
         case let .boolean(value):
             self = .bool(value)
+        case let .double(value):
+            self = .double(value)
         case let .struct(structure):
             let components = structure.compactMap { element -> Double? in
                 if case let .double(component) = element { return component }
