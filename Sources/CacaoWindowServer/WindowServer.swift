@@ -102,6 +102,14 @@ final class WindowServer {
                 server.policy.modifiersChanged(modifiers, server: server)
             }
         }
+        callbacks.pointer_kinds_changed = { context, kinds in
+            guard let context else { return }
+            nonisolated(unsafe) let unsafeContext = context
+            MainActor.assumeIsolated {
+                let server = Unmanaged<WindowServer>.fromOpaque(unsafeContext).takeUnretainedValue()
+                server.service.update(Set<PointingDevices.Kind>(bits: kinds))
+            }
+        }
         callbacks.screens_changed = { context, arranged in
             guard let context else { return }
             nonisolated(unsafe) let unsafeContext = context
@@ -372,9 +380,33 @@ final class WindowServer {
             setKeymap(settings.keymapNames, layouts: settings.usableKeyboardLayouts)
         case .keyRepeat:
             setKeyRepeat(settings.keyRepeat)
+        case .pointers:
+            setPointers(settings.pointers)
         case .idle:
             setIdle(delay: settings.screenOffDelay, locks: settings.locksWithScreenOff)
         }
+    }
+
+    /// Has mice, touchpads and pointing sticks work as the settings say.
+    private func setPointers(_ pointers: PointerSettings) {
+        guard let server else { return }
+        cwl_server_set_pointers(
+            server,
+            CWLPointerSettings(
+                speed: pointers.mouseSpeed,
+                acceleration: pointers.mouseAcceleration,
+                scrollsNaturally: pointers.mouseScrollsNaturally,
+                isLeftHanded: pointers.primaryButtonIsRight
+            ),
+            CWLPointerSettings(touchpad: pointers),
+            // Its buttons are in reach of either hand, so they don't change.
+            CWLPointerSettings(
+                speed: pointers.pointingStickSpeed,
+                acceleration: pointers.pointingStickAcceleration,
+                scrollsNaturally: false,
+                isLeftHanded: false
+            )
+        )
     }
 
     private func setEffects(_ effects: Bool) {
