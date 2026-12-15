@@ -360,7 +360,11 @@ final class DesktopPolicy: WindowPolicy {
         // Keep each window's top left inside its screen's area, so the
         // menu bar never covers a title bar, and maximized windows filling
         // it. A window whose screen went is on the nearest one now.
-        for window in server.mappedWindows where !window.isFullscreen {
+        for window in server.mappedWindows {
+            if window.isFullscreen {
+                window.setFrame(server.outputBox(of: window))
+                continue
+            }
             let area = server.usableArea(of: window)
             guard area.width > 0, area.height > 0 else { continue }
             if window.isMaximized {
