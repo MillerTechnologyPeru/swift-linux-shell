@@ -23,28 +23,67 @@ final class Volume: ObservableObject {
 
     private var client: OpaquePointer?
 
+    /// What the sound server said last, which may be past the limit.
+    private var heard: (isAvailable: Bool, volume: Double, isMuted: Bool) = (false, 0, false)
+
+    private var options = DesktopOptions()
+
     private init() {
         var callbacks = CVLCallbacks()
         callbacks.changed = { _, available, volume, muted in
             // On the client's thread.
-            let state = VolumeState(isAvailable: available, volume: volume, isMuted: muted)
             Task { @MainActor in
-                Volume.shared.state = state
+                let shared = Volume.shared
+                shared.heard = (available, volume, muted)
+                shared.show()
             }
         }
         client = cvl_client_connect(callbacks)
         if client == nil {
             print("[CacaoMenuBar] No sound server client, so no volume")
         }
+        Task { [weak self] in
+            var isFirst = true
+            for await options in DesktopOptions.follow("org.gnome.desktop.sound", "org.pureswift.cacao.sound") {
+                guard let self else { return }
+                let old = self.options
+                self.options = options
+                self.show()
+                // Choosing one in Settings plays it.
+                if !isFirst, old[.alertSound] != options[.alertSound] {
+                    self.playAlert()
+                }
+                isFirst = false
+            }
+        }
     }
 
-    /// Sets the volume, from 0 to 1. Turning it up from silence lets a
+    private func show() {
+        state = VolumeState(
+            isAvailable: heard.isAvailable, volume: heard.volume, isMuted: heard.isMuted,
+            limit: options[.louderThanFull] ? VolumeState.louderLimit : 1
+        )
+    }
+
+    /// Plays the alert sound chosen, unless the settings have none played.
+    func playAlert() {
+        guard let client, options[.eventSounds] else { return }
+        let sound: CVLAlert = switch options[.alertSound] {
+        case .chime: CVLAlertChime
+        case .drop: CVLAlertDrop
+        case .click: CVLAlertClick
+        case .hum: CVLAlertHum
+        }
+        cvl_client_play_alert(client, sound)
+    }
+
+    /// Sets the volume, from 0 to its limit. Turning it up from silence lets a
     /// muted output sound again, as moving a slider should.
     func setVolume(_ volume: Double) {
         guard let client, state.isAvailable else { return }
         // Shown at once; the sound server's answer follows.
-        state.volume = min(max(volume, 0), 1)
-        cvl_client_set_volume(client, volume)
+        state.volume = min(max(volume, 0), state.limit)
+        cvl_client_set_volume(client, state.volume)
         if state.isMuted, volume > 0 {
             setMuted(false)
         }
@@ -94,7 +133,7 @@ struct VolumeStatus: View {
                         Slider(value: Binding(
                             get: { volume.state.volume },
                             set: { volume.setVolume($0) }
-                        ))
+                        ), in: 0 ... volume.state.limit)
                         .frame(width: 180)
                         Image(systemName: "speaker.wave.3")
                     }
