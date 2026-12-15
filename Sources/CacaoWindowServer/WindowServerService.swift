@@ -25,6 +25,7 @@ final class WindowServerService: Sendable {
         case action(WindowServerActions.Action)
         case keyboard(KeyboardLayoutSelection)
         case screens([ArrangedScreen])
+        case switcher(AppSwitcher)
     }
 
     /// What the shell asked for.
@@ -63,6 +64,11 @@ final class WindowServerService: Sendable {
     /// Tells Settings the screens, as they come, go and are arranged.
     func update(_ screens: [ArrangedScreen]) {
         events.yield(.screens(screens))
+    }
+
+    /// Tells the dock the apps being switched between, or none.
+    func update(_ switcher: AppSwitcher) {
+        events.yield(.switcher(switcher))
     }
 
     /// Asks the shell to show an action's dialog.
@@ -113,6 +119,11 @@ final class WindowServerService: Sendable {
                     try await connection.emit(
                         ScreenList.screensChangedSignal,
                         arguments: ScreenList.arguments(for: screens)
+                    )
+                case let .switcher(switcher):
+                    try await connection.emit(
+                        AppSwitcher.appSwitcherChangedSignal,
+                        arguments: switcher.arguments
                     )
                 }
             } catch {
@@ -221,6 +232,11 @@ final class WindowServerService: Sendable {
                     name: ScreenList.screensChanged,
                     signature: ScreenList.signature,
                     argumentNames: ScreenList.argumentNames
+                ),
+                .init(
+                    name: AppSwitcher.appSwitcherChanged,
+                    signature: AppSwitcher.signature,
+                    argumentNames: AppSwitcher.argumentNames
                 ),
             ]
         )
