@@ -116,8 +116,8 @@ bool cwl_toplevel_wants_title_bar(CWLToplevel *toplevel) {
     return decoration && decoration->decoration->scheduled_mode == WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 }
 
-void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32_t width, int32_t height, int32_t bytes_per_row) {
-    if (!pixels || width <= 0 || height <= 0) {
+void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32_t pixel_width, int32_t pixel_height, int32_t bytes_per_row, int32_t width, int32_t height) {
+    if (!pixels || pixel_width <= 0 || pixel_height <= 0 || width <= 0 || height <= 0) {
         if (toplevel->title_bar) {
             wlr_scene_node_destroy(&toplevel->title_bar->node);
             toplevel->title_bar = NULL;
@@ -126,7 +126,7 @@ void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32
         }
         return;
     }
-    struct wlr_buffer *buffer = cwl_pixel_buffer_create(pixels, width, height, bytes_per_row);
+    struct wlr_buffer *buffer = cwl_pixel_buffer_create(pixels, pixel_width, pixel_height, bytes_per_row);
     if (!buffer) {
         return;
     }
@@ -245,6 +245,6 @@ void cwl_title_bar_notify_button(CWLServer *server, CWLToplevel *toplevel, bool 
 #else
 
 bool cwl_toplevel_wants_title_bar(CWLToplevel *toplevel) { return false; }
-void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32_t width, int32_t height, int32_t bytes_per_row) {}
+void cwl_toplevel_set_title_bar(CWLToplevel *toplevel, const void *pixels, int32_t pixel_width, int32_t pixel_height, int32_t bytes_per_row, int32_t width, int32_t height) {}
 
 #endif
