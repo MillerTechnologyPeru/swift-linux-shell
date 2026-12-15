@@ -36,6 +36,22 @@ public enum AppLauncher {
         return [terminal.name] + terminal.prefix + command
     }
 
+    /// Runs a command line of the user's, as their own shortcut's, with the
+    /// shell.
+    @discardableResult
+    public static func run(command: String) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", command]
+        do {
+            try process.run()
+            return true
+        } catch {
+            print("[Cacao] Could not run \(command): \(error)")
+            return false
+        }
+    }
+
     /// Starts an entry's app, or one of its actions.
     ///
     /// - Returns: Whether it was started.
