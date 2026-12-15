@@ -52,6 +52,9 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
     /// Milliseconds between a held key's repeats.
     public var keyRepeatInterval: UInt32
 
+    /// How mice, touchpads and pointing sticks work.
+    public var pointers: PointerSettings
+
     /// Seconds without a key pressed or the pointer moved until the
     /// session is idle; 0 for never.
     public var idleDelay: UInt32
@@ -85,6 +88,7 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         keyRepeat: Bool = true,
         keyRepeatDelay: UInt32 = 600,
         keyRepeatInterval: UInt32 = 40,
+        pointers: PointerSettings = PointerSettings(),
         idleDelay: UInt32 = 300,
         locksWhenIdle: Bool = true
     ) {
@@ -104,6 +108,7 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         self.keyRepeat = keyRepeat
         self.keyRepeatDelay = keyRepeatDelay
         self.keyRepeatInterval = keyRepeatInterval
+        self.pointers = pointers
         self.idleDelay = idleDelay
         self.locksWhenIdle = locksWhenIdle
     }
@@ -129,6 +134,7 @@ public struct AppearanceSettings: Codable, Equatable, Hashable, Sendable {
         keyRepeat = try container.decodeIfPresent(Bool.self, forKey: .keyRepeat) ?? defaults.keyRepeat
         keyRepeatDelay = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatDelay) ?? defaults.keyRepeatDelay
         keyRepeatInterval = try container.decodeIfPresent(UInt32.self, forKey: .keyRepeatInterval) ?? defaults.keyRepeatInterval
+        pointers = try container.decodeIfPresent(PointerSettings.self, forKey: .pointers) ?? defaults.pointers
         idleDelay = try container.decodeIfPresent(UInt32.self, forKey: .idleDelay) ?? defaults.idleDelay
         locksWhenIdle = try container.decodeIfPresent(Bool.self, forKey: .locksWhenIdle) ?? defaults.locksWhenIdle
     }
@@ -177,10 +183,10 @@ public extension AppearanceSettings {
     ///
     /// `org.freedesktop.appearance` is the standard namespace. The
     /// `org.gnome.*` ones answer the reads GTK makes through the portal in a
-    /// Flatpak, so no GSettings store is needed. The keyboard's are GNOME's
-    /// too, which the window server follows.
+    /// Flatpak, so no GSettings store is needed. The keyboard's and the
+    /// pointing devices' are GNOME's too, which the window server follows.
     var portalValues: [String: [String: PortalValue]] {
-        [
+        let values: [String: [String: PortalValue]] = [
             "org.freedesktop.appearance": [
                 "color-scheme": .uint32(colorScheme.rawValue),
                 "accent-color": .color(accentColor.red, accentColor.green, accentColor.blue),
@@ -219,6 +225,7 @@ public extension AppearanceSettings {
                 "effects": .bool(effects),
             ],
         ]
+        return values.merging(pointers.portalValues) { value, _ in value }
     }
 
     /// GNOME's own name for the color scheme.
@@ -273,6 +280,7 @@ public enum PortalValue: Equatable, Hashable, Sendable {
     case int32(Int32)
     case string(String)
     case bool(Bool)
+    case double(Double)
     /// An accent color: `(ddd)`.
     case color(Double, Double, Double)
     /// A list of strings: `as`.
