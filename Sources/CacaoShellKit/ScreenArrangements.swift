@@ -5,12 +5,16 @@
 
 import Foundation
 
-/// Where a screen is among the others, and its scale.
+/// Where a screen is among the others, its scale, and how it's turned.
 public struct ScreenPlacement: Equatable, Codable, Sendable, CustomStringConvertible {
 
     /// The connector's name, such as `eDP-1` or `HDMI-A-1`, which stays
     /// the same from one session to the next.
     public var name: String
+
+    /// The screen's maker and model, or `nil` when it didn't say, or in a
+    /// file from before it was kept.
+    public var model: String?
 
     /// The screen's top left corner among the screens, in points.
     public var x: Int
@@ -19,15 +23,32 @@ public struct ScreenPlacement: Equatable, Codable, Sendable, CustomStringConvert
 
     public var scale: Double
 
-    public init(name: String, x: Int, y: Int, scale: Double = 1) {
+    /// Its Wayland output transform: see `ScreenRotation`.
+    public var transform: Int
+
+    public init(name: String, model: String? = nil, x: Int, y: Int, scale: Double = 1, transform: Int = 0) {
         self.name = name
+        self.model = model.flatMap { $0.isEmpty ? nil : $0 }
         self.x = x
         self.y = y
         self.scale = scale
+        self.transform = transform
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        model = try container.decodeIfPresent(String.self, forKey: .model)
+        x = try container.decode(Int.self, forKey: .x)
+        y = try container.decode(Int.self, forKey: .y)
+        scale = try container.decode(Double.self, forKey: .scale)
+        // Not in a file from before it was kept.
+        let transform = try container.decodeIfPresent(Int.self, forKey: .transform) ?? 0
+        self.transform = (0 ..< 8).contains(transform) ? transform : 0
     }
 
     public var description: String {
-        "\(name) at \(x),\(y)" + (scale == 1 ? "" : " ×\(scale)")
+        "\(name) at \(x),\(y)" + (scale == 1 ? "" : " ×\(scale)") + (transform == 0 ? "" : " transform \(transform)")
     }
 }
 
@@ -60,6 +81,19 @@ public struct ScreenArrangements: Equatable, Codable, Sendable {
         return placements.count == names.count ? placements : nil
     }
 
+    /// The arrangement kept for screens, unless one of them was another
+    /// model on the same connector, whose scale wouldn't suit this one.
+    public func placements(matching screens: [ScreenPlacement]) -> [ScreenPlacement]? {
+        guard var kept = placements(for: screens.map(\.name)) else { return nil }
+        for (index, screen) in screens.enumerated() {
+            if let model = kept[index].model, let other = screen.model, model != other {
+                return nil
+            }
+            kept[index].model = screen.model
+        }
+        return kept
+    }
+
     /// Keeps an arrangement for its screens, in place of any there was.
     public mutating func keep(_ placements: [ScreenPlacement]) {
         guard !placements.isEmpty else { return }
@@ -77,6 +111,24 @@ public extension ScreenArrangements {
         return URL(fileURLWithPath: configHome)
             .appendingPathComponent("cacao", isDirectory: true)
             .appendingPathComponent("screens.json")
+    }
+
+    /// The files an arrangement may be in, the user's first. The others are
+    /// the system's, such as `/etc/xdg/cacao/screens.json`, for whoever
+    /// hasn't arranged the screens: the login screen among them, which is a
+    /// user of its own.
+    static func fileURLs(environment: [String: String] = ProcessInfo.processInfo.environment) -> [URL] {
+        let directories = environment["XDG_CONFIG_DIRS"].flatMap { $0.isEmpty ? nil : $0 } ?? "/etc/xdg"
+        return [defaultFileURL(environment: environment)] + directories.split(separator: ":").map { directory in
+            URL(fileURLWithPath: String(directory))
+                .appendingPathComponent("cacao", isDirectory: true)
+                .appendingPathComponent("screens.json")
+        }
+    }
+
+    /// The arrangement kept for screens in the first file that has one.
+    static func kept(for screens: [ScreenPlacement], in files: [URL] = fileURLs()) -> [ScreenPlacement]? {
+        files.lazy.compactMap { load(from: $0)?.placements(matching: screens) }.first
     }
 
     /// The kept arrangements, or nil when none were kept or the file can't
