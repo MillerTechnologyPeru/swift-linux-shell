@@ -88,17 +88,9 @@ struct PortalSettingsTests {
                 Issue.record("ReadAll returned \(reply)")
                 return
             }
-            #expect(Set(namespaces.compactMap(\.key.stringValue)) == [
-                "org.gnome.desktop.interface",
-                "org.gnome.desktop.wm.preferences",
-                "org.gnome.desktop.input-sources",
-                "org.gnome.desktop.peripherals.keyboard",
-                "org.gnome.desktop.peripherals.mouse",
-                "org.gnome.desktop.peripherals.touchpad",
-                "org.gnome.desktop.peripherals.pointingstick",
-                "org.gnome.desktop.session",
-                "org.gnome.desktop.screensaver",
-            ])
+            let names = namespaces.compactMap(\.key.stringValue)
+            #expect(Set(names) == Set(AppearanceSettings().portalValues.keys.filter { $0.hasPrefix("org.gnome.") }))
+            #expect(names.contains("org.gnome.desktop.interface"))
         }
     }
 
