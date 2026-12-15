@@ -335,6 +335,10 @@ int32_t cwl_toplevel_space(CWLToplevel *toplevel);
 /// Moves a window to another space.
 void cwl_toplevel_set_space(CWLToplevel *toplevel, int32_t space);
 
+/// Whether the dock hides itself: it then keeps no room on its screen,
+/// whatever it asks for. Off at first.
+void cwl_server_set_dock_hides(CWLServer *server, bool hides);
+
 /// Turns the desktop's effects on or off: window shadows, for now.
 void cwl_server_set_effects(CWLServer *server, bool effects);
 
