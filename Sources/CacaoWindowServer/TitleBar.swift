@@ -29,6 +29,13 @@ struct TitleBar: Equatable {
     /// The button the pointer went down on and hasn't come up from.
     var pressedButton: WindowButtonLayout.Button?
 
+    /// Pixels to a point.
+    var scale: Double = 1
+
+    /// The scale title bars are drawn at: the largest of the screens', so
+    /// they're sharp on that one and scaled down on the others.
+    nonisolated(unsafe) static var screenScale: Double = 1
+
     /// The style the title bar is drawn in.
     nonisolated(unsafe) static var tokens = StyleTokens()
 
@@ -85,13 +92,14 @@ struct TitleBar: Equatable {
         Self.registerBackend
         let height = Self.height
         guard width > 0,
-              let context = BitmapContext(width: Double(width), height: Double(height))
+              let context = BitmapContext(width: (Double(width) * scale).rounded(), height: (Double(height) * scale).rounded())
         else {
             return nil
         }
         let tokens = Self.tokens
         let colors = tokens.titleBar
         drawBackground(isActive ? colors.background : colors.inactiveBackground, in: context)
+        context.scaleBy(x: scale, y: scale)
 
         // The line along the bottom.
         let separator = tokens.metrics.separatorWidth
@@ -106,9 +114,10 @@ struct TitleBar: Equatable {
         return context.makeImage()
     }
 
-    /// The bar's shading, top to bottom, a row at a time.
+    /// The bar's shading, top to bottom, a row of pixels at a time.
     private func drawBackground(_ gradient: StyleTokens.Gradient, in context: GraphicsContext) {
-        let height = Self.height
+        let width = (Double(width) * scale).rounded()
+        let height = Int((Double(Self.height) * scale).rounded())
         let top = gradient.top
         let bottom = gradient.bottom
         for row in 0..<height {
@@ -119,7 +128,7 @@ struct TitleBar: Equatable {
                 blue: top.blue + (bottom.blue - top.blue) * t,
                 opacity: top.opacity + (bottom.opacity - top.opacity) * t
             ))
-            context.addRect(Rect(x: 0, y: Double(row), width: Double(width), height: 1))
+            context.addRect(Rect(x: 0, y: Double(row), width: width, height: 1))
             context.fillPath()
         }
     }
