@@ -92,6 +92,9 @@ final class DesktopPolicy: WindowPolicy {
             server.requestShellAction(action)
             return true
         }
+        if switchApps(shortcut, server: server) {
+            return true
+        }
         if shortcut.matches(keysym: Shortcut.space, super: true) {
             // Command-Space: every app, in the dock's grid.
             server.requestShellAction(.showApps)
@@ -103,6 +106,77 @@ final class DesktopPolicy: WindowPolicy {
             return server.selectNextKeyboardLayout()
         }
         return exposeShortcut(shortcut, server: server) || spaceShortcut(shortcut, server: server)
+    }
+
+    // MARK: Switching apps
+
+    /// The apps and the one picked, from Command-Tab until Command is let
+    /// go.
+    private var switcher: AppSwitcher?
+
+    /// The app a window is, to switch to: its `app_id`, or its title when it
+    /// has none.
+    private static func app(of window: Window) -> String? {
+        window.appID ?? window.title
+    }
+
+    /// The windows to switch between: every one, minimized and on other
+    /// spaces too, but for status items', which go away by themselves.
+    private static func switchableWindows(_ server: WindowServer) -> [Window] {
+        server.mappedWindows.filter { $0.statusItemAnchor == nil }
+    }
+
+    /// Command-Tab for the app used before, and Shift-Command-Tab the other
+    /// way. While Command is held, Tab goes on, as do the arrows, and Escape
+    /// stays with the app there was. No other key reaches an app then.
+    private func switchApps(_ shortcut: Shortcut, server: WindowServer) -> Bool {
+        let isTab = shortcut.keysym == Shortcut.tab || shortcut.keysym == Shortcut.backTab
+        guard var switcher else {
+            guard isTab, shortcut.hasSuper, !shortcut.hasControl, !shortcut.hasAlt else { return false }
+            if exposeMode != nil {
+                endExpose(focusing: nil, server: server)
+            }
+            let started = AppSwitcher(
+                windows: Self.switchableWindows(server).compactMap(Self.app),
+                focused: server.focusedWindow.flatMap(Self.app),
+                backwards: shortcut.hasShift
+            )
+            self.switcher = started
+            if let started {
+                server.showAppSwitcher(started)
+            }
+            return true
+        }
+        switch shortcut.keysym {
+        case Shortcut.tab, Shortcut.backTab:
+            switcher.move(by: shortcut.hasShift ? -1 : 1)
+        case Shortcut.right:
+            switcher.move(by: 1)
+        case Shortcut.left:
+            switcher.move(by: -1)
+        case Shortcut.escape:
+            self.switcher = nil
+            server.showAppSwitcher(AppSwitcher())
+            return true
+        default:
+            return true
+        }
+        self.switcher = switcher
+        server.showAppSwitcher(switcher)
+        return true
+    }
+
+    /// Command was let go: the picked app comes forward, with the window of
+    /// it used last, or a minimized one when it has no other.
+    func modifiersChanged(_ modifiers: CWLModifiers, server: WindowServer) {
+        guard let switcher, modifiers.rawValue & CWLModifierLogo.rawValue == 0 else { return }
+        self.switcher = nil
+        server.showAppSwitcher(AppSwitcher())
+        // It may have quit meanwhile.
+        let windows = Self.switchableWindows(server).filter { Self.app(of: $0) == switcher.picked }
+        if let window = windows.first(where: { !$0.isMinimized }) ?? windows.first {
+            windowRequestedActivation(window, server: server)
+        }
     }
 
     // MARK: Exposé
