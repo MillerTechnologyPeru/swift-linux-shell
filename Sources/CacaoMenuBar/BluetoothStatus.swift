@@ -2,8 +2,9 @@
 //  BluetoothStatus.swift
 //  CacaoMenuBar
 //
-//  The menu bar's Bluetooth view: a switch, and the paired devices to
-//  connect and let go, through BlueZ on the system bus.
+//  The computer's Bluetooth, for Control Center: turning it on and off, and
+//  the paired devices to connect and let go, through BlueZ on the system
+//  bus.
 //
 
 import CacaoSDL
@@ -74,48 +75,6 @@ final class Bluetooth: ObservableObject {
             busy.remove(device.id)
             await refresh()
         }
-    }
-}
-
-/// Bluetooth's mark, with a menu: whether it's on, a switch, and the paired
-/// devices, with a check by those connected. Choosing a device connects it
-/// or lets it go. A computer with no Bluetooth shows nothing.
-struct BluetoothStatus: View {
-
-    @ObservedObject var bluetooth = Bluetooth.shared
-
-    var body: some View {
-        let state = bluetooth.state
-        if state.adapter != nil {
-            Menu {
-                StatusLine(state.title)
-                Button(state.isPowered ? "Turn Bluetooth Off" : "Turn Bluetooth On") {
-                    bluetooth.setPowered(!state.isPowered)
-                }
-                if state.isPowered, !state.devices.isEmpty {
-                    Divider()
-                    ForEach(state.devices) { device in
-                        Button(title(device)) {
-                            bluetooth.toggle(device)
-                        }
-                        .disabled(bluetooth.busy.contains(device.id))
-                    }
-                }
-            } label: {
-                BluetoothMark()
-                    .stroke(style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
-                    .frame(width: 9, height: 14)
-                    .opacity(state.isPowered ? 1 : 0.4)
-            }
-            .menuStyle(.borderlessButton)
-        }
-    }
-
-    private func title(_ device: BluetoothDevice) -> String {
-        if bluetooth.busy.contains(device.id) {
-            return "    " + device.name + (device.isConnected ? ": Disconnecting…" : ": Connecting…")
-        }
-        return (device.isConnected ? "✓ " : "    ") + device.title
     }
 }
 
