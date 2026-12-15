@@ -10,7 +10,8 @@ import Foundation
 /// The window server's interface to the shell on the session bus,
 /// `org.pureswift.Cacao.WindowServer1`: which window has focus, for the
 /// menu bar to show its menus, the session's actions, Log Out and Force
-/// Quit, and the keyboard's layouts.
+/// Quit, the keyboard's layouts, and the screens, for Settings to turn
+/// and scale.
 ///
 /// The event loop keeps the main thread, so the service runs on its own.
 /// `update` and `request` hand it changes, in order, and return at once.
@@ -23,6 +24,7 @@ final class WindowServerService: Sendable {
         case focus(FocusedWindow?)
         case action(WindowServerActions.Action)
         case keyboard(KeyboardLayoutSelection)
+        case screens([ArrangedScreen])
     }
 
     /// What the shell asked for.
@@ -30,6 +32,8 @@ final class WindowServerService: Sendable {
         case logOut
         case forceQuit(appID: String)
         case selectKeyboardLayout(Int)
+        /// With what's told whether it was changed.
+        case changeScreen(String, ArrangedScreen.Change, reply: @Sendable (Bool) -> Void)
     }
 
     private let events: AsyncStream<Event>.Continuation
@@ -54,6 +58,11 @@ final class WindowServerService: Sendable {
     /// Tells the shell the keyboard's layouts, or which is typed in.
     func update(_ keyboard: KeyboardLayoutSelection) {
         events.yield(.keyboard(keyboard))
+    }
+
+    /// Tells Settings the screens, as they come, go and are arranged.
+    func update(_ screens: [ArrangedScreen]) {
+        events.yield(.screens(screens))
     }
 
     /// Asks the shell to show an action's dialog.
@@ -99,11 +108,35 @@ final class WindowServerService: Sendable {
                         KeyboardLayoutSelection.keyboardLayoutsChangedSignal,
                         arguments: keyboard.arguments
                     )
+                case let .screens(screens):
+                    guard await current.set(screens) else { continue }
+                    try await connection.emit(
+                        ScreenList.screensChangedSignal,
+                        arguments: ScreenList.arguments(for: screens)
+                    )
                 }
             } catch {
                 log("Could not tell the shell: \(error)")
             }
         }
+    }
+
+    /// Turns or scales a screen on the main thread, or throws when it can't
+    /// be so.
+    private static func changeScreen(
+        _ arguments: [DBusMessageArgument],
+        perform: @escaping @Sendable (Call) -> Void
+    ) async throws -> [DBusMessageArgument] {
+        guard let (name, change) = ScreenList.change(from: arguments) else {
+            throw DBusError(name: .invalidArguments, message: "Expected a screen's name, and 0, 90, 180 or 270 degrees or a scale")
+        }
+        let isChanged = await withCheckedContinuation { continuation in
+            perform(.changeScreen(name, change) { continuation.resume(returning: $0) })
+        }
+        guard isChanged else {
+            throw DBusError(name: .failed, message: "The window server refused that for \(name)")
+        }
+        return []
     }
 
     private static func interface(_ current: Current, perform: @escaping @Sendable (Call) -> Void) -> DBusInterfaceImplementation {
@@ -146,6 +179,27 @@ final class WindowServerService: Sendable {
                     perform(.selectKeyboardLayout(Int(index)))
                     return []
                 },
+                .init(
+                    name: ScreenList.getScreens,
+                    outputSignature: ScreenList.signature,
+                    outputNames: ScreenList.argumentNames
+                ) { _ in
+                    ScreenList.arguments(for: await current.screens)
+                },
+                .init(
+                    name: ScreenList.rotateScreen,
+                    inputSignature: ScreenList.rotateSignature,
+                    inputNames: ScreenList.rotateArgumentNames
+                ) { call in
+                    try await Self.changeScreen(call.arguments, perform: perform)
+                },
+                .init(
+                    name: ScreenList.scaleScreen,
+                    inputSignature: ScreenList.scaleSignature,
+                    inputNames: ScreenList.scaleArgumentNames
+                ) { call in
+                    try await Self.changeScreen(call.arguments, perform: perform)
+                },
             ],
             signals: [
                 .init(
@@ -163,12 +217,17 @@ final class WindowServerService: Sendable {
                     signature: KeyboardLayoutSelection.signature,
                     argumentNames: KeyboardLayoutSelection.argumentNames
                 ),
+                .init(
+                    name: ScreenList.screensChanged,
+                    signature: ScreenList.signature,
+                    argumentNames: ScreenList.argumentNames
+                ),
             ]
         )
     }
 
-    /// The focused window and the keyboard's layouts, for the methods to
-    /// answer with.
+    /// The focused window, the keyboard's layouts and the screens, for the
+    /// methods to answer with.
     private actor Current {
 
         private(set) var window: FocusedWindow?
@@ -185,6 +244,14 @@ final class WindowServerService: Sendable {
         func set(_ keyboard: KeyboardLayoutSelection) -> Bool {
             guard keyboard != self.keyboard else { return false }
             self.keyboard = keyboard
+            return true
+        }
+
+        private(set) var screens: [ArrangedScreen] = []
+
+        func set(_ screens: [ArrangedScreen]) -> Bool {
+            guard screens != self.screens else { return false }
+            self.screens = screens
             return true
         }
     }
