@@ -60,28 +60,6 @@ final class DesktopPolicy: WindowPolicy {
     }
 
     func shortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool {
-        // The Mac's, with Super as Command. Those with a dialog the shell
-        // shows; logging out without one the window server does itself.
-        if shortcut.matches("q", super: true, shift: true, alt: true) {
-            // Option-Shift-Command-Q: Log Out, without asking.
-            server.logOut()
-            return true
-        }
-        if shortcut.matches("q", super: true, shift: true) {
-            // Shift-Command-Q: Log Out…, which asks first.
-            server.requestShellAction(.logOut)
-            return true
-        }
-        if shortcut.matches("q", super: true, control: true) {
-            // Control-Command-Q: Lock Screen.
-            server.requestShellAction(.lockScreen)
-            return true
-        }
-        if shortcut.matches(keysym: Shortcut.escape, super: true, alt: true) {
-            // Option-Command-Escape: Force Quit….
-            server.requestShellAction(.forceQuit)
-            return true
-        }
         // The volume keys, whatever is held with them: the menu bar has the
         // sound server's connection.
         for (keysym, action) in [
@@ -95,17 +73,54 @@ final class DesktopPolicy: WindowPolicy {
         if switchApps(shortcut, server: server) {
             return true
         }
-        if shortcut.matches(keysym: Shortcut.space, super: true) {
-            // Command-Space: every app, in the dock's grid.
-            server.requestShellAction(.showApps)
+        if let command = server.shortcuts.command(for: shortcut) {
+            return perform(command, server: server)
+        }
+        return spaceShortcut(shortcut, server: server)
+    }
+
+    /// Does what a shortcut is for. Returns false for one with nothing to
+    /// do, whose keys are the app's.
+    private func perform(_ command: ShortcutTable.Command, server: WindowServer) -> Bool {
+        guard case let .action(action) = command else {
+            if case let .run(line) = command {
+                AppLauncher.run(command: line)
+            }
             return true
         }
-        if shortcut.matches(keysym: Shortcut.space, control: true) {
-            // Control-Space: the next keyboard layout, when there's more
-            // than one. With one, the key is the app's.
+        switch action {
+        case .logOutNow:
+            // Without asking.
+            server.logOut()
+        case .logOut:
+            // These have a dialog, which the shell shows.
+            server.requestShellAction(.logOut)
+        case .lockScreen:
+            server.requestShellAction(.lockScreen)
+        case .forceQuit:
+            server.requestShellAction(.forceQuit)
+        case .showApps:
+            // In the dock's grid.
+            server.requestShellAction(.showApps)
+        case .nextKeyboardLayout:
+            // With one layout, the key is the app's.
             return server.selectNextKeyboardLayout()
+        case .showWindows:
+            expose(.allWindows, appID: nil, server: server)
+        case .showAppWindows:
+            expose(.appWindows, appID: server.focusedWindow?.appID, server: server)
+        case .showDesktop:
+            expose(.desktop, appID: nil, server: server)
+        case .previousSpace:
+            show(space: server.currentSpace - 1, server: server)
+        case .nextSpace:
+            show(space: server.currentSpace + 1, server: server)
+        case .moveToPreviousSpace, .moveToNextSpace:
+            if let window = server.focusedWindow {
+                move(window, toSpace: server.currentSpace + (action == .moveToNextSpace ? 1 : -1), server: server)
+            }
         }
-        return exposeShortcut(shortcut, server: server) || spaceShortcut(shortcut, server: server)
+        return true
     }
 
     // MARK: Switching apps
@@ -183,25 +198,6 @@ final class DesktopPolicy: WindowPolicy {
 
     /// What Exposé shows while it's showing.
     private var exposeMode: DockProtocol.ExposeMode?
-
-    /// The Mac's: Control-Up for every window, as Mission Control; Control-
-    /// Down for the focused app's; Command-F3 to show the desktop. Each
-    /// ends Exposé when it's showing.
-    private func exposeShortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool {
-        if shortcut.matches(keysym: Shortcut.up, control: true) {
-            expose(.allWindows, appID: nil, server: server)
-            return true
-        }
-        if shortcut.matches(keysym: Shortcut.down, control: true) {
-            expose(.appWindows, appID: server.focusedWindow?.appID, server: server)
-            return true
-        }
-        if shortcut.matches(keysym: Shortcut.f3, super: true) {
-            expose(.desktop, appID: nil, server: server)
-            return true
-        }
-        return false
-    }
 
     func expose(_ mode: DockProtocol.ExposeMode, appID: String?, server: WindowServer) {
         if exposeMode != nil {
@@ -282,31 +278,13 @@ final class DesktopPolicy: WindowPolicy {
 
     // MARK: Spaces
 
-    /// The Mac's shortcuts for spaces: Control-Left and Right to the space
-    /// beside, Control-1 to 4 to a space. With Shift, Control-Left and
-    /// Right take the focused window along.
+    /// Control and a digit: that space.
     private func spaceShortcut(_ shortcut: Shortcut, server: WindowServer) -> Bool {
-        let current = server.currentSpace
-        for (keysym, step) in [(Shortcut.left, -1), (Shortcut.right, 1)] {
-            if shortcut.matches(keysym: keysym, control: true) {
-                show(space: current + step, server: server)
-                return true
-            }
-            if shortcut.matches(keysym: keysym, shift: true, control: true) {
-                if let window = server.focusedWindow {
-                    move(window, toSpace: current + step, server: server)
-                }
-                return true
-            }
-        }
-        for space in 0..<WindowServer.spaceCount {
-            let digit = UInt32(Character("1").asciiValue! + UInt8(space))
-            if shortcut.matches(keysym: digit, control: true) {
-                show(space: space, server: server)
-                return true
-            }
-        }
-        return false
+        guard shortcut.combination == [.control], let space = (0..<WindowServer.spaceCount).first(where: {
+            shortcut.keysym == UInt32(UInt8(ascii: "1")) + UInt32($0)
+        }) else { return false }
+        show(space: space, server: server)
+        return true
     }
 
     /// Shows a space and focuses the window used last on it.
