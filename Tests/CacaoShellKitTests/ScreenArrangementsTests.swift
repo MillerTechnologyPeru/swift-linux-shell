@@ -67,6 +67,49 @@ import Testing
         #expect(ScreenArrangements.load(from: file) == arrangements)
     }
 
+    @Test func keepsHowAScreenIsTurned() throws {
+        let turned = ScreenPlacement(name: "eDP-1", x: 0, y: 0, transform: 3)
+        let data = try JSONEncoder().encode(turned)
+        #expect(try JSONDecoder().decode(ScreenPlacement.self, from: data) == turned)
+    }
+
+    @Test func readsAFileFromBeforeTurning() throws {
+        let data = Data(#"{"arrangements": {"eDP-1": [{"name": "eDP-1", "scale": 2, "x": 0, "y": 0}]}}"#.utf8)
+        let arrangements = try JSONDecoder().decode(ScreenArrangements.self, from: data)
+        #expect(arrangements.placements(for: ["eDP-1"]) == [ScreenPlacement(name: "eDP-1", x: 0, y: 0, scale: 2)])
+    }
+
+    @Test func anotherModelOnTheConnectorHasNone() {
+        var arrangements = ScreenArrangements()
+        arrangements.keep([ScreenPlacement(name: "DP-1", model: "Dell U2720Q", x: 0, y: 0, scale: 1.5)])
+        let same = [ScreenPlacement(name: "DP-1", model: "Dell U2720Q", x: 0, y: 0)]
+        #expect(arrangements.placements(matching: same)?.first?.scale == 1.5)
+        #expect(arrangements.placements(matching: [ScreenPlacement(name: "DP-1", model: "Epson EB-1795F", x: 0, y: 0)]) == nil)
+        // One kept without its model is for any.
+        arrangements.keep([ScreenPlacement(name: "DP-1", x: 0, y: 0, scale: 2)])
+        #expect(arrangements.placements(matching: same) == [ScreenPlacement(name: "DP-1", model: "Dell U2720Q", x: 0, y: 0, scale: 2)])
+    }
+
+    @Test func theSystemHasOneForWhoeverHasNone() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("screens-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = ScreenArrangements.fileURLs(environment: [
+            "HOME": folder.path + "/home",
+            "XDG_CONFIG_DIRS": folder.path + "/xdg",
+        ])
+        #expect(files.map(\.path) == [folder.path + "/home/.config/cacao/screens.json", folder.path + "/xdg/cacao/screens.json"])
+        #expect(ScreenArrangements.fileURLs(environment: ["HOME": "/home/me"]).last?.path == "/etc/xdg/cacao/screens.json")
+        let screen = [ScreenPlacement(name: "eDP-1", x: 0, y: 0)]
+        #expect(ScreenArrangements.kept(for: screen, in: files) == nil)
+        var arrangements = ScreenArrangements()
+        arrangements.keep([ScreenPlacement(name: "eDP-1", x: 0, y: 0, scale: 2)])
+        try arrangements.save(to: files[1])
+        #expect(ScreenArrangements.kept(for: screen, in: files)?.first?.scale == 2)
+        arrangements.keep([ScreenPlacement(name: "eDP-1", x: 0, y: 0, scale: 1.25)])
+        try arrangements.save(to: files[0])
+        #expect(ScreenArrangements.kept(for: screen, in: files)?.first?.scale == 1.25)
+    }
+
     @Test func theFileIsInTheConfigFolder() {
         let url = ScreenArrangements.defaultFileURL(environment: ["HOME": "/home/me", "XDG_CONFIG_HOME": "/tmp/config"])
         #expect(url.path == "/tmp/config/cacao/screens.json")
