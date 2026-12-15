@@ -103,6 +103,26 @@ public extension DesktopOption<Bool> {
 
     /// Whether the volume goes past full, to half as much again.
     static let louderThanFull = DesktopOption("org.gnome.desktop.sound", "allow-volume-above-100-percent", default: false)
+
+    /// Whether the screens are warmer in the evening.
+    static let nightLight = DesktopOption(NightLight.namespace, "night-light-enabled", default: false)
+
+    /// Whether that's from sunset to sunrise, in place of between two times.
+    static let nightLightFollowsSun = DesktopOption(NightLight.namespace, "night-light-schedule-automatic", default: true)
+}
+
+public extension DesktopOption<UInt32> {
+
+    /// How warm Night Light is, in kelvin.
+    static let nightLightTemperature = DesktopOption(NightLight.namespace, "night-light-temperature", default: 2700)
+}
+
+public extension DesktopOption<Double> {
+
+    /// When Night Light starts and ends by itself, in hours since midnight.
+    static let nightLightStart = DesktopOption(NightLight.namespace, "night-light-schedule-from", default: 20)
+
+    static let nightLightEnd = DesktopOption(NightLight.namespace, "night-light-schedule-to", default: 6)
 }
 
 public extension DesktopOption<AlertSound> {
@@ -115,6 +135,8 @@ extension DesktopOptions {
 
     static let all: [AnyOption] = [
         AnyOption(.eventSounds), AnyOption(.louderThanFull), AnyOption(.alertSound),
+        AnyOption(.nightLight), AnyOption(.nightLightFollowsSun), AnyOption(.nightLightTemperature),
+        AnyOption(.nightLightStart), AnyOption(.nightLightEnd),
     ]
 }
 
