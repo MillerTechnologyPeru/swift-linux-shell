@@ -76,7 +76,10 @@ import Testing
     @Test func readsAFileFromBeforeTurning() throws {
         let data = Data(#"{"arrangements": {"eDP-1": [{"name": "eDP-1", "scale": 2, "x": 0, "y": 0}]}}"#.utf8)
         let arrangements = try JSONDecoder().decode(ScreenArrangements.self, from: data)
-        #expect(arrangements.placements(for: ["eDP-1"]) == [ScreenPlacement(name: "eDP-1", x: 0, y: 0, scale: 2)])
+        #expect(arrangements.placements(for: ["eDP-1"]) == [ScreenPlacement(name: "eDP-1", x: 0, y: 0, scale: 2, transform: nil)])
+        // A panel mounted sideways stays the right way up.
+        let panel = ScreenPlacement(name: "eDP-1", x: 0, y: 0, transform: 3)
+        #expect(arrangements.placements(matching: [panel])?.first?.transform == 3)
     }
 
     @Test func anotherModelOnTheConnectorHasNone() {
