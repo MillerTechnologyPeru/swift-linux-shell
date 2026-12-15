@@ -613,6 +613,7 @@ static void watch_hot_corner(CWLServer *server) {
 
 static void process_cursor_motion(CWLServer *server, uint32_t time) {
     watch_hot_corner(server);
+    cwl_title_bar_update_hover(server);
     if (server->cursor_mode == CWL_CURSOR_MOVE) {
         process_cursor_move(server);
         return;
@@ -1210,9 +1211,7 @@ void cwl_server_destroy(CWLServer *server) {
     if (server->keyboard_return) {
         wl_event_source_remove(server->keyboard_return);
     }
-    if (server->shadow_image) {
-        wlr_buffer_drop(server->shadow_image);
-    }
+    cwl_server_drop_frame_images(server);
     if (server->keymap) {
         xkb_keymap_unref(server->keymap);
     }
@@ -1297,6 +1296,7 @@ void cwl_server_clear_focus(CWLServer *server) {
         cwl_toplevel_set_activated(previous, false);
         cwl_toplevel_handle_set_activated(previous, false);
         server->focused_toplevel = NULL;
+        cwl_toplevel_focus_changed(previous);
     }
     // A layer surface that took the keyboard keeps it, as the lock screen
     // does.
