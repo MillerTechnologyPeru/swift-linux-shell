@@ -75,9 +75,6 @@ enum Launchers {
     /// opens with a few has room for apps kept or running later.
     static let minimumRoom = 12
 
-    /// How many launchers a dock nobody has changed starts with.
-    static let limit = 12
-
     /// Every installed app, for the launchers, and for naming running apps
     /// without one: kept up to date as apps are installed and removed.
     @MainActor static var installed: [DesktopEntry] { AppCatalog.shared.entries }
