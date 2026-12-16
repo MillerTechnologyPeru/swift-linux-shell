@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Screenshot
-Comment=Take pictures of the screen, a window or an area
-Icon=accessories-screenshot-tool
-Exec=@CMAKE_INSTALL_FULL_BINDIR@/CacaoScreenshot
-Categories=Utility;Graphics;
-Keywords=screenshot;capture;picture;print screen;
-StartupNotify=false
