@@ -37,6 +37,11 @@
 #include <wlr/types/wlr_xdg_output_v1.h>
 #include "server.h"
 
+// CMake gives where the shell is installed; a SwiftPM build isn't installed.
+#ifndef CWL_DATADIR
+#define CWL_DATADIR "/usr/share"
+#endif
+
 // MARK: Decorations
 
 /// The mode a window gets: the one it asks for, and client-side when it
