@@ -38,7 +38,7 @@ void cwl_toplevel_content_box(CWLToplevel *toplevel, struct wlr_box *box) {
     }
 #endif
 #if CWL_WLR_AT_LEAST(0, 19)
-    *box = toplevel->xdg_toplevel->base->current.geometry;
+    *box = toplevel->xdg_toplevel->base->geometry;
 #else
     wlr_xdg_surface_get_geometry(toplevel->xdg_toplevel->base, box);
 #endif
