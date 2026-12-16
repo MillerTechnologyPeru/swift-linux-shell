@@ -7,12 +7,21 @@
 //  primary selection, cursor shapes, screenshots, and virtual pointers for
 //  testing.
 //
+//  The protocols that read the screens and the clipboard without asking,
+//  screencopy, export-dmabuf and data-control, are offered only to the
+//  programs listed for them, and to root.
+//
 
 #include "CWLRoots.h"
 
 #if defined(__linux__)
 
+#include <fnmatch.h>
+#include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include <wlr/types/wlr_cursor_shape_v1.h>
 #include <wlr/types/wlr_data_control_v1.h>
 #include <wlr/types/wlr_export_dmabuf_v1.h>
@@ -148,8 +157,75 @@ static void handle_new_virtual_pointer(struct wl_listener *listener, void *data)
 
 // MARK: Setup
 
+// MARK: Screen capture
+
+/// The protocols that read what's on the screens, or on the clipboard,
+/// without the user's say.
+static const char *const capture_interfaces[] = {
+    "zwlr_screencopy_manager_v1",
+    "zwlr_export_dmabuf_manager_v1",
+    "zwlr_data_control_manager_v1",
+    "ext_data_control_manager_v1",
+    "ext_image_copy_capture_manager_v1",
+};
+
+/// Whether a file lists a program, by its full path or a pattern of paths,
+/// as `/usr/lib/linux-app/org.pureswift.screenshot.app/bin/*/Screenshot`
+/// for an app bundle's every architecture: one a line, with blank lines and
+/// lines starting with `#` left out.
+static bool lists(const char *path, const char *program) {
+    FILE *file = fopen(path, "re");
+    if (!file) {
+        return false;
+    }
+    char line[PATH_MAX + 2];
+    bool listed = false;
+    while (!listed && fgets(line, sizeof(line), file)) {
+        char *start = line + strspn(line, " \t");
+        size_t length = strcspn(start, "\r\n");
+        while (length > 0 && (start[length - 1] == ' ' || start[length - 1] == '\t')) {
+            length--;
+        }
+        start[length] = '\0';
+        listed = *start != '#' && *start != '\0' && fnmatch(start, program, FNM_PATHNAME) == 0;
+    }
+    fclose(file);
+    return listed;
+}
+
+bool cwl_process_may_capture(int32_t pid) {
+    if (pid <= 0) {
+        return false;
+    }
+    char link[64];
+    snprintf(link, sizeof(link), "/proc/%d/exe", (int)pid);
+    char program[PATH_MAX];
+    ssize_t length = readlink(link, program, sizeof(program) - 1);
+    if (length <= 0) {
+        return false;
+    }
+    program[length] = '\0';
+    return lists(CWL_DATADIR "/cacao/screen-capture.allow", program)
+        || lists("/etc/cacao/screen-capture.allow", program);
+}
+
+static bool filter_global(const struct wl_client *client, const struct wl_global *global, void *data) {
+    const char *name = wl_global_get_interface(global)->name;
+    for (size_t i = 0; i < sizeof(capture_interfaces) / sizeof(*capture_interfaces); i++) {
+        if (strcmp(name, capture_interfaces[i]) == 0) {
+            pid_t pid = 0;
+            uid_t uid = (uid_t)-1;
+            wl_client_get_credentials((struct wl_client *)client, &pid, &uid, NULL);
+            return uid == 0 || cwl_process_may_capture(pid);
+        }
+    }
+    return true;
+}
+
 bool cwl_protocols_init(CWLServer *server) {
     struct wl_display *display = server->display;
+
+    wl_display_set_global_filter(display, filter_global, server);
 
     wlr_viewporter_create(display);
     wlr_fractional_scale_manager_v1_create(display, 1);
@@ -198,5 +274,9 @@ void cwl_protocols_finish(CWLServer *server) {
     wl_list_remove(&server->new_decoration.link);
     wl_list_remove(&server->new_virtual_pointer.link);
 }
+
+#else
+
+bool cwl_process_may_capture(int32_t pid) { return false; }
 
 #endif
