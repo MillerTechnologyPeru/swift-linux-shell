@@ -153,8 +153,8 @@ public extension DesktopOption<Bool> {
     static let hidesDock = DesktopOption(DockLayout.namespace, "autohide", default: false)
 
     /// Whether the desktop is blurred behind the dock and the menu bar, with
-    /// effects on. Off by default on PowerPC, whose GPUs are slow at it.
-    static let blursBackground = DesktopOption("org.pureswift.cacao.effects", "blur", default: AppearanceSettings.defaultEffects)
+    /// effects on. Off until it's asked for: it's what costs a GPU most.
+    static let blursBackground = DesktopOption("org.pureswift.cacao.effects", "blur", default: false)
 
     /// Whether Command-Tab has only the apps of the space shown.
     static let switchesWithinSpace = DesktopOption("org.gnome.shell.app-switcher", "current-workspace-only", default: false)
