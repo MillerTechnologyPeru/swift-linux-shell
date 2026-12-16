@@ -20,10 +20,11 @@ struct PortalSettings {
         name: DBusMember(rawValue: "SettingChanged")!
     )
 
-    /// Serves both objects on a connection. Changes made through the shell's
+    /// Serves both objects on a connection, the portal backend with the
+    /// backend's other interfaces. Changes made through the shell's
     /// interface are emitted as `SettingChanged`.
-    func export(on connection: DBusConnection) async {
-        await connection.export(DBusExportedObject([portalBackend()]), at: ShellDBus.portalPath)
+    func export(on connection: DBusConnection, alongside interfaces: [DBusInterfaceImplementation] = []) async {
+        await connection.export(DBusExportedObject([portalBackend()] + interfaces), at: ShellDBus.portalPath)
         let shell = shellInterface { changes in
             for change in changes {
                 log("\(change.namespace) \(change.key) changed")
