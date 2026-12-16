@@ -8,12 +8,15 @@ pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
 pkg_check_modules(XKBCOMMON REQUIRED IMPORTED_TARGET xkbcommon)
 # wlroots' own way to mice and touchpads, set directly by the settings.
 pkg_check_modules(LIBINPUT REQUIRED IMPORTED_TARGET libinput)
+# The damage a screenshot asks a screen for.
+pkg_check_modules(PIXMAN REQUIRED IMPORTED_TARGET pixman-1)
 
 set(sources
   animation.c
   appmenu.c
   blur.c
   capture.c
+  clipboard.c
   corners.c
   dock.c
   expose.c
@@ -39,7 +42,9 @@ set(sources
 function(cwlroots_add_library name)
   add_library(${name} STATIC ${sources})
   target_compile_definitions(${name} PRIVATE
-    WLR_USE_UNSTABLE)
+    WLR_USE_UNSTABLE
+    # Where the programs that may capture the screens are listed.
+    CWL_DATADIR="${CMAKE_INSTALL_FULL_DATADIR}")
   # The public header includes nothing from wlroots, so Swift sees only it.
   target_include_directories(${name}
     PUBLIC
@@ -54,6 +59,7 @@ function(cwlroots_add_library name)
     PkgConfig::WAYLAND_SERVER
     PkgConfig::XKBCOMMON
     PkgConfig::LIBINPUT
+    PkgConfig::PIXMAN
     # The shadow's falloff.
     m)
 endfunction()
