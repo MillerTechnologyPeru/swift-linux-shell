@@ -17,6 +17,7 @@
 #define C_WLROOTS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 typedef struct CWLServer CWLServer;
@@ -495,6 +496,44 @@ CWLToplevel *cwl_server_focused_toplevel(CWLServer *server);
 /// Takes keyboard focus from every window, as when the last one goes.
 void cwl_server_clear_focus(CWLServer *server);
 
+// MARK: Pictures
+
+/// A picture: four bytes a pixel, blue first, with premultiplied alpha
+/// (ARGB8888), `stride` bytes a row and the top row first. Its pixels are
+/// the taker's to `free`; NULL when there's no picture.
+typedef struct CWLPicture {
+    uint8_t *pixels;
+    int32_t width;
+    int32_t height;
+    int32_t stride;
+} CWLPicture;
+
+/// Whether a process may read the screens and the clipboard without the
+/// user's say: whether its program is listed, by its full path, in
+/// `screen-capture.allow` in the shell's data directory or in
+/// /etc/cacao. Only those programs, and root, are offered the protocols
+/// that do so, and only they may ask the window server for screenshots.
+bool cwl_process_may_capture(int32_t pid);
+
+/// What's told a picture once it's taken, or one with NULL pixels when it
+/// can't be.
+typedef void (*CWLPictureTaken)(void *context, CWLPicture picture);
+
+/// Takes a picture of a screen, by its connector's name, at its next
+/// frame: all its pixels, turned as the screen is, with the pointer if
+/// asked. Screen tints aren't in it. `taken` is called once, from the event
+/// loop, never before this returns; false, and it isn't called, when
+/// there's no such screen turned on.
+bool cwl_server_capture_screen(CWLServer *server, const char *name, bool with_pointer,
+                               CWLPictureTaken taken, void *context);
+
+// MARK: Clipboard
+
+/// Puts some bytes on the clipboard, as one type, such as `image/png`: the
+/// window server's own, until something else is copied. False when it
+/// can't.
+bool cwl_server_set_clipboard(CWLServer *server, const char *mime_type, const void *bytes, size_t size);
+
 // MARK: Toplevels
 
 /// The window's title, or NULL. Valid until the next callback.
@@ -565,5 +604,10 @@ void cwl_toplevel_set_fullscreen(CWLToplevel *toplevel, bool fullscreen);
 
 /// Hides or shows the window, and tells the window list it's minimized.
 void cwl_toplevel_set_minimized(CWLToplevel *toplevel, bool minimized);
+
+/// A picture of the window's frame, its title bar and content without its
+/// shadow, `scale` pixels a point: hidden or not, as a minimized window
+/// is. No pixels for a window with no frame.
+CWLPicture cwl_toplevel_picture(CWLToplevel *toplevel, float scale);
 
 #endif
