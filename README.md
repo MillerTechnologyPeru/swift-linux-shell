@@ -70,7 +70,7 @@ CACAO_SCENEFX=1 swift build --product CacaoWindowServer
 
 The CMake build takes `-DCACAO_SHELL_SCENEFX=ON`, and then makes two compositors: `CacaoWindowServer` as before, with square corners and nothing blurred, and `CacaoWindowServerEffects`. The first runs the second where it is installed, and the second hands back to the first on a machine with no GPU, so a session always starts `CacaoWindowServer`. `WLR_RENDERER=pixman` keeps to the first, and `WLR_RENDERER_ALLOW_SOFTWARE=1` draws the effects with the processor.
 
-The desktop's effects setting turns both off, and `blur` in `org.pureswift.cacao.effects` only the blur. Both are off by default on PowerPC.
+The desktop's effects setting turns both off, and `blur` in `org.pureswift.cacao.effects` only the blur. Effects are on by default, except on PowerPC, and the blur is off until it's turned on, in Settings under Appearance.
 
 ### CMake
 
