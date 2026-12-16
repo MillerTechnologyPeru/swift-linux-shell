@@ -12,6 +12,7 @@ import PackageDescription
 /// - `CacaoDock`: the dock, the app grid and launcher entries.
 /// - `CacaoSettings`: the settings daemon and portal backend.
 /// - `CacaoLockScreen`: the lock screen.
+/// - `CacaoScreenshot`: screenshots, and the overlay that chooses them.
 /// - `CacaoLogin`: the login screen, greetd's greeter.
 /// - `CacaoCursorTheme`: makes the cursor theme from its drawings, when
 ///   the shell is built.
@@ -60,6 +61,10 @@ let package = Package(
             targets: ["CacaoLogin"]
         ),
         .executable(
+            name: "CacaoScreenshot",
+            targets: ["CacaoScreenshot"]
+        ),
+        .executable(
             name: "CacaoCursorTheme",
             targets: ["CacaoCursorTheme"]
         )
@@ -76,6 +81,10 @@ let package = Package(
         .package(
             url: "https://github.com/PureSwift/Silica.git",
             from: "3.1.0"
+        ),
+        .package(
+            url: "https://github.com/apple/swift-argument-parser.git",
+            from: "1.5.0"
         ),
         .package(
             url: "https://github.com/PureSwift/SDL.git",
@@ -246,6 +255,39 @@ let package = Package(
         ),
         // Run when the shell is built, to make the cursor theme from the
         // drawings in Data/cursors.
+        // Screenshots: the shortcuts' overlay and its tool, for the
+        // shell, the screenshot portal and scripts.
+        .executableTarget(
+            name: "CacaoScreenshot",
+            dependencies: [
+                "CacaoShellKit",
+                .product(
+                    name: "ArgumentParser",
+                    package: "swift-argument-parser"
+                ),
+                .product(
+                    name: "Cacao",
+                    package: "Cacao"
+                ),
+                .product(
+                    name: "CacaoSDL",
+                    package: "Cacao"
+                ),
+                .product(
+                    name: "DBus",
+                    package: "DBus"
+                ),
+                .product(
+                    name: "Silica",
+                    package: "Silica"
+                ),
+                .product(
+                    name: "SilicaCairo",
+                    package: "Silica"
+                )
+            ],
+            exclude: ["CMakeLists.txt"]
+        ),
         .executableTarget(
             name: "CacaoCursorTheme",
             dependencies: [
