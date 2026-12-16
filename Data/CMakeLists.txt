@@ -31,16 +31,6 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/screen-capture.allow
   DESTINATION ${CMAKE_INSTALL_DATADIR}/cacao)
 
-# Screenshot, among the apps: the screenshot toolbar.
-if(CACAO_SHELL_BUILD_APPS AND CMAKE_SYSTEM_NAME STREQUAL Linux)
-  configure_file(org.pureswift.Cacao.Screenshot.desktop.in
-    ${CMAKE_CURRENT_BINARY_DIR}/org.pureswift.Cacao.Screenshot.desktop
-    @ONLY)
-  install(FILES
-      ${CMAKE_CURRENT_BINARY_DIR}/org.pureswift.Cacao.Screenshot.desktop
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-endif()
-
 # The session on CacaoWindowServer, and on sway as a fallback.
 install(FILES
     cacao.desktop
