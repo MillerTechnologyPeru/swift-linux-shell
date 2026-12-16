@@ -1,18 +1,13 @@
 # The programs that may read the screens and the clipboard without asking,
-# by their full path or a pattern of paths, one a line. They're offered the Wayland protocols
-# that do so (screencopy, export-dmabuf and data-control), and may ask
-# CacaoWindowServer for screenshots. Root always may.
+# by their full path or a pattern of paths, one a line. They're offered the
+# Wayland protocols that do so (screencopy, export-dmabuf and data-control),
+# and may ask CacaoWindowServer for screenshots. Root always may.
 #
 # /etc/cacao/screen-capture.allow adds to these.
 
-# The shell's screenshot tools, which the shortcuts and the screenshot
-# portal start.
+# The shell's screenshot tool, which the shortcuts, the Screenshot app
+# entry and the screenshot portal start.
 @CMAKE_INSTALL_FULL_BINDIR@/CacaoScreenshot
-
-# The core apps' Screenshot app and screenshot command, for each
-# architecture of their bundle.
-/usr/lib/linux-app/org.pureswift.screenshot.app/bin/*/Screenshot
-/usr/lib/linux-app/org.pureswift.screenshot.app/bin/*/screenshot
 
 # Tools typed at a terminal.
 /usr/bin/grim
