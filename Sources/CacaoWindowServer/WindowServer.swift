@@ -814,6 +814,16 @@ final class WindowServer {
             reply(changeScreens(request))
         case let .recordShortcut(reply):
             recordShortcut(reply: reply)
+        case let .captureScreens(withPointer, reply):
+            captureScreens(withPointer: withPointer, reply: reply)
+        case let .listWindows(reply):
+            reply(windowsForScreenshots)
+        case let .captureWindow(id, reply):
+            reply(captureWindow(id))
+        case let .copyPicture(png, reply):
+            reply(server.map { server in
+                png.withUnsafeBytes { cwl_server_set_clipboard(server, "image/png", $0.baseAddress, $0.count) }
+            } ?? false)
         }
     }
 
@@ -1106,6 +1116,77 @@ final class WindowServer {
         policy.expose(mode, appID: appID, server: self)
     }
 
+    // MARK: Screenshots
+
+    /// The windows showing, frontmost first, for a screenshot of one.
+    private var windowsForScreenshots: [ScreenCapture.Window] {
+        visibleWindows.map { window in
+            let frame = window.geometry
+            return ScreenCapture.Window(
+                id: window.id,
+                appID: window.appID ?? "",
+                title: window.title ?? "",
+                frame: ScreenCapture.Frame(x: Int(frame.x), y: Int(frame.y), width: Int(frame.width), height: Int(frame.height))
+            )
+        }
+    }
+
+    /// A picture of a window, by its number, or of the focused one for 0,
+    /// as many pixels a point as the screen it's mostly on has.
+    private func captureWindow(_ id: UInt32) -> ScreenCapture.Picture? {
+        guard let window = id == 0 ? focusedWindow : windows.values.first(where: { $0.id == id && $0.isMapped }) else {
+            return nil
+        }
+        let frame = window.geometry
+        let center = (x: Int(frame.x) + Int(frame.width) / 2, y: Int(frame.y) + Int(frame.height) / 2)
+        let shown = screens.filter(\.isShown)
+        let screen = shown.first { screen in
+            (screen.x ..< screen.x + screen.width).contains(center.x) && (screen.y ..< screen.y + screen.height).contains(center.y)
+        } ?? shown.first
+        let picture = cwl_toplevel_picture(window.toplevel, Float(screen?.scale ?? 1))
+        guard let pixels = picture.pixels else { return nil }
+        defer { free(pixels) }
+        do {
+            return try ScreenCapture.write(
+                UnsafeRawBufferPointer(start: pixels, count: Int(picture.stride) * Int(picture.height)),
+                width: Int(picture.width),
+                height: Int(picture.height),
+                bytesPerRow: Int(picture.stride)
+            )
+        } catch {
+            log("Could not hand over a window's picture: \(error)")
+            return nil
+        }
+    }
+
+    /// Takes a picture of every screen windows are on, each at its next
+    /// frame, and replies with those taken.
+    private func captureScreens(withPointer: Bool, reply: @escaping @Sendable ([ScreenCapture.Screen]) -> Void) {
+        guard let server else { return reply([]) }
+        let shown = screens.filter(\.isShown)
+        let gathering = ScreenPictures(count: shown.count, reply: reply)
+        for (index, screen) in shown.enumerated() {
+            let frame = ScreenCapture.Frame(x: screen.x, y: screen.y, width: screen.width, height: screen.height)
+            let taking = ScreenPictures.Taking { picture in
+                gathering.taken(index, picture.map { ScreenCapture.Screen(name: screen.name, frame: frame, picture: $0) })
+            }
+            let context = Unmanaged.passRetained(taking).toOpaque()
+            let isStarted = screen.name.withCString { name in
+                cwl_server_capture_screen(server, name, withPointer, { context, picture in
+                    guard let context else { return }
+                    nonisolated(unsafe) let unsafeContext = context
+                    MainActor.assumeIsolated {
+                        Unmanaged<ScreenPictures.Taking>.fromOpaque(unsafeContext).takeRetainedValue().taken(picture)
+                    }
+                }, context)
+            }
+            if !isStarted {
+                Unmanaged<ScreenPictures.Taking>.fromOpaque(context).release()
+                gathering.taken(index, nil)
+            }
+        }
+    }
+
     // MARK: Exposé
 
     /// Whether Exposé is showing.
@@ -1212,6 +1293,57 @@ private extension ScreenPlacement {
                 return body(placement)
             }
             return mirrored.map { $0.withCString { call($0) } } ?? call(nil)
+        }
+    }
+}
+
+/// The screens' pictures as they're taken, to reply with once they all
+/// are.
+@MainActor
+private final class ScreenPictures {
+
+    /// One screen's picture being taken: the shim's context for it.
+    final class Taking {
+
+        private let handOver: (ScreenCapture.Picture?) -> Void
+
+        init(_ handOver: @escaping (ScreenCapture.Picture?) -> Void) {
+            self.handOver = handOver
+        }
+
+        /// Hands the picture over in a file, and frees its pixels.
+        func taken(_ picture: CWLPicture) {
+            guard let pixels = picture.pixels else { return handOver(nil) }
+            defer { free(pixels) }
+            handOver(try? ScreenCapture.write(
+                UnsafeRawBufferPointer(start: pixels, count: Int(picture.stride) * Int(picture.height)),
+                width: Int(picture.width),
+                height: Int(picture.height),
+                bytesPerRow: Int(picture.stride)
+            ))
+        }
+    }
+
+    private var pictures: [ScreenCapture.Screen?]
+
+    private var left: Int
+
+    private let reply: @Sendable ([ScreenCapture.Screen]) -> Void
+
+    init(count: Int, reply: @escaping @Sendable ([ScreenCapture.Screen]) -> Void) {
+        pictures = Array(repeating: nil, count: count)
+        left = count
+        self.reply = reply
+        if count == 0 {
+            reply([])
+        }
+    }
+
+    func taken(_ index: Int, _ screen: ScreenCapture.Screen?) {
+        pictures[index] = screen
+        left -= 1
+        if left == 0 {
+            reply(pictures.compactMap { $0 })
         }
     }
 }
