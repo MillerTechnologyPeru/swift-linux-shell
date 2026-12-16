@@ -128,3 +128,7 @@ cmake -S "$cacao" -B "$work/cacao-build" -G Ninja \
   -DCACAO_INSTALL_CMODULEDIR=.
 cmake --build "$work/cacao-build"
 cmake --install "$work/cacao-build"
+
+# Cacao's script gives the argument parser's library a name of its own; the
+# system image has it under the module's.
+ln -sf "libCacaoArgumentParser.$suffix" "$out/libArgumentParser.$suffix"
