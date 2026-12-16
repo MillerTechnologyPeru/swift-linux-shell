@@ -29,6 +29,14 @@ public struct KeyboardShortcuts: Codable, Equatable, Hashable, Sendable {
         case logOut = "log-out"
         case logOutNow = "log-out-now"
         case forceQuit = "force-quit"
+        /// The screenshot tools: the toolbar to choose from, and a picture
+        /// of the screen or of an area, or of a window from the area's
+        /// Space, saved or copied.
+        case screenshot
+        case screenshotScreen = "screenshot-screen"
+        case screenshotScreenToClipboard = "screenshot-screen-to-clipboard"
+        case screenshotArea = "screenshot-area"
+        case screenshotAreaToClipboard = "screenshot-area-to-clipboard"
 
         /// The keys it has unless others are chosen: the Mac's, with Super
         /// as Command.
@@ -47,6 +55,11 @@ public struct KeyboardShortcuts: Codable, Equatable, Hashable, Sendable {
             case .logOut: ["<Shift><Super>q"]
             case .logOutNow: ["<Alt><Shift><Super>q"]
             case .forceQuit: ["<Alt><Super>Escape"]
+            case .screenshot: ["<Shift><Super>5", "Print"]
+            case .screenshotScreen: ["<Shift><Super>3"]
+            case .screenshotScreenToClipboard: ["<Control><Shift><Super>3"]
+            case .screenshotArea: ["<Shift><Super>4"]
+            case .screenshotAreaToClipboard: ["<Control><Shift><Super>4"]
             }
         }
     }
