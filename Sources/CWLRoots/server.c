@@ -254,6 +254,26 @@ static bool handle_key(CWLServer *server, struct wlr_keyboard *wlr_keyboard, uin
             return true;
         }
     }
+    // With Shift, the key as it is without it, as the Mac has Shift-Command-3
+    // where the key types `#`.
+    if (!server->locked && (modifiers & WLR_MODIFIER_SHIFT) &&
+        (modifiers & (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_LOGO)) && server->callbacks.key_shortcut) {
+        struct xkb_keymap *keymap = xkb_state_get_keymap(wlr_keyboard->xkb_state);
+        xkb_layout_index_t layout = xkb_state_key_get_layout(wlr_keyboard->xkb_state, keycode + 8);
+        const xkb_keysym_t *unshifted;
+        int unshifted_count = layout == XKB_LAYOUT_INVALID ? 0 :
+            xkb_keymap_key_get_syms_by_level(keymap, keycode + 8, layout, 0, &unshifted);
+        for (int i = 0; i < unshifted_count; i++) {
+            bool shifted = false;
+            for (int j = 0; j < count; j++) {
+                shifted = shifted || xkb_keysym_to_lower(syms[j]) == xkb_keysym_to_lower(unshifted[i]);
+            }
+            if (!shifted &&
+                server->callbacks.key_shortcut(server->callbacks.context, (CWLModifiers)modifiers, xkb_keysym_to_lower(unshifted[i]))) {
+                return true;
+            }
+        }
+    }
     return false;
 }
 
