@@ -178,6 +178,9 @@ struct ScreenshotOverlayView: View {
                     }
                 case .ended:
                     model.hoveredWindow = nil
+                // Cacao built as a library of its own may come to have more.
+                @unknown default:
+                    break
                 }
             }
             .pointerStyle(model.mode == .area || model.mode == .color ? .rectSelection : .default)
