@@ -15,6 +15,12 @@ final class Window {
     /// The shim's window. Valid until the shim reports it destroyed.
     let toplevel: OpaquePointer
 
+    /// The window's number, as screenshots name it: never 0, and never
+    /// another window's while the window server runs.
+    let id: UInt32
+
+    private static var windowCount: UInt32 = 0
+
     /// Whether the window is on screen.
     var isMapped = false
 
@@ -69,6 +75,8 @@ final class Window {
 
     init(toplevel: OpaquePointer) {
         self.toplevel = toplevel
+        Window.windowCount = Window.windowCount == .max ? 1 : Window.windowCount + 1
+        id = Window.windowCount
     }
 
     var title: String? {
