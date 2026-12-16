@@ -3,6 +3,7 @@
 //  CacaoWindowServer
 //
 
+import CWLRoots
 import CacaoShellKit
 import DBus
 import Foundation
@@ -11,8 +12,8 @@ import Foundation
 /// `org.pureswift.Cacao.WindowServer1`: which window has focus, for the
 /// menu bar to show its menus, the session's actions, Log Out and Force
 /// Quit, the keyboard's layouts, the screens, for Settings to arrange, the
-/// kinds of pointing device, and the keys pressed for a new
-/// shortcut.
+/// kinds of pointing device, the keys pressed for a new shortcut, and
+/// screenshots, for the programs allowed to take them.
 ///
 /// The event loop keeps the main thread, so the service runs on its own.
 /// `update` and `request` hand it changes, in order, and return at once.
@@ -39,6 +40,14 @@ final class WindowServerService: Sendable {
         case changeScreens(ScreenList.Request, reply: @Sendable (Bool) -> Void)
         /// With what's told the keys pressed, or an empty string.
         case recordShortcut(reply: @Sendable (String) -> Void)
+        /// With what's told the screens' pictures, or none.
+        case captureScreens(withPointer: Bool, reply: @Sendable ([ScreenCapture.Screen]) -> Void)
+        case listWindows(reply: @Sendable ([ScreenCapture.Window]) -> Void)
+        /// A window by its number, or the focused one for 0, with what's told
+        /// its picture, or nil.
+        case captureWindow(id: UInt32, reply: @Sendable (ScreenCapture.Picture?) -> Void)
+        /// A PNG for the clipboard, with what's told whether it's there.
+        case copyPicture(Data, reply: @Sendable (Bool) -> Void)
     }
 
     private let events: AsyncStream<Event>.Continuation
@@ -94,7 +103,10 @@ final class WindowServerService: Sendable {
             return
         }
         let current = Current()
-        await connection.export(DBusExportedObject([interface(current, perform: perform)]), at: ShellDBus.windowServerPath)
+        await connection.export(
+            DBusExportedObject([interface(current, connection: connection, perform: perform)]),
+            at: ShellDBus.windowServerPath
+        )
         do {
             let result = try await connection.requestName(ShellDBus.windowServerName)
             if result != .primaryOwner {
@@ -167,7 +179,105 @@ final class WindowServerService: Sendable {
         }
     }
 
-    private static func interface(_ current: Current, perform: @escaping @Sendable (Call) -> Void) -> DBusInterfaceImplementation {
+    /// Throws unless the caller's program may capture the screens: one
+    /// listed in `screen-capture.allow`.
+    private static func checkMayCapture(_ call: DBusMethodCall, on connection: DBusConnection) async throws {
+        guard let sender = call.sender,
+              let pid = try? await connection.getConnectionUnixProcessID(sender),
+              cwl_process_may_capture(Int32(bitPattern: pid))
+        else {
+            throw DBusError(name: .accessDenied, message: "Only the programs in screen-capture.allow may capture the screens")
+        }
+    }
+
+    /// The methods for screenshots.
+    private static func captureMethods(
+        connection: DBusConnection,
+        perform: @escaping @Sendable (Call) -> Void
+    ) -> [DBusInterfaceImplementation.Method] {
+        [
+            .init(
+                name: ScreenCapture.captureScreens,
+                inputSignature: DBusSignature(rawValue: "b")!,
+                outputSignature: ScreenCapture.captureScreensSignature,
+                inputNames: ["with_pointer"],
+                outputNames: ["screens"]
+            ) { call in
+                try await checkMayCapture(call, on: connection)
+                guard case let .boolean(withPointer)? = call.arguments.first else {
+                    throw DBusError(name: .invalidArguments, message: "CaptureScreens takes with_pointer")
+                }
+                let screens = await withCheckedContinuation { continuation in
+                    perform(.captureScreens(withPointer: withPointer) { continuation.resume(returning: $0) })
+                }
+                guard !screens.isEmpty else {
+                    throw DBusError(name: .failed, message: "No screen could be captured")
+                }
+                return ScreenCapture.arguments(for: screens)
+            },
+            .init(
+                name: ScreenCapture.listWindows,
+                outputSignature: ScreenCapture.listWindowsSignature,
+                outputNames: ["windows"]
+            ) { call in
+                try await checkMayCapture(call, on: connection)
+                let windows = await withCheckedContinuation { continuation in
+                    perform(.listWindows { continuation.resume(returning: $0) })
+                }
+                return ScreenCapture.arguments(for: windows)
+            },
+            .init(
+                name: ScreenCapture.captureWindow,
+                inputSignature: DBusSignature(rawValue: "u")!,
+                outputSignature: ScreenCapture.captureWindowSignature,
+                inputNames: ["id"],
+                outputNames: ["path", "width", "height"]
+            ) { call in
+                try await checkMayCapture(call, on: connection)
+                guard case let .uint32(id)? = call.arguments.first else {
+                    throw DBusError(name: .invalidArguments, message: "CaptureWindow takes id")
+                }
+                let picture = await withCheckedContinuation { continuation in
+                    perform(.captureWindow(id: id) { continuation.resume(returning: $0) })
+                }
+                guard let picture else {
+                    throw DBusError(name: .failed, message: "No such window could be captured")
+                }
+                return ScreenCapture.arguments(for: picture)
+            },
+            .init(
+                name: ScreenCapture.copyPicture,
+                inputSignature: DBusSignature(rawValue: "s")!,
+                inputNames: ["path"]
+            ) { call in
+                guard case let .string(path)? = call.arguments.first else {
+                    throw DBusError(name: .invalidArguments, message: "CopyPicture takes path")
+                }
+                do {
+                    try await checkMayCapture(call, on: connection)
+                } catch {
+                    try? FileManager.default.removeItem(atPath: path)
+                    throw error
+                }
+                guard let png = try? ScreenCapture.takeFile(path) else {
+                    throw DBusError(name: .invalidArguments, message: "CopyPicture takes a file the window server can read")
+                }
+                let isCopied = await withCheckedContinuation { continuation in
+                    perform(.copyPicture(png) { continuation.resume(returning: $0) })
+                }
+                guard isCopied else {
+                    throw DBusError(name: .failed, message: "The picture couldn't be copied")
+                }
+                return []
+            },
+        ]
+    }
+
+    private static func interface(
+        _ current: Current,
+        connection: DBusConnection,
+        perform: @escaping @Sendable (Call) -> Void
+    ) -> DBusInterfaceImplementation {
         DBusInterfaceImplementation(
             name: ShellDBus.windowServerInterface,
             methods: [
@@ -231,7 +341,8 @@ final class WindowServerService: Sendable {
                 ) { _ in
                     PointingDevices.arguments(for: await current.pointingDevices)
                 },
-            ] + ScreenList.methods.map { Self.method($0, perform: perform) },
+            ] + ScreenList.methods.map { Self.method($0, perform: perform) }
+                + captureMethods(connection: connection, perform: perform),
             signals: [
                 .init(
                     name: FocusedWindow.focusChanged,
