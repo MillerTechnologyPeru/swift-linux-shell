@@ -96,6 +96,16 @@ final class DesktopPolicy: WindowPolicy {
             server.requestShellAction(.lockScreen)
         case .forceQuit:
             server.requestShellAction(.forceQuit)
+        case .screenshot:
+            Self.screenshot([])
+        case .screenshotScreen:
+            Self.screenshot(["--screen"])
+        case .screenshotScreenToClipboard:
+            Self.screenshot(["--screen", "--clipboard"])
+        case .screenshotArea:
+            Self.screenshot(["--area"])
+        case .screenshotAreaToClipboard:
+            Self.screenshot(["--area", "--clipboard"])
         case .showApps:
             // In the dock's grid.
             server.requestShellAction(.showApps)
@@ -118,6 +128,12 @@ final class DesktopPolicy: WindowPolicy {
             }
         }
         return true
+    }
+
+    /// Starts the screenshot tools, CacaoScreenshot: with no arguments, its
+    /// toolbar.
+    private static func screenshot(_ arguments: [String]) {
+        AppLauncher.run(command: (["CacaoScreenshot"] + arguments).joined(separator: " "))
     }
 
     // MARK: Switching apps
