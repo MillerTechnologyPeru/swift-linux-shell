@@ -422,6 +422,8 @@ var compositorTargets: [Target] {
                 .linkedLibrary("xkbcommon"),
                 // Mice and touchpads, set by the settings.
                 .linkedLibrary("input"),
+                // The regions of a screen, when a window or it is copied.
+                .linkedLibrary("pixman-1"),
                 // The shadow's falloff.
                 .linkedLibrary("m")
                 // Whether there is a GPU for SceneFX is asked of EGL.
