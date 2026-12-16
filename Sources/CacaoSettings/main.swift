@@ -5,7 +5,8 @@
 //  The settings daemon: no UI, the only settings provider on the system.
 //  It serves appearance settings to apps as the portal's Settings backend,
 //  and takes changes from the shell on its own interface. As the portal's
-//  Screenshot backend it has CacaoScreenshot take screenshots for apps.
+//  Screenshot backend it has CacaoScreenshot take screenshots for apps, and
+//  as its Access backend asks the user what apps may do.
 //
 //  Started by D-Bus activation (Data/org.freedesktop.impl.portal.desktop.cacao.service)
 //  or by the session.
@@ -44,7 +45,10 @@ do {
 }
 
 let portal = PortalSettings(store: store)
-await portal.export(on: connection, alongside: [PortalScreenshot.implementation()])
+await portal.export(on: connection, alongside: [
+    PortalScreenshot.implementation(),
+    PortalAccess.implementation(on: connection),
+])
 
 for name in [ShellDBus.portalBackendName, ShellDBus.settingsName] {
     do {
@@ -61,7 +65,7 @@ for name in [ShellDBus.portalBackendName, ShellDBus.settingsName] {
     }
 }
 
-log("Serving \(ShellDBus.portalSettingsBackendInterface.rawValue) and \(PortalScreenshot.interface.rawValue) as \(ShellDBus.portalBackendName.rawValue)")
+log("Serving \(ShellDBus.portalSettingsBackendInterface.rawValue), \(PortalScreenshot.interface.rawValue) and \(PortalAccess.interface.rawValue) as \(ShellDBus.portalBackendName.rawValue)")
 
 // Method calls are answered on the connection's own read loop.
 while await connection.isConnected {
