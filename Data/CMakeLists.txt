@@ -23,6 +23,14 @@ install(FILES
     cacao-portals.conf
   DESTINATION ${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal)
 
+# The programs that may capture the screens and read the clipboard.
+configure_file(screen-capture.allow
+  ${CMAKE_CURRENT_BINARY_DIR}/screen-capture.allow
+  @ONLY)
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/screen-capture.allow
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/cacao)
+
 # The session on CacaoWindowServer, and on sway as a fallback.
 install(FILES
     cacao.desktop
