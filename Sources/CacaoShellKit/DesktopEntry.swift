@@ -269,7 +269,9 @@ public extension DesktopEntry {
         appID == id
             || appID == startupWMClass
             || appID.lowercased() == id.lowercased()
-            || id.hasSuffix("." + appID)
+            // The last part alone, as GTK apps give the program's name:
+            // nautilus is org.gnome.Nautilus.
+            || (!appID.isEmpty && id.lowercased().hasSuffix("." + appID.lowercased()))
     }
 
     /// The command to run, split into arguments with field codes removed.
