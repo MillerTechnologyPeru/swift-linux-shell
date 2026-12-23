@@ -254,6 +254,12 @@ final class WindowServer {
                 server.policy.exposeKey(keysym, server: server)
             }
         }
+        callbacks.app_id_for_window = { _, process, appID in
+            // The dock and the menu bar know a Flatpak's window by its
+            // desktop entry, whatever the program inside calls itself.
+            guard let appID, let flatpak = FlatpakApp.id(ofProcess: process) else { return nil }
+            return FlatpakApp.desktopID(ofFlatpak: flatpak, appID: String(cString: appID)).flatMap { strdup($0) }
+        }
         callbacks.toplevel_title_bar_changed = { context, toplevel in
             WindowServer.dispatch(context, toplevel) { server, toplevel in
                 server.windows[toplevel]?.updateTitleBar()
