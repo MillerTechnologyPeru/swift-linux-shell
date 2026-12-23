@@ -43,6 +43,9 @@ import Testing
         let entry = try #require(DesktopEntry(id: "org.example.TextEditor", contents: contents))
         #expect(entry.matches(appID: "org.example.TextEditor"))
         #expect(entry.matches(appID: "TextEditor"))
+        #expect(entry.matches(appID: "texteditor"))
+        #expect(!entry.matches(appID: "editor"))
+        #expect(!entry.matches(appID: ""))
         #expect(!entry.matches(appID: "org.example.Other"))
     }
 
