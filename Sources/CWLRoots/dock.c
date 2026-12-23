@@ -308,7 +308,7 @@ void cwl_dock_toplevel_seen(CWLToplevel *toplevel) {
         return;
     }
 #endif
-    const char *app_id = toplevel->xdg_toplevel ? toplevel->xdg_toplevel->app_id : NULL;
+    const char *app_id = toplevel->xdg_toplevel ? cwl_toplevel_app_id(toplevel) : NULL;
     if (!toplevel->mapped || !app_id || !*app_id) {
         return;
     }
