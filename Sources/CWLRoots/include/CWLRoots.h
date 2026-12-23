@@ -260,6 +260,10 @@ typedef struct CWLServerCallbacks {
     bool (*key_shortcut)(void *context, CWLModifiers modifiers, uint32_t keysym);
     /// The modifiers held on a keyboard changed, as when Command is let go.
     void (*modifiers_changed)(void *context, CWLModifiers modifiers);
+    /// The desktop entry's ID for a Wayland window of a process, when the
+    /// app_id it gives itself isn't the one to go by. Return a string from
+    /// malloc, which is freed here, or NULL to keep the window's own.
+    char *(*app_id_for_window)(void *context, int32_t process, const char *app_id);
     /// A window's title bar needs drawing: it came to want one, or stopped,
     /// or its content changed size. See `cwl_toplevel_wants_title_bar`.
     void (*toplevel_title_bar_changed)(void *context, CWLToplevel *toplevel);
@@ -539,7 +543,8 @@ bool cwl_server_set_clipboard(CWLServer *server, const char *mime_type, const vo
 /// The window's title, or NULL. Valid until the next callback.
 const char *cwl_toplevel_title(CWLToplevel *toplevel);
 
-/// The window's Wayland app_id, or NULL. Valid until the next callback.
+/// The window's Wayland app_id, or the one `app_id_for_window` gave it, or
+/// NULL. Valid until the next callback.
 const char *cwl_toplevel_app_id(CWLToplevel *toplevel);
 
 /// The D-Bus service and object path of the window's com.canonical.dbusmenu
