@@ -134,7 +134,7 @@ State on 2026-12-01:
 ### Dock
 
 - A rounded panel just off the bottom edge, in a layer-shell surface as wide as the screen.
-- Pinned launchers come from desktop entries. Running apps come from the compositor's window list, matched by Wayland `app_id`.
+- Pinned launchers come from desktop entries. Running apps come from the compositor's window list, matched by Wayland `app_id`. A Flatpak's window is listed under its desktop entry's ID, which the compositor works out from the sandbox, since the `app_id` a toolkit makes up may be the program's name: Luanti's is `luanti.bin`.
 - Badges, progress and per-app dock menus use `com.canonical.Unity.LauncherEntry`, the existing D-Bus interface for launcher badges, so no new one is needed.
 - Holds minimized windows and the trash.
 

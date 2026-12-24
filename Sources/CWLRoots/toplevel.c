@@ -317,6 +317,14 @@ static void toplevel_set_title(struct wl_listener *listener, void *data) {
 
 static void toplevel_set_app_id(struct wl_listener *listener, void *data) {
     CWLToplevel *toplevel = wl_container_of(listener, toplevel, set_app_id);
+    CWLServer *server = toplevel->server;
+    free(toplevel->app_id);
+    toplevel->app_id = NULL;
+    if (toplevel->xdg_toplevel->app_id && server->callbacks.app_id_for_window) {
+        pid_t pid = 0;
+        wl_client_get_credentials(wl_resource_get_client(toplevel->xdg_toplevel->resource), &pid, NULL, NULL);
+        toplevel->app_id = server->callbacks.app_id_for_window(server->callbacks.context, pid, toplevel->xdg_toplevel->app_id);
+    }
     cwl_dock_toplevel_seen(toplevel);
     cwl_toplevel_details_changed(toplevel);
 }
@@ -423,6 +431,7 @@ static void toplevel_destroy(struct wl_listener *listener, void *data) {
     wl_list_remove(&toplevel->request_fullscreen.link);
     wl_list_remove(&toplevel->request_minimize.link);
     wl_list_remove(&toplevel->link);
+    free(toplevel->app_id);
     free(toplevel);
 }
 
@@ -632,7 +641,7 @@ const char *cwl_toplevel_app_id(CWLToplevel *toplevel) {
         return toplevel->xwayland_surface->class;
     }
 #endif
-    return toplevel->xdg_toplevel->app_id;
+    return toplevel->app_id ? toplevel->app_id : toplevel->xdg_toplevel->app_id;
 }
 
 const char *cwl_toplevel_appmenu_service(CWLToplevel *toplevel) {

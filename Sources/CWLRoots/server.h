@@ -359,6 +359,9 @@ struct CWLToplevel {
     CWLServer *server;
     /// The window's xdg-shell toplevel, or NULL for an X11 window.
     struct wlr_xdg_toplevel *xdg_toplevel;
+    /// The app_id the shell knows an xdg-shell window by, or NULL when
+    /// that's the window's own.
+    char *app_id;
     /// The window's X11 window, or NULL for an xdg-shell one.
     struct wlr_xwayland_surface *xwayland_surface;
     /// The X11 window's surface in the scene, while it has one.
