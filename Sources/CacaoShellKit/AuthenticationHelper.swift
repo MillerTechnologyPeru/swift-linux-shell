@@ -76,20 +76,9 @@ public final class AuthenticationHelper: @unchecked Sendable {
         process.arguments = [user]
         process.standardInput = input
         process.standardOutput = output
-        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
-            let data = handle.availableData
-            if data.isEmpty {
-                handle.readabilityHandler = nil
-                // Gone without an answer.
-                self?.end(.failure)
-            } else {
-                self?.read([UInt8](data))
-            }
-        }
         do {
             try process.run()
         } catch {
-            output.fileHandleForReading.readabilityHandler = nil
             continuation.finish()
             throw error
         }
@@ -97,6 +86,7 @@ public final class AuthenticationHelper: @unchecked Sendable {
         // copies closed, the helper's exit ends what's read from it.
         try? output.fileHandleForWriting.close()
         try? input.fileHandleForReading.close()
+        listen()
         // The helper reads the request's cookie first.
         write(cookie)
     }
@@ -112,11 +102,32 @@ public final class AuthenticationHelper: @unchecked Sendable {
 
     /// Ends the try, if it's still going.
     public func stop() {
-        output.fileHandleForReading.readabilityHandler = nil
         if process.isRunning {
             process.terminate()
         }
         continuation.finish()
+    }
+
+    /// Reads what the helper says, on a thread of its own, until it exits
+    /// or this is gone.
+    ///
+    /// It's a thread rather than a `readabilityHandler` because Swift 6.4's
+    /// Dispatch can crash when the other end of a pipe it watches closes,
+    /// as every helper's does: it goes on using its record of the pipe
+    /// after telling the handler, which may have freed it by then.
+    private func listen() {
+        let reading = output.fileHandleForReading
+        Thread.detachNewThread { [weak self] in
+            while true {
+                let data = reading.availableData
+                guard let self else { return }
+                if data.isEmpty {
+                    // Gone without an answer.
+                    return self.end(.failure)
+                }
+                self.read([UInt8](data))
+            }
+        }
     }
 
     private func write(_ line: String) {
